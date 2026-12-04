@@ -16,6 +16,7 @@ import { supabase } from '@/lib/supabase';
 import { useToast } from '@/lib/toast';
 import { formatCurrency, formatDateTime, timeAgo, calculateDistance } from '@/lib/format';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, ORDER_STATUS_FLOW, WARRANTY_TEXT } from '@/lib/constants';
+import { submitReview } from '@/lib/reviews';
 import LiveTrackingMap from '@/components/LiveTrackingMap';
 import type { Order, Invoice, Profile, OrderStatus } from '@/types/database';
 
@@ -292,15 +293,16 @@ export default function OrderDetailScreen() {
   const submitRating = async () => {
     if (!order || !profile?.id || !order.technician_id) return;
     setSubmittingRating(true);
-    const { data, error } = await supabase.rpc('submit_review', {
-      p_order_id: order.id,
-      p_reviewed_id: order.technician_id,
-      p_rating: rating,
-      p_comment: reviewComment.trim(),
-    });
+    const error = await submitReview({
+      orderId: order.id,
+      reviewerId: profile.id,
+      reviewedId: order.technician_id,
+      rating,
+      comment: reviewComment,
+    }).then(() => null).catch((err: unknown) => err);
     setSubmittingRating(false);
-    if (error || !(data as { success?: boolean } | null)?.success) {
-      show(error?.message || 'فشل إرسال التقييم', 'error');
+    if (error) {
+      show(error instanceof Error ? error.message : 'فشل إرسال التقييم', 'error');
       return;
     }
     setHasSubmittedReview(true);

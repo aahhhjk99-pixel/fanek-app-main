@@ -7,6 +7,7 @@ import { ChevronLeft, Star, Send } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme-context';
 import { useToast } from '@/lib/toast';
+import { submitReview } from '@/lib/reviews';
 
 export default function RateOrderScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
@@ -35,17 +36,7 @@ export default function RateOrderScreen() {
       if (orderError || !order) throw new Error('الطلب غير موجود');
       const reviewedId = profile.id === order.customer_id ? order.technician_id : order.customer_id;
       if (!reviewedId) throw new Error('لا يوجد طرف آخر لتقييمه');
-      const { data, error } = await supabase.rpc('submit_review', {
-        p_order_id: orderId,
-        p_reviewed_id: reviewedId,
-        p_rating: rating,
-        p_comment: comment.trim(),
-      });
-
-      if (error) throw error;
-      if (!(data as { success?: boolean } | null)?.success) {
-        throw new Error((data as { error?: string } | null)?.error || 'تعذر إرسال التقييم');
-      }
+      await submitReview({ orderId, reviewerId: profile.id, reviewedId, rating, comment });
 
       show('شُكراً لك! تم إرسال تقييمك بنجاح', 'success');
       router.back();
