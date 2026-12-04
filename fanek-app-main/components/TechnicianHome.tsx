@@ -9,6 +9,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import NotificationBell from '@/components/NotificationBell';
 import { AppButton } from '@/components/AppButton';
 import { supabase } from '@/lib/supabase';
 import { getServiceIcon } from '@/components/ServiceIcon';
@@ -163,6 +164,7 @@ export default function TechnicianHome() {
             <Text style={[styles.userName, { color: colors.text }]}>{profile?.full_name || 'فني'}</Text>
           </View>
           <View style={styles.headerRight}>
+            <NotificationBell />
             <View style={[styles.brandBadge, { backgroundColor: colors.primaryLight }]}>
               <Star color={colors.primary} size={14} fill={colors.primary} />
               <Text style={[styles.brandText, { color: colors.primary }]}>{BRAND_NAME} {BRAND_LOGO}</Text>

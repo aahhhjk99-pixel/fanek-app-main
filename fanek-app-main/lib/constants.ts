@@ -1,9 +1,9 @@
 import { OrderStatus } from '@/types/database';
 
-export const BRAND_NAME = 'فانيك';
+export const BRAND_NAME = 'فنًيك';
 export const BRAND_NAME_EN = 'FANEK';
 export const BRAND_LOGO = '⭐️';
-export const BRAND_FULL = 'فانيك ⭐️ FANEK';
+export const BRAND_FULL = 'فنًيك ⭐️ FANEK';
 
 export const CURRENCY = 'د.ل';
 export const COMMISSION_RATE = 10;
@@ -96,7 +96,7 @@ export const FAQ_ITEMS = [
 
 export const TERMS_TEXT = `الشروط والأحكام
 
-1. قبول الخدمة: بتسجيلك في تطبيق فانيك ⭐️ FANEK فإنك توافق على جميع الشروط والأحكام.
+1. قبول الخدمة: بتسجيلك في تطبيق فنًيك ⭐️ FANEK فإنك توافق على جميع الشروط والأحكام.
 
 2. عمولة المنصة: تبلغ عمولة المنصة 10% من قيمة كل فاتورة وتُخصم تلقائياً من محفظة الفني.
 

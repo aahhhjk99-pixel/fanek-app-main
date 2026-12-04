@@ -16,6 +16,9 @@
     "ios": {
       "supportsTablet": true
     },
+    "android": {
+      "package": "com.fanek.app"
+    },
     "web": {
       "bundler": "metro",
       "output": "single",
@@ -29,6 +32,12 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "السماح لتطبيق فانيك باستخدام موقعك أثناء استخدام التطبيق"
+        }
+      ],
+      [
+        "onesignal-expo-plugin",
+        {
+          "mode": "development"
         }
       ]
     ],
