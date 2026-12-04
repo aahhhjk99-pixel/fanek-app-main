@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router } from 'expo-router';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Modal, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TextInput, Modal } from 'react-native';
 import { ChevronLeft, Wallet as WalletIcon, TrendingUp, Receipt, AlertCircle, Smartphone, Send, X } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
+import { AppButton } from '@/components/AppButton';
 import { supabase } from '@/lib/supabase';
 import { formatCurrency } from '@/lib/format';
 import type { Wallet } from '@/types/database';
@@ -65,23 +66,33 @@ export default function WalletScreen() {
     }
     setSubmitting(true);
     setMessage('');
-    const { error } = await supabase.from('recharge_requests').insert({
-      technician_id: profile.id,
-      company,
-      voucher_value: amount,
-      voucher_code: voucherCode.trim(),
-      status: 'pending',
-    });
-    setSubmitting(false);
-    if (error) {
-      setMessage(error.message);
-      return;
+    try {
+      const { error } = await supabase.from('recharge_requests').insert({
+        technician_id: profile.id,
+        company,
+        voucher_value: amount,
+        voucher_code: voucherCode.trim(),
+        status: 'pending',
+      });
+      if (error) throw error;
+      setVoucherValue('');
+      setVoucherCode('');
+      setShowRecharge(false);
+      setMessage('تم إرسال طلب التعبئة للمراجعة');
+    } catch {
+      setMessage('تعذر إرسال طلب التعبئة. تحقق من البيانات والاتصال ثم حاول مجدداً.');
+    } finally {
+      setSubmitting(false);
     }
-    setVoucherValue('');
-    setVoucherCode('');
-    setShowRecharge(false);
-    setMessage('تم إرسال طلب التعبئة للمراجعة');
   };
+
+  const handleBack = () => router.back();
+  const handleOpenLedger = () => router.push('/ledger' as any);
+  const handleOpenRecharge = () => setShowRecharge(true);
+  const handleCloseRecharge = () => setShowRecharge(false);
+  const handleSelectLibyana = () => setCompany('libyana');
+  const handleSelectMadar = () => setCompany('al_madar');
+  const handleSubmitRecharge = () => submitRecharge();
 
   // قراءة الرصيد الفعلي وحالة التوقف
   const effectiveBalance = wallet?.balance ?? 0;
@@ -90,9 +101,9 @@ export default function WalletScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <AppButton onPress={handleBack} style={styles.backBtn} variant="outline" accessibilityLabel="رجوع">
           <ChevronLeft color={colors.text} size={24} />
-        </TouchableOpacity>
+        </AppButton>
         <Text style={[styles.headerTitle, { color: colors.text }]}>المحفظة</Text>
         <View style={{ width: 28 }} />
       </View>
@@ -128,15 +139,15 @@ export default function WalletScreen() {
           </View>
         )}
 
-        <TouchableOpacity style={[styles.ledgerBtn, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/ledger')}>
+        <AppButton style={[styles.ledgerBtn, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={handleOpenLedger} variant="outline" accessibilityLabel="عرض السجل المالي الكامل">
           <Receipt color={colors.primary} size={22} />
           <Text style={[styles.ledgerBtnText, { color: colors.text }]}>عرض السجل المالي الكامل</Text>
-        </TouchableOpacity>
+        </AppButton>
 
-        <TouchableOpacity style={[styles.rechargeBtn, { backgroundColor: colors.primary }]} onPress={() => setShowRecharge(true)}>
+        <AppButton style={[styles.rechargeBtn, { backgroundColor: colors.primary }]} onPress={handleOpenRecharge} variant="primary" accessibilityLabel="إرسال طلب تعبئة">
           <Send color="#fff" size={18} />
           <Text style={styles.rechargeBtnText}>إرسال طلب تعبئة</Text>
-        </TouchableOpacity>
+        </AppButton>
 
         {message ? <Text style={[styles.message, { color: colors.primary }]}>{message}</Text> : null}
         {notification ? (
@@ -149,26 +160,26 @@ export default function WalletScreen() {
         {loading && <Text style={[styles.loadingText, { color: colors.subtext }]}>جاري التحميل...</Text>}
       </View>
 
-      <Modal visible={showRecharge} transparent animationType="slide" onRequestClose={() => setShowRecharge(false)}>
+      <Modal visible={showRecharge} transparent animationType="slide" onRequestClose={handleCloseRecharge}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modal, { backgroundColor: colors.cardBg }]}> 
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.text }]}>طلب تعبئة الرصيد</Text>
-              <TouchableOpacity onPress={() => setShowRecharge(false)}><X color={colors.text} size={22} /></TouchableOpacity>
+              <AppButton onPress={handleCloseRecharge} variant="outline" accessibilityLabel="إغلاق نافذة التعبئة"><X color={colors.text} size={22} /></AppButton>
             </View>
             <View style={styles.companyRow}>
               {(['libyana', 'al_madar'] as RechargeCompany[]).map((item) => (
-                <TouchableOpacity key={item} onPress={() => setCompany(item)} style={[styles.companyBtn, { borderColor: colors.border }, company === item && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
+                <AppButton key={item} onPress={item === 'libyana' ? handleSelectLibyana : handleSelectMadar} style={[styles.companyBtn, { borderColor: colors.border }, company === item && { backgroundColor: colors.primary, borderColor: colors.primary }]} variant="outline" accessibilityLabel={item === 'libyana' ? 'اختيار ليبيانا' : 'اختيار المدار'}>
                   <Smartphone color={company === item ? '#fff' : colors.primary} size={16} />
                   <Text style={{ color: company === item ? '#fff' : colors.text, fontFamily: 'Cairo-Medium' }}>{item === 'libyana' ? 'ليبيانا' : 'المدار'}</Text>
-                </TouchableOpacity>
+                </AppButton>
               ))}
             </View>
             <TextInput style={[styles.rechargeInput, { color: colors.text, borderColor: colors.border }]} value={voucherValue} onChangeText={setVoucherValue} placeholder="قيمة الكرت" placeholderTextColor={colors.subtext} keyboardType="decimal-pad" />
             <TextInput style={[styles.rechargeInput, { color: colors.text, borderColor: colors.border }]} value={voucherCode} onChangeText={setVoucherCode} placeholder="كود التعبئة" placeholderTextColor={colors.subtext} keyboardType="number-pad" />
-            <TouchableOpacity onPress={submitRecharge} disabled={submitting} style={[styles.submitRecharge, { backgroundColor: colors.primary }, submitting && { opacity: 0.65 }]}>
-              {submitting ? <ActivityIndicator color="#fff" /> : <><Send color="#fff" size={17} /><Text style={styles.rechargeBtnText}>إرسال للمراجعة</Text></>}
-            </TouchableOpacity>
+            <AppButton onPress={handleSubmitRecharge} loading={submitting} style={[styles.submitRecharge, { backgroundColor: colors.primary }, submitting && { opacity: 0.65 }]} variant="primary" accessibilityLabel="إرسال طلب التعبئة للمراجعة">
+              <><Send color="#fff" size={17} /><Text style={styles.rechargeBtnText}>إرسال للمراجعة</Text></>
+            </AppButton>
           </View>
         </View>
       </Modal>
@@ -179,7 +190,7 @@ export default function WalletScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingTop: 50, paddingBottom: 16, paddingHorizontal: 16, borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  backBtn: { padding: 4 },
+  backBtn: { width: 44, height: 44 },
   headerTitle: { fontFamily: 'Cairo-Bold', fontSize: 20 },
   body: { padding: 16 },
   balanceCard: { borderRadius: 20, padding: 24, marginBottom: 16 },

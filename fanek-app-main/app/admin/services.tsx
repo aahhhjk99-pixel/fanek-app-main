@@ -10,9 +10,9 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { Check, ChevronLeft, Edit3, Plus, Power, Trash2, X } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme-context';
 import { useToast } from '@/lib/toast';
@@ -196,25 +196,25 @@ export default function AdminServicesScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} activeOpacity={0.7}>
+        <AppButton onPress={() => router.back()} activeOpacity={0.7}>
           <ChevronLeft color={colors.text} size={25} />
-        </TouchableOpacity>
+        </AppButton>
         <Text style={[styles.headerTitle, { color: colors.text }]}>إدارة الخدمات</Text>
-        <TouchableOpacity onPress={openCreate} style={[styles.addIcon, { backgroundColor: colors.primary }]} activeOpacity={0.8}>
+        <AppButton onPress={openCreate} style={[styles.addIcon, { backgroundColor: colors.primary }]} activeOpacity={0.8}>
           <Plus color="#fff" size={20} />
-        </TouchableOpacity>
+        </AppButton>
       </View>
 
-      <ScrollView
+      <ScrollView keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.body}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadServices(); }} />
         }
       >
-        <TouchableOpacity onPress={openCreate} style={[styles.addButton, { backgroundColor: colors.primary }]} activeOpacity={0.8}>
+        <AppButton onPress={openCreate} style={[styles.addButton, { backgroundColor: colors.primary }]} activeOpacity={0.8}>
           <Plus color="#fff" size={18} />
           <Text style={styles.addText}>إضافة خدمة جديدة</Text>
-        </TouchableOpacity>
+        </AppButton>
 
         {loading ? (
           <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 20 }} />
@@ -249,16 +249,16 @@ export default function AdminServicesScreen() {
               ) : null}
 
               <View style={styles.actions}>
-                <TouchableOpacity
+                <AppButton
                   onPress={() => openEdit(service)}
                   style={[styles.action, { borderColor: colors.border }]}
                   activeOpacity={0.7}
                 >
                   <Edit3 color={colors.primary} size={16} />
                   <Text style={[styles.actionText, { color: colors.text }]}>تعديل</Text>
-                </TouchableOpacity>
+                </AppButton>
 
-                <TouchableOpacity
+                <AppButton
                   onPress={() => toggleService(service)}
                   style={[styles.action, { borderColor: colors.border }]}
                   activeOpacity={0.7}
@@ -267,16 +267,16 @@ export default function AdminServicesScreen() {
                   <Text style={[styles.actionText, { color: colors.text }]}>
                     {service.active ? 'تعطيل' : 'تفعيل'}
                   </Text>
-                </TouchableOpacity>
+                </AppButton>
 
-                <TouchableOpacity
+                <AppButton
                   onPress={() => deleteService(service)}
                   style={[styles.action, { borderColor: colors.error + '50' }]}
                   activeOpacity={0.7}
                 >
                   <Trash2 color={colors.error} size={16} />
                   <Text style={[styles.actionText, { color: colors.error }]}>حذف</Text>
-                </TouchableOpacity>
+                </AppButton>
               </View>
             </View>
           ))
@@ -296,9 +296,9 @@ export default function AdminServicesScreen() {
               <Text style={[styles.modalTitle, { color: colors.text }]}>
                 {selected ? 'تعديل الخدمة' : 'إضافة خدمة جديدة'}
               </Text>
-              <TouchableOpacity onPress={() => { setSelected(null); setFormVisible(false); }}>
+              <AppButton onPress={() => { setSelected(null); setFormVisible(false); }}>
                 <X color={colors.text} size={22} />
-              </TouchableOpacity>
+              </AppButton>
             </View>
 
             <TextInput
@@ -358,7 +358,7 @@ export default function AdminServicesScreen() {
               style={[styles.input, styles.descriptionInput, { color: colors.text, borderColor: colors.border }]}
             />
 
-            <TouchableOpacity
+            <AppButton
               onPress={() => updateForm('active', !form.active)}
               style={styles.activeRow}
               activeOpacity={0.8}
@@ -367,16 +367,16 @@ export default function AdminServicesScreen() {
                 {form.active && <Check color="#fff" size={14} />}
               </View>
               <Text style={{ color: colors.text, fontFamily: 'Cairo-Medium' }}>الخدمة مفعلة</Text>
-            </TouchableOpacity>
+            </AppButton>
 
-            <TouchableOpacity
+            <AppButton
               onPress={saveService}
               disabled={saving}
               style={[styles.saveButton, { backgroundColor: colors.primary }, saving && { opacity: 0.65 }]}
               activeOpacity={0.85}
             >
               {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>حفظ</Text>}
-            </TouchableOpacity>
+            </AppButton>
           </View>
         </View>
       </Modal>

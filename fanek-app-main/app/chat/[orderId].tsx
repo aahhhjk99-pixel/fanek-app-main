@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput,
+  View, Text, StyleSheet, ScrollView, TextInput,
   KeyboardAvoidingView, Platform, Image, Linking, Alert,
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { Send, Phone, ChevronLeft, Camera, MessageCircle } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '@/lib/auth';
@@ -195,9 +196,9 @@ export default function ChatScreen() {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <AppButton onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft color={colors.text} size={24} />
-        </TouchableOpacity>
+        </AppButton>
         <View style={styles.headerInfo}>
           <Text style={[styles.headerName, { color: colors.text }]} numberOfLines={1}>
             {otherParty?.full_name || 'محادثة'}
@@ -207,13 +208,13 @@ export default function ChatScreen() {
           </Text>
         </View>
         {profile?.role !== 'admin' && (
-          <TouchableOpacity onPress={handleCall} style={[styles.callBtn, { backgroundColor: colors.primaryLight }]}>
+          <AppButton onPress={handleCall} style={[styles.callBtn, { backgroundColor: colors.primaryLight }]}>
             <Phone color={colors.primary} size={20} />
-          </TouchableOpacity>
+          </AppButton>
         )}
       </View>
 
-      <ScrollView
+      <ScrollView keyboardShouldPersistTaps="handled"
         ref={scrollViewRef}
         contentContainerStyle={styles.messagesContainer}
         onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: false })}
@@ -250,13 +251,13 @@ export default function ChatScreen() {
       </ScrollView>
 
       <View style={[styles.inputBar, { backgroundColor: colors.headerBg, borderTopColor: colors.border }]}>
-        <TouchableOpacity
+        <AppButton
           style={[styles.cameraBtn, { backgroundColor: colors.inputBg }]} 
           onPress={pickAndSendImage}
           disabled={sendingImage || profile?.role === 'admin'}
         >
           <Camera color={sendingImage ? colors.primary : colors.subtext} size={22} />
-        </TouchableOpacity>
+        </AppButton>
         <TextInput
           style={[styles.input, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
           value={input}
@@ -266,9 +267,9 @@ export default function ChatScreen() {
           multiline
           maxLength={500}
         />
-        <TouchableOpacity onPress={sendMessage} style={[styles.sendBtn, { backgroundColor: colors.primary }]} disabled={!input.trim() || sendingMessage || profile?.role === 'admin'}>
+        <AppButton onPress={sendMessage} style={[styles.sendBtn, { backgroundColor: colors.primary }]} disabled={!input.trim() || sendingMessage || profile?.role === 'admin'}>
           <Send color="#fff" size={20} />
-        </TouchableOpacity>
+        </AppButton>
       </View>
     </KeyboardAvoidingView>
   );

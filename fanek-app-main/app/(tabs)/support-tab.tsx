@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Linking, TextInput, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Linking, TextInput, ActivityIndicator } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { MessageCircle, ChevronDown, ChevronUp, FileText, HelpCircle, Star, Phone, Sparkles } from 'lucide-react-native';
 import { useState, useEffect, useCallback } from 'react';
 import { useTheme } from '@/lib/theme-context';
@@ -75,7 +76,7 @@ export default function SupportTabScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         {/* قسم التشخيص بالذكاء الاصطناعي */}
         <View style={[styles.section, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
           <View style={styles.sectionHeader}>
@@ -96,7 +97,7 @@ export default function SupportTabScreen() {
             numberOfLines={3}
           />
 
-          <TouchableOpacity
+          <AppButton
             style={[styles.aiBtn, { backgroundColor: colors.primary, opacity: aiLoading || !aiDescription.trim() ? 0.7 : 1 }]}
             onPress={handleDiagnose}
             disabled={aiLoading || !aiDescription.trim()}
@@ -106,7 +107,7 @@ export default function SupportTabScreen() {
             ) : (
               <Text style={styles.aiBtnText}>تشخيص العطل الآن</Text>
             )}
-          </TouchableOpacity>
+          </AppButton>
 
           {aiError ? <Text style={styles.errorText}>{aiError}</Text> : null}
 
@@ -125,21 +126,21 @@ export default function SupportTabScreen() {
         {/* أزرار الاتصال والدعم */}
         {supportVisible ? (
           <View style={styles.supportButtons}>
-            <TouchableOpacity style={styles.whatsappBtn} onPress={openWhatsApp}>
+            <AppButton style={styles.whatsappBtn} onPress={openWhatsApp}>
               <MessageCircle color="#fff" size={28} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.whatsappTitle}>دعم فوري عبر واتساب</Text>
                 <Text style={styles.whatsappDesc}>تواصل معنا مباشرة لحل أي مشكلة</Text>
               </View>
-            </TouchableOpacity>
+            </AppButton>
 
-            <TouchableOpacity style={[styles.phoneBtn, { backgroundColor: colors.primaryLight }]} onPress={openPhone}>
+            <AppButton style={[styles.phoneBtn, { backgroundColor: colors.primaryLight }]} onPress={openPhone}>
               <Phone color={colors.primary} size={24} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.phoneTitle, { color: colors.primary }]}>اتصال هاتفي</Text>
                 <Text style={[styles.phoneDesc, { color: colors.subtext }]}>{phoneNumber}</Text>
               </View>
-            </TouchableOpacity>
+            </AppButton>
           </View>
         ) : (
           <View style={[styles.hiddenSupportBox, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
@@ -157,7 +158,7 @@ export default function SupportTabScreen() {
           </View>
           {FAQ_ITEMS.map((item, i) => (
             <View key={i} style={[styles.faqItem, { borderBottomColor: colors.border }]}>
-              <TouchableOpacity
+              <AppButton
                 style={styles.faqHeader}
                 onPress={() => setExpandedFaq(expandedFaq === i ? null : i)}
               >
@@ -167,7 +168,7 @@ export default function SupportTabScreen() {
                 ) : (
                   <ChevronDown color={colors.subtext} size={20} />
                 )}
-              </TouchableOpacity>
+              </AppButton>
               {expandedFaq === i && (
                 <Text style={[styles.faqAnswer, { color: colors.subtext }]}>{item.answer}</Text>
               )}
@@ -177,7 +178,7 @@ export default function SupportTabScreen() {
 
         {/* الشروط والأحكام */}
         <View style={[styles.section, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
-          <TouchableOpacity
+          <AppButton
             style={styles.termsToggle}
             onPress={() => setShowTerms(!showTerms)}
           >
@@ -190,7 +191,7 @@ export default function SupportTabScreen() {
             ) : (
               <ChevronDown color={colors.subtext} size={20} />
             )}
-          </TouchableOpacity>
+          </AppButton>
           {showTerms && (
             <Text style={[styles.termsText, { color: colors.subtext }]}>{TERMS_TEXT}</Text>
           )}

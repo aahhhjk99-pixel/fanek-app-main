@@ -1,4 +1,5 @@
-import { TouchableOpacity, View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { Sun, Moon } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme-context';
 
@@ -7,14 +8,14 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
 
   if (compact) {
     return (
-      <TouchableOpacity onPress={toggle} style={[styles.compactBtn, { backgroundColor: colors.inputBg }]}>
+      <AppButton onPress={toggle} style={[styles.compactBtn, { backgroundColor: colors.inputBg }]}>
         {mode === 'light' ? <Moon color={colors.text} size={18} /> : <Sun color={colors.text} size={18} />}
-      </TouchableOpacity>
+      </AppButton>
     );
   }
 
   return (
-    <TouchableOpacity
+    <AppButton
       onPress={toggle}
       style={[styles.toggle, { backgroundColor: colors.inputBg, borderColor: colors.border }]}
     >
@@ -26,7 +27,7 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
         <Moon color={mode === 'dark' ? colors.primary : colors.subtext} size={16} />
         {mode === 'dark' && <Text style={[styles.optionText, { color: colors.text }]}>داكن</Text>}
       </View>
-    </TouchableOpacity>
+    </AppButton>
   );
 }
 

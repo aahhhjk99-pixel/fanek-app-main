@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Alert } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { ChevronLeft, AlertTriangle, CheckCircle, XCircle, FileText } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
@@ -63,9 +64,9 @@ export default function DisputeDetailScreen() {
     return (
       <View style={[styles.container, { backgroundColor: colors.bg, justifyContent: 'center', alignItems: 'center' }]}>
         <Text style={{ color: colors.subtext }}>النزاع غير موجود</Text>
-        <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 16 }}>
+        <AppButton onPress={() => router.back()} style={{ marginTop: 16 }}>
           <Text style={{ color: colors.primary }}>رجوع</Text>
-        </TouchableOpacity>
+        </AppButton>
       </View>
     );
   }
@@ -79,9 +80,9 @@ export default function DisputeDetailScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <AppButton onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft color={colors.text} size={24} />
-        </TouchableOpacity>
+        </AppButton>
         <Text style={[styles.headerTitle, { color: colors.text }]}>تفاصيل النزاع</Text>
         <View style={{ width: 28 }} />
       </View>
@@ -131,14 +132,14 @@ export default function DisputeDetailScreen() {
 
         {dispute.status === 'open' && (
           <View style={styles.actions}>
-            <TouchableOpacity style={[styles.resolveBtn, { backgroundColor: colors.success + '15' }]} onPress={() => resolveDispute('resolved_customer')}>
+            <AppButton style={[styles.resolveBtn, { backgroundColor: colors.success + '15' }]} onPress={() => resolveDispute('resolved_customer')}>
               <CheckCircle color={colors.success} size={18} />
               <Text style={[styles.resolveBtnText, { color: colors.success }]}>حل لصالح الزبون</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.resolveBtn, { backgroundColor: colors.primary + '15' }]} onPress={() => resolveDispute('resolved_technician')}>
+            </AppButton>
+            <AppButton style={[styles.resolveBtn, { backgroundColor: colors.primary + '15' }]} onPress={() => resolveDispute('resolved_technician')}>
               <XCircle color={colors.primary} size={18} />
               <Text style={[styles.resolveBtnText, { color: colors.primary }]}>حل لصالح الفني</Text>
-            </TouchableOpacity>
+            </AppButton>
           </View>
         )}
       </ScrollView>

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Platform, StatusBar,
+  View, Text, StyleSheet, ScrollView, TextInput, Platform, StatusBar,
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronRight, Phone, MapPin, Check, Star } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -112,20 +113,20 @@ export default function CustomerSignupScreen() {
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#0B0B0E" />
         <LinearGradient colors={['#16161A', '#0B0B0E']} style={styles.termsHeader}>
-          <TouchableOpacity onPress={() => setShowTerms(false)} style={styles.backBtn}>
+          <AppButton onPress={() => setShowTerms(false)} style={styles.backBtn}>
             <ChevronRight color="#D4AF37" size={24} />
-          </TouchableOpacity>
+          </AppButton>
           <Text style={styles.termsTitle}>الشروط والأحكام</Text>
         </LinearGradient>
-        <ScrollView contentContainerStyle={styles.termsBody} showsVerticalScrollIndicator={false}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.termsBody} showsVerticalScrollIndicator={false}>
           <Text style={styles.termsText}>{TERMS_TEXT}</Text>
-          <TouchableOpacity
+          <AppButton
             style={[styles.agreeBtn, agreed && styles.agreeBtnActive]}
             onPress={() => { setAgreed(true); setShowTerms(false); }}
           >
             <Check color={agreed ? '#0B0B0E' : '#A1A1AA'} size={20} />
             <Text style={[styles.agreeBtnText, agreed && styles.agreeBtnTextActive]}>موافق على الشروط</Text>
-          </TouchableOpacity>
+          </AppButton>
         </ScrollView>
       </View>
     );
@@ -135,16 +136,16 @@ export default function CustomerSignupScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#0B0B0E" />
       <LinearGradient colors={['#16161A', '#0B0B0E']} style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <AppButton onPress={() => router.back()} style={styles.backBtn}>
           <ChevronRight color="#D4AF37" size={24} />
-        </TouchableOpacity>
+        </AppButton>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Star color="#D4AF37" size={18} fill="#D4AF37" />
           <Text style={styles.headerTitle}>{BRAND_NAME} {BRAND_LOGO}</Text>
         </View>
       </LinearGradient>
 
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <Text style={styles.pageTitle}>تسجيل زبون جديد</Text>
         <View style={styles.promoCard}>
           <Text style={styles.promoTitle}>عرض خاص!</Text>
@@ -193,7 +194,7 @@ export default function CustomerSignupScreen() {
 
         <View style={styles.inputGroup}>
           <Text style={styles.label}>الموقع الجغرافي</Text>
-          <TouchableOpacity
+          <AppButton
             style={styles.locationBtn}
             onPress={getLocation}
           >
@@ -201,21 +202,21 @@ export default function CustomerSignupScreen() {
             <Text style={styles.locationText} numberOfLines={1}>
               {lat ? address : 'اضغط لتحديد موقعك'}
             </Text>
-          </TouchableOpacity>
+          </AppButton>
         </View>
 
-        <TouchableOpacity style={styles.termsRow} onPress={() => setShowTerms(true)}>
+        <AppButton style={styles.termsRow} onPress={() => setShowTerms(true)}>
           <View style={[styles.checkbox, agreed && styles.checkboxActive]}>
             {agreed && <Check color="#0B0B0E" size={16} strokeWidth={3} />}
           </View>
           <Text style={styles.termsTextSmall}>
             أوافق على الشروط والأحكام
           </Text>
-        </TouchableOpacity>
+        </AppButton>
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-        <TouchableOpacity
+        <AppButton
           style={[styles.signupBtn, loading && styles.signupBtnDisabled]}
           onPress={handleSignup}
           disabled={loading}
@@ -223,7 +224,7 @@ export default function CustomerSignupScreen() {
           <Text style={styles.signupBtnText}>
             {loading ? 'جاري الإنشاء...' : 'إنشاء الحساب'}
           </Text>
-        </TouchableOpacity>
+        </AppButton>
       </ScrollView>
     </View>
   );

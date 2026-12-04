@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { router } from 'expo-router';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, StatusBar } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Home, Wrench, Shield, ChevronLeft, Sparkles, Star } from 'lucide-react-native';
 import { BRAND_NAME, BRAND_NAME_EN, BRAND_LOGO } from '@/lib/constants';
@@ -70,7 +71,7 @@ export default function RoleSelectionScreen() {
         {roles.map((role) => {
           const Icon = role.icon;
           return (
-            <TouchableOpacity
+            <AppButton
               key={role.id}
               style={styles.roleCard}
               onPress={() => router.push(role.route)}
@@ -84,18 +85,18 @@ export default function RoleSelectionScreen() {
                 <Text style={styles.roleSubtitle}>{role.subtitle}</Text>
               </View>
               <ChevronLeft color="#D4AF37" size={24} />
-            </TouchableOpacity>
+            </AppButton>
           );
         })}
 
         {/* Admin Login Link / رابط دخول الأدمن */}
-        <TouchableOpacity
+        <AppButton
           style={styles.adminLink}
           onPress={() => router.push('/(auth)/login')}
         >
           <Shield color="#A1A1AA" size={18} />
           <Text style={styles.adminText}>دخول الأدمن / تسجيل الدخول</Text>
-        </TouchableOpacity>
+        </AppButton>
       </ScrollView>
     </View>
   );

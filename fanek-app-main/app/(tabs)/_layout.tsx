@@ -27,7 +27,7 @@ export default function TabLayout() {
 
   // 2. إذا لا توجد جلسة، التوجيه لصفحة الدخول
   if (!session) {
-    return <Redirect href="/(auth)/" />;
+    return <Redirect href="/(auth)" />;
   }
 
   // تحديد نوع الحساب بأمان

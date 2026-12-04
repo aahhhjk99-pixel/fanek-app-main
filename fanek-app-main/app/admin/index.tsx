@@ -3,11 +3,11 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   ScrollView,
   RefreshControl,
   ActivityIndicator,
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { router } from 'expo-router';
 import {
   Users,
@@ -244,9 +244,9 @@ export default function AdminDashboardScreen() {
       {/* الهيدر الرئيسي */}
       <View style={[styles.header, { backgroundColor: colors.headerBg || colors.cardBg, borderBottomColor: colors.border }]}>
         <View style={styles.headerTop}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <AppButton onPress={() => router.back()} style={styles.backBtn}>
             <ChevronLeft color={colors.text} size={24} />
-          </TouchableOpacity>
+          </AppButton>
           <Text style={[styles.headerTitle, { color: colors.text }]}>لوحة التحكم الإدارية</Text>
           <View style={{ width: 28 }} />
         </View>
@@ -263,9 +263,9 @@ export default function AdminDashboardScreen() {
               <DollarSign color={colors.primary} size={22} />
               <Text style={[styles.profitsTitle, { color: colors.text }]}>أرباح المنصة والمالية</Text>
             </View>
-            <TouchableOpacity onPress={() => router.push('/admin/financials' as any)}>
+            <AppButton onPress={() => router.push('/admin/financials' as any)}>
               <Text style={[styles.viewDetailsText, { color: colors.primary }]}>التفاصيل ←</Text>
-            </TouchableOpacity>
+            </AppButton>
           </View>
 
           <View style={styles.profitsGrid}>
@@ -287,59 +287,59 @@ export default function AdminDashboardScreen() {
         {/* أزرار الوصول السريع */}
         <Text style={[styles.sectionTitle, { color: colors.text }]}>الوصول السريع</Text>
         <View style={styles.quickActions}>
-          <TouchableOpacity
+          <AppButton
             style={[styles.quickBtn, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
             onPress={() => router.push('/admin/users')}
           >
             <Users color={colors.primary} size={20} />
             <Text style={[styles.quickBtnText, { color: colors.text }]}>الحسابات</Text>
-          </TouchableOpacity>
+          </AppButton>
 
-          <TouchableOpacity
+          <AppButton
             style={[styles.quickBtn, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
             onPress={() => router.push('/admin/disputes')}
           >
             <AlertTriangle color={colors.error || '#ef4444'} size={20} />
             <Text style={[styles.quickBtnText, { color: colors.text }]}>النزاعات</Text>
-          </TouchableOpacity>
+          </AppButton>
 
-          <TouchableOpacity
+          <AppButton
             style={[styles.quickBtn, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
             onPress={() => router.push('/admin/notifications' as any)}
           >
             <Bell color="#f59e0b" size={20} />
             <Text style={[styles.quickBtnText, { color: colors.text }]}>الإشعارات</Text>
-          </TouchableOpacity>
+          </AppButton>
 
-          <TouchableOpacity
+          <AppButton
             style={[styles.quickBtn, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
             onPress={() => router.push('/admin/offers' as any)}
           >
             <Tag color={colors.primary} size={20} />
             <Text style={[styles.quickBtnText, { color: colors.text }]}>العروض</Text>
-          </TouchableOpacity>
+          </AppButton>
 
-          <TouchableOpacity
+          <AppButton
             style={[styles.quickBtn, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
             onPress={() => router.push('/admin/services' as any)}
           >
             <ListChecks color={colors.success || '#16a34a'} size={20} />
             <Text style={[styles.quickBtnText, { color: colors.text }]}>الخدمات</Text>
-          </TouchableOpacity>
+          </AppButton>
 
-          <TouchableOpacity
+          <AppButton
             style={[styles.quickBtn, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
             onPress={() => router.push('/admin/support-config')}
           >
             <Settings color={colors.subtext} size={20} />
             <Text style={[styles.quickBtnText, { color: colors.text }]}>الإعدادات</Text>
-          </TouchableOpacity>
+          </AppButton>
         </View>
 
         {/* شبكة الإحصائيات العامة */}
         <Text style={[styles.sectionTitle, { color: colors.text }]}>الإحصائيات العامة</Text>
         <View style={styles.statsGrid}>
-          <TouchableOpacity
+          <AppButton
             style={[styles.statCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
             activeOpacity={0.7}
             onPress={() => router.push('/admin/users')}
@@ -347,9 +347,9 @@ export default function AdminDashboardScreen() {
             <Users color="#3b82f6" size={20} />
             <Text style={[styles.statValue, { color: colors.text }]}>{stats.totalCustomers}</Text>
             <Text style={[styles.statLabel, { color: colors.subtext }]}>الزبائن</Text>
-          </TouchableOpacity>
+          </AppButton>
 
-          <TouchableOpacity
+          <AppButton
             style={[styles.statCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
             activeOpacity={0.7}
             onPress={() => router.push('/admin/users')}
@@ -357,9 +357,9 @@ export default function AdminDashboardScreen() {
             <Wrench color="#22c55e" size={20} />
             <Text style={[styles.statValue, { color: colors.text }]}>{stats.totalTechnicians}</Text>
             <Text style={[styles.statLabel, { color: colors.subtext }]}>الفنيون</Text>
-          </TouchableOpacity>
+          </AppButton>
 
-          <TouchableOpacity
+          <AppButton
             style={[styles.statCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
             activeOpacity={0.7}
             onPress={() => router.push('/admin/users')}
@@ -367,9 +367,9 @@ export default function AdminDashboardScreen() {
             <ShieldCheck color="#10b981" size={20} />
             <Text style={[styles.statValue, { color: colors.text }]}>{stats.verifiedTechs}</Text>
             <Text style={[styles.statLabel, { color: colors.subtext }]}>موثقون</Text>
-          </TouchableOpacity>
+          </AppButton>
 
-          <TouchableOpacity
+          <AppButton
             style={[styles.statCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
             activeOpacity={0.7}
             onPress={() => router.push('/admin/users')}
@@ -377,9 +377,9 @@ export default function AdminDashboardScreen() {
             <Clock color="#f59e0b" size={20} />
             <Text style={[styles.statValue, { color: colors.text }]}>{stats.pendingTechs}</Text>
             <Text style={[styles.statLabel, { color: colors.subtext }]}>بانتظار التوثيق</Text>
-          </TouchableOpacity>
+          </AppButton>
 
-          <TouchableOpacity
+          <AppButton
             style={[styles.statCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
             activeOpacity={0.7}
             onPress={() => router.push('/(tabs)/orders' as any)}
@@ -387,9 +387,9 @@ export default function AdminDashboardScreen() {
             <ClipboardList color="#818cf8" size={20} />
             <Text style={[styles.statValue, { color: colors.text }]}>{stats.totalOrders}</Text>
             <Text style={[styles.statLabel, { color: colors.subtext }]}>إجمالي الطلبات</Text>
-          </TouchableOpacity>
+          </AppButton>
 
-          <TouchableOpacity
+          <AppButton
             style={[styles.statCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
             activeOpacity={0.7}
             onPress={() => router.push('/(tabs)/orders' as any)}
@@ -397,9 +397,9 @@ export default function AdminDashboardScreen() {
             <TrendingUp color="#3b82f6" size={20} />
             <Text style={[styles.statValue, { color: colors.text }]}>{stats.activeOrders}</Text>
             <Text style={[styles.statLabel, { color: colors.subtext }]}>طلبات نشطة</Text>
-          </TouchableOpacity>
+          </AppButton>
 
-          <TouchableOpacity
+          <AppButton
             style={[styles.statCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
             activeOpacity={0.7}
             onPress={() => router.push('/admin/disputes')}
@@ -407,9 +407,9 @@ export default function AdminDashboardScreen() {
             <AlertTriangle color="#ef4444" size={20} />
             <Text style={[styles.statValue, { color: colors.text }]}>{stats.openDisputes}</Text>
             <Text style={[styles.statLabel, { color: colors.subtext }]}>نزاعات مفتوحة</Text>
-          </TouchableOpacity>
+          </AppButton>
 
-          <TouchableOpacity
+          <AppButton
             style={[styles.statCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
             activeOpacity={0.7}
             onPress={() => router.push('/admin/users')}
@@ -417,7 +417,7 @@ export default function AdminDashboardScreen() {
             <Shield color="#9ca3af" size={20} />
             <Text style={[styles.statValue, { color: colors.text }]}>{stats.bannedUsers}</Text>
             <Text style={[styles.statLabel, { color: colors.subtext }]}>حسابات محظورة</Text>
-          </TouchableOpacity>
+          </AppButton>
         </View>
 
         {/* قائمة التوثيق المعلقة */}
@@ -437,21 +437,21 @@ export default function AdminDashboardScreen() {
                   <ActivityIndicator size="small" color={colors.primary} />
                 ) : (
                   <View style={styles.actionBtnsRow}>
-                    <TouchableOpacity
+                    <AppButton
                       style={[styles.verifyBtn, { backgroundColor: '#16a34a20' }]}
                       onPress={() => verifyTech(tech, 'approved')}
                     >
                       <CheckCircle2 color="#16a34a" size={16} />
                       <Text style={[styles.verifyText, { color: '#16a34a' }]}>قبول</Text>
-                    </TouchableOpacity>
+                    </AppButton>
 
-                    <TouchableOpacity
+                    <AppButton
                       style={[styles.verifyBtn, { backgroundColor: '#ef444420' }]}
                       onPress={() => verifyTech(tech, 'rejected')}
                     >
                       <XCircle color="#ef4444" size={16} />
                       <Text style={[styles.verifyText, { color: '#ef4444' }]}>رفض</Text>
-                    </TouchableOpacity>
+                    </AppButton>
                   </View>
                 )}
               </View>
@@ -464,7 +464,7 @@ export default function AdminDashboardScreen() {
           <>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>نزاعات تتطلب التدخل</Text>
             {openDisputes.map((dispute) => (
-              <TouchableOpacity
+              <AppButton
                 key={dispute.id}
                 style={[styles.disputeRow, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
                 onPress={() => router.push(`/dispute/${dispute.id}` as any)}
@@ -479,7 +479,7 @@ export default function AdminDashboardScreen() {
                   </Text>
                 </View>
                 <ChevronLeft color={colors.subtext} size={20} />
-              </TouchableOpacity>
+              </AppButton>
             ))}
           </>
         )}
@@ -490,7 +490,7 @@ export default function AdminDashboardScreen() {
           <Text style={[styles.emptyText, { color: colors.subtext }]}>لا توجد طلبات حالياً</Text>
         ) : (
           recentOrders.map((order) => (
-            <TouchableOpacity
+            <AppButton
               key={order.id}
               style={[styles.orderRow, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
               onPress={() => router.push(`/order/${order.id}` as any)}
@@ -507,7 +507,7 @@ export default function AdminDashboardScreen() {
               <Text style={[styles.orderStatus, { color: ORDER_STATUS_COLORS[order.status] || colors.primary }]}>
                 {ORDER_STATUS_LABELS[order.status] || order.status}
               </Text>
-            </TouchableOpacity>
+            </AppButton>
           ))
         )}
       </ScrollView>
