@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, RefreshControl, ActivityIndicator, Modal, TextInput,
+  View, Text, StyleSheet, ScrollView, RefreshControl, ActivityIndicator, Modal, TextInput,
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import {
   ChevronLeft, Smartphone, Check, X, Clock, AlertCircle,
 } from 'lucide-react-native';
@@ -101,15 +102,15 @@ export default function AdminRechargesScreen() {
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
         <View style={styles.headerTop}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <AppButton onPress={() => router.back()} style={styles.backBtn}>
             <ChevronLeft color={colors.text} size={24} />
-          </TouchableOpacity>
+          </AppButton>
           <Text style={[styles.headerTitle, { color: colors.text }]}>طلبات الشحن المعلقة</Text>
           <View style={{ width: 28 }} />
         </View>
       </View>
 
-      <ScrollView
+      <ScrollView keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.body}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadData} />}
       >
@@ -145,7 +146,7 @@ export default function AdminRechargesScreen() {
                     </View>
 
                     <View style={styles.actionRow}>
-                      <TouchableOpacity
+                      <AppButton
                         style={[styles.approveBtn, { backgroundColor: colors.success }]}
                         onPress={() => approveRequest(req)}
                         disabled={processing === req.id}
@@ -159,8 +160,8 @@ export default function AdminRechargesScreen() {
                             <Text style={styles.actionBtnText}>موافقة وإضافة الرصيد</Text>
                           </>
                         )}
-                      </TouchableOpacity>
-                      <TouchableOpacity
+                      </AppButton>
+                      <AppButton
                         style={[styles.rejectBtn, { backgroundColor: colors.error + '15', borderColor: colors.error }]}
                         onPress={() => { setRejecting(req); setRejectReason(''); }}
                         disabled={processing === req.id}
@@ -168,7 +169,7 @@ export default function AdminRechargesScreen() {
                       >
                         <X color={colors.error} size={18} />
                         <Text style={[styles.rejectBtnText, { color: colors.error }]}>رفض</Text>
-                      </TouchableOpacity>
+                      </AppButton>
                     </View>
                   </View>
                 ))}
@@ -214,8 +215,8 @@ export default function AdminRechargesScreen() {
               style={[styles.reasonInput, { color: colors.text, borderColor: colors.border }]}
             />
             <View style={styles.modalActions}>
-              <TouchableOpacity onPress={() => setRejecting(null)} style={[styles.modalButton, { backgroundColor: colors.border }]}><Text style={{ color: colors.text, fontFamily: 'Cairo-Bold' }}>إلغاء</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => rejecting && rejectRequest(rejecting)} disabled={!!processing} style={[styles.modalButton, { backgroundColor: colors.error }]}><Text style={{ color: '#fff', fontFamily: 'Cairo-Bold' }}>تأكيد الرفض</Text></TouchableOpacity>
+              <AppButton onPress={() => setRejecting(null)} style={[styles.modalButton, { backgroundColor: colors.border }]}><Text style={{ color: colors.text, fontFamily: 'Cairo-Bold' }}>إلغاء</Text></AppButton>
+              <AppButton onPress={() => rejecting ? rejectRequest(rejecting) : undefined} disabled={!!processing} style={[styles.modalButton, { backgroundColor: colors.error }]}><Text style={{ color: '#fff', fontFamily: 'Cairo-Bold' }}>تأكيد الرفض</Text></AppButton>
             </View>
           </View>
         </View>

@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import React, { useEffect, useState, useCallback } from 'react';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, Alert } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { Check, X, Wallet, RefreshCw } from 'lucide-react-native';
@@ -23,8 +24,7 @@ export default function AdminWalletRequests() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
-  const fetchRequests = async () => {
-    setLoading(true);
+  const fetchRequests = useCallback(async () => {
     const { data, error } = await supabase
       .from('recharge_requests')
       .select('id, technician_id, voucher_code, voucher_value, status, created_at, technician:profiles!recharge_requests_technician_id_fkey(full_name, phone)')
@@ -32,7 +32,7 @@ export default function AdminWalletRequests() {
       .order('created_at', { ascending: false });
 
     if (!error && data) {
-      setRequests((data || []).map((item) => ({
+      setRequests((data || []).map((item: any) => ({
         ...item,
         code: item.voucher_code,
         amount: item.voucher_value,
@@ -40,24 +40,28 @@ export default function AdminWalletRequests() {
       })) as WalletRequest[]);
     }
     setLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
     fetchRequests();
 
+    // إنشاء قناة فريدة لمنع تضارب اشتراكات Realtime
+    const channelName = 'admin_recharge_requests_' + Date.now();
     const channel = supabase
-      .channel('admin_recharge_requests')
+      .channel(channelName)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'recharge_requests' },
-        () => fetchRequests()
+        () => {
+          fetchRequests();
+        }
       )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [fetchRequests]);
 
   const handleApprove = async (request: WalletRequest) => {
     if (!profile) return;
@@ -110,9 +114,9 @@ export default function AdminWalletRequests() {
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>طلبات شحن المحفظة المعلقة</Text>
-        <TouchableOpacity onPress={fetchRequests} style={styles.refreshBtn}>
+        <AppButton onPress={fetchRequests} style={styles.refreshBtn}>
           <RefreshCw size={18} color="#2563eb" />
-        </TouchableOpacity>
+        </AppButton>
       </View>
 
       {requests.length === 0 ? (
@@ -135,23 +139,23 @@ export default function AdminWalletRequests() {
               <Text style={styles.codeText}>كود التعبئة: {item.code}</Text>
 
               <View style={styles.actions}>
-                <TouchableOpacity
+                <AppButton
                   style={[styles.btn, styles.approveBtn]}
                   onPress={() => handleApprove(item)}
                   disabled={actionLoading === item.id}
                 >
                   <Check size={18} color="#fff" />
                   <Text style={styles.btnText}>موافقة واعتماد</Text>
-                </TouchableOpacity>
+                </AppButton>
 
-                <TouchableOpacity
+                <AppButton
                   style={[styles.btn, styles.rejectBtn]}
                   onPress={() => handleReject(item.id)}
                   disabled={actionLoading === item.id}
                 >
                   <X size={18} color="#fff" />
                   <Text style={styles.btnText}>رفض</Text>
-                </TouchableOpacity>
+                </AppButton>
               </View>
             </View>
           )}

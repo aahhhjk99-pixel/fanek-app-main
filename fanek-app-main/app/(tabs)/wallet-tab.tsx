@@ -1,13 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, RefreshControl,
+  View, Text, StyleSheet, ScrollView, RefreshControl,
   Modal, TextInput, ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Wallet as WalletIcon, TrendingUp, Receipt, AlertCircle, Plus, Smartphone } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
+import { AppButton } from '@/components/AppButton';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/lib/toast';
 import { formatCurrency, formatDateTime } from '@/lib/format';
@@ -33,35 +34,57 @@ export default function WalletTabScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   const loadData = useCallback(async () => {
-    if (!profile) return;
-    const { data: walletData } = await supabase
-      .from('wallets')
-      .select('*')
-      .eq('technician_id', profile.id)
-      .maybeSingle();
-    setWallet(walletData as Wallet | null);
+    if (!profile) {
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+    try {
+      const { data: walletData, error: walletError } = await supabase
+        .from('wallets')
+        .select('*')
+        .eq('technician_id', profile.id)
+        .maybeSingle();
+      if (walletError) throw walletError;
+      setWallet(walletData as Wallet | null);
 
-    const { data: ledgerData } = await supabase
-      .from('financial_ledger')
-      .select('*')
-      .eq('technician_id', profile.id)
-      .order('created_at', { ascending: false })
-      .limit(50);
-    setLedger((ledgerData as LedgerEntry[]) || []);
+      const { data: ledgerData, error: ledgerError } = await supabase
+        .from('financial_ledger')
+        .select('*')
+        .eq('technician_id', profile.id)
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (ledgerError) throw ledgerError;
+      setLedger((ledgerData as LedgerEntry[]) || []);
 
-    const { data: rechargeData } = await supabase
-      .from('recharge_requests')
-      .select('*')
-      .eq('technician_id', profile.id)
-      .order('created_at', { ascending: false })
-      .limit(10);
-    setRecharges((rechargeData as RechargeRequest[]) || []);
-
-    setLoading(false);
-    setRefreshing(false);
-  }, [profile]);
+      const { data: rechargeData, error: rechargeError } = await supabase
+        .from('recharge_requests')
+        .select('*')
+        .eq('technician_id', profile.id)
+        .order('created_at', { ascending: false })
+        .limit(10);
+      if (rechargeError) throw rechargeError;
+      setRecharges((rechargeData as RechargeRequest[]) || []);
+    } catch {
+      show('تعذر تحميل بيانات المحفظة. تحقق من اتصالك ثم أعد المحاولة.', 'error');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [profile, show]);
 
   useEffect(() => { loadData(); }, [loadData]);
+
+  const handleOpenLedger = () => router.push('/ledger' as any);
+  const handleOpenTopup = () => setShowTopup(true);
+  const handleCloseTopup = () => setShowTopup(false);
+  const handleSelectLibyana = () => setSelectedCompany('libyana');
+  const handleSelectMadar = () => setSelectedCompany('al_madar');
+  const handleSelectVoucherValue = (value: number) => () => setSelectedValue(value);
+  const handleRefresh = () => {
+    setRefreshing(true);
+    return loadData();
+  };
 
   const balance = wallet?.balance ?? 0;
   const isBlocked = balance <= 0;
@@ -86,8 +109,8 @@ export default function WalletTabScreen() {
       setShowTopup(false);
       setVoucherCode('');
       loadData();
-    } catch (err: any) {
-      show(err.message || 'فشل إرسال الطلب', 'error');
+    } catch {
+      show('تعذر إرسال طلب الشحن. تحقق من البيانات والاتصال ثم حاول مجدداً.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -111,10 +134,10 @@ export default function WalletTabScreen() {
         <Text style={[styles.headerTitle, { color: colors.text }]}>محفظتي</Text>
       </View>
 
-      <ScrollView
+      <ScrollView keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.body}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadData} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
       >
         {/* كرت المحفظة متدرج بلون أزرق فاخر ثابت في الوضعين */}
         <LinearGradient
@@ -153,14 +176,15 @@ export default function WalletTabScreen() {
           </View>
         </LinearGradient>
 
-        <TouchableOpacity
+        <AppButton
           style={[styles.topupBtn, { backgroundColor: colors.primary }]}
-          onPress={() => setShowTopup(true)}
-          activeOpacity={0.85}
+          onPress={handleOpenTopup}
+          variant="primary"
+          accessibilityLabel="شحن الرصيد عبر كارت تعبئة"
         >
           <Plus color="#fff" size={20} />
           <Text style={styles.topupBtnText}>شحن الرصيد عبر كارت تعبئة</Text>
-        </TouchableOpacity>
+        </AppButton>
 
         {recharges.length > 0 && (
           <>
@@ -187,9 +211,9 @@ export default function WalletTabScreen() {
 
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>السجل المالي</Text>
-          <TouchableOpacity onPress={() => router.push('/ledger' as any)}>
+          <AppButton onPress={handleOpenLedger} variant="outline" accessibilityLabel="عرض كل الحركات المالية">
             <Text style={[styles.viewAllText, { color: colors.primary }]}>عرض الكل</Text>
-          </TouchableOpacity>
+          </AppButton>
         </View>
 
         {loading ? (
@@ -240,54 +264,60 @@ export default function WalletTabScreen() {
           <View style={[styles.modalContent, { backgroundColor: colors.cardBg }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.text }]}>شحن المحفظة</Text>
-              <TouchableOpacity onPress={() => setShowTopup(false)}>
+              <AppButton onPress={handleCloseTopup} variant="outline" accessibilityLabel="إغلاق نافذة الشحن">
                 <Text style={[styles.modalClose, { color: colors.subtext }]}>إغلاق</Text>
-              </TouchableOpacity>
+              </AppButton>
             </View>
 
             <Text style={[styles.modalLabel, { color: colors.text }]}>اختر شركة الاتصالات</Text>
             <View style={styles.companyRow}>
-              <TouchableOpacity
+              <AppButton
                 style={[
                   styles.companyBtn, 
                   { borderColor: selectedCompany === 'libyana' ? '#16a34a' : colors.border }, 
                   selectedCompany === 'libyana' && { backgroundColor: '#dcfce720' }
                 ]}
-                onPress={() => setSelectedCompany('libyana')}
+                onPress={handleSelectLibyana}
+                variant="outline"
+                accessibilityLabel="اختيار ليبيانا"
               >
                 <Smartphone color="#16a34a" size={20} />
                 <Text style={[styles.companyBtnText, { color: colors.text }]}>ليبيانا</Text>
-              </TouchableOpacity>
+              </AppButton>
 
-              <TouchableOpacity
+              <AppButton
                 style={[
                   styles.companyBtn, 
                   { borderColor: selectedCompany === 'al_madar' ? '#2563eb' : colors.border }, 
                   selectedCompany === 'al_madar' && { backgroundColor: '#dbeafe20' }
                 ]}
-                onPress={() => setSelectedCompany('al_madar')}
+                onPress={handleSelectMadar}
+                variant="outline"
+                accessibilityLabel="اختيار المدار"
               >
                 <Smartphone color="#2563eb" size={20} />
                 <Text style={[styles.companyBtnText, { color: colors.text }]}>المدار</Text>
-              </TouchableOpacity>
+              </AppButton>
             </View>
 
             <Text style={[styles.modalLabel, { color: colors.text }]}>قيمة الكارت</Text>
             <View style={styles.valuesRow}>
               {VOUCHER_VALUES.map((v) => (
-                <TouchableOpacity
+                <AppButton
                   key={v}
                   style={[
                     styles.valueBtn, 
                     { borderColor: selectedValue === v ? colors.primary : colors.border }, 
                     selectedValue === v && { backgroundColor: colors.primary }
                   ]}
-                  onPress={() => setSelectedValue(v)}
+                  onPress={handleSelectVoucherValue(v)}
+                  variant="outline"
+                  accessibilityLabel={`اختيار قيمة ${v} ${CURRENCY}`}
                 >
                   <Text style={[styles.valueBtnText, { color: selectedValue === v ? '#fff' : colors.text }]}>
                     {v} {CURRENCY}
                   </Text>
-                </TouchableOpacity>
+                </AppButton>
               ))}
             </View>
 
@@ -305,7 +335,7 @@ export default function WalletTabScreen() {
               سيتم مراجعة طلبك من قبل الأدمن وإضافة الرصيد عند الموافقة
             </Text>
 
-            <TouchableOpacity
+            <AppButton
               style={[styles.submitBtn, { backgroundColor: colors.primary }, submitting && styles.submitBtnDisabled]}
               onPress={submitTopup}
               disabled={submitting}
@@ -315,7 +345,7 @@ export default function WalletTabScreen() {
               ) : (
                 <Text style={styles.submitBtnText}>إرسال طلب الشحن</Text>
               )}
-            </TouchableOpacity>
+            </AppButton>
           </View>
         </View>
       </Modal>

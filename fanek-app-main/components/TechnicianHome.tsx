@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, RefreshControl, Alert,
+  View, Text, StyleSheet, ScrollView, RefreshControl, Alert, Image,
 } from 'react-native';
 import {
   MapPin, Star, ChevronLeft, Clock, AlertCircle, CheckCircle, Wrench, ShieldCheck, Tag,
@@ -9,6 +9,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { AppButton } from '@/components/AppButton';
 import { supabase } from '@/lib/supabase';
 import { getServiceIcon } from '@/components/ServiceIcon';
 import { formatCurrency, calculateDistance, timeAgo } from '@/lib/format';
@@ -24,90 +25,131 @@ export default function TechnicianHome() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [statusUpdating, setStatusUpdating] = useState(false);
+  const [acceptingOrderId, setAcceptingOrderId] = useState<string | null>(null);
 
   const effectiveBalance = wallet?.balance ?? 0;
   const isBlocked = effectiveBalance <= 0;
 
   const loadData = useCallback(async () => {
     if (!profile) return;
+    try {
+      const { data: walletData, error: walletError } = await supabase
+        .from('wallets')
+        .select('*')
+        .eq('technician_id', profile.id)
+        .maybeSingle();
+      if (walletError) throw walletError;
+      setWallet(walletData as Wallet | null);
 
-    const { data: walletData } = await supabase
-      .from('wallets')
-      .select('*')
-      .eq('technician_id', profile.id)
-      .maybeSingle();
-    setWallet(walletData as Wallet | null);
-    const { data: offerData } = await supabase.from('offers').select('*')
-      .eq('target_type', 'technicians').eq('active', true).order('created_at', { ascending: false }).limit(3);
-    setOffers((offerData as Offer[]) || []);
+      const { data: offerData, error: offerError } = await supabase
+        .from('offers')
+        .select('*, rule:offer_rules(*)')
+        .eq('is_active', true)
+        .order('created_at', { ascending: false })
+        .limit(3);
+      if (offerError) throw offerError;
+      setOffers((offerData as Offer[]) || []);
 
-    const { data: active } = await supabase
-      .from('orders')
-      .select(`*, service:services(*), customer:profiles!orders_customer_id_fkey(*)`)
-      .eq('technician_id', profile.id)
-      .in('status', ['accepted', 'en_route', 'arrived', 'in_progress', 'work_done', 'invoice_issued', 'awaiting_payment'])
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    setActiveOrder(active as Order | null);
-
-    const currentBalance = walletData?.balance ?? 0;
-
-    if (profile.technician_status === 'available' && currentBalance > 0) {
-      const { data: newOrders } = await supabase
+      const { data: active, error: activeError } = await supabase
         .from('orders')
         .select(`*, service:services(*), customer:profiles!orders_customer_id_fkey(*)`)
-        .eq('status', 'new')
+        .eq('technician_id', profile.id)
+        .in('status', ['accepted', 'en_route', 'arrived', 'in_progress', 'work_done', 'invoice_issued', 'awaiting_payment'])
         .order('created_at', { ascending: false })
-        .limit(20);
-      setAvailableOrders((newOrders as Order[]) || []);
-    } else {
-      setAvailableOrders([]);
-    }
+        .limit(1)
+        .maybeSingle();
+      if (activeError) throw activeError;
+      setActiveOrder(active as Order | null);
 
-    setLoading(false);
-    setRefreshing(false);
+      const currentBalance = walletData?.balance ?? 0;
+      if (profile.technician_status === 'available' && currentBalance > 0) {
+        const { data: newOrders, error: ordersError } = await supabase
+          .from('orders')
+          .select(`*, service:services(*), customer:profiles!orders_customer_id_fkey(*)`)
+          .eq('status', 'new')
+          .order('created_at', { ascending: false })
+          .limit(20);
+        if (ordersError) throw ordersError;
+        setAvailableOrders((newOrders as Order[]) || []);
+      } else {
+        setAvailableOrders([]);
+      }
+    } catch {
+      Alert.alert('تعذر تحميل البيانات', 'تحقق من اتصالك بالإنترنت ثم حاول التحديث مرة أخرى.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, [profile]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
-  const toggleStatus = async () => {
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await loadData();
+  };
+
+  const handleToggleStatus = async () => {
     if (!profile) return;
     const newStatus = profile.technician_status === 'available' ? 'offline' : 'available';
     if (isBlocked && newStatus === 'available') {
       Alert.alert('تنبيه', 'رصيد محفظتك غير كافٍ. لا يمكنك استقبال طلبات جديدة. يرجى شحن محفظتك أولاً.');
       return;
     }
-    await supabase.from('profiles').update({ technician_status: newStatus }).eq('id', profile.id);
-    await refreshProfile();
+    setStatusUpdating(true);
+    try {
+      const { error } = await supabase.from('profiles').update({ technician_status: newStatus }).eq('id', profile.id);
+      if (error) throw error;
+      await refreshProfile();
+    } catch {
+      Alert.alert('تعذر تحديث الحالة', 'لم نتمكن من تغيير حالة الاتصال. حاول مرة أخرى.');
+    } finally {
+      setStatusUpdating(false);
+    }
   };
 
-  const acceptOrder = async (order: Order) => {
+  const handleAcceptOrder = async (order: Order) => {
     if (!profile) return;
 
-    // حماية القبول السريع في حال كان الرصيد صفر أو أقل
     if (isBlocked) {
       Alert.alert('تنبيه', 'رصيدك الحالي غير كافٍ لقبول الطلبات. يرجى شحن المحفظة أولاً.');
       return;
     }
 
-    const dist = profile.location_lat && order.location_lat
-      ? calculateDistance(profile.location_lat, profile.location_lng!, order.location_lat, order.location_lng!)
-      : null;
-    const { data: accepted, error } = await supabase.from('orders').update({
-      technician_id: profile.id, status: 'accepted', accepted_at: new Date().toISOString(), distance_km: dist,
-    }).eq('id', order.id).eq('status', 'new').select('id').maybeSingle();
+    setAcceptingOrderId(order.id);
+    try {
+      const dist = profile.location_lat && order.location_lat
+        ? calculateDistance(profile.location_lat, profile.location_lng!, order.location_lat, order.location_lng!)
+        : null;
+      const { data: accepted, error } = await supabase.from('orders').update({
+        technician_id: profile.id, status: 'accepted', accepted_at: new Date().toISOString(), distance_km: dist,
+      }).eq('id', order.id).eq('status', 'new').select('id').maybeSingle();
 
-    if (error || !accepted) {
-      Alert.alert('تعذر قبول الطلب', 'تم قبول هذا الطلب من فني آخر للتو.');
-      loadData();
-      return;
+      if (error) throw error;
+      if (!accepted) {
+        Alert.alert('تعذر قبول الطلب', 'قد يكون فني آخر قد قبله للتو. حدّث القائمة للتحقق.');
+        await loadData();
+        return;
+      }
+
+      const { error: statusError } = await supabase.from('profiles').update({ technician_status: 'busy' }).eq('id', profile.id);
+      if (statusError) {
+        Alert.alert('تم قبول الطلب', 'تم قبول الطلب، لكن تعذر تحديث حالة اتصالك. افتح الملف الشخصي للتحقق من الحالة.');
+      }
+      await refreshProfile();
+      await loadData();
+      router.push(`/order/${order.id}` as any);
+    } catch {
+      Alert.alert('تعذر قبول الطلب', 'حدث خطأ أثناء قبول الطلب. حدّث القائمة وحاول مرة أخرى.');
+    } finally {
+      setAcceptingOrderId(null);
     }
+  };
 
-    await supabase.from('profiles').update({ technician_status: 'busy' }).eq('id', profile.id);
-    await refreshProfile();
-    loadData();
-    router.push(`/order/${order.id}` as any);
+  const handleOpenWallet = () => router.push('/wallet' as any);
+  const handleOpenActiveOrder = () => {
+    if (activeOrder) router.push(`/order/${activeOrder.id}` as any);
   };
 
   const isAvailable = profile?.technician_status === 'available';
@@ -128,26 +170,42 @@ export default function TechnicianHome() {
             <ThemeToggle compact />
           </View>
         </View>
-        <TouchableOpacity
+        <AppButton
           style={[styles.statusToggle, isAvailable ? styles.statusAvailable : styles.statusOffline]}
-          onPress={toggleStatus}
+          onPress={handleToggleStatus}
+          loading={statusUpdating}
+          variant="secondary"
+          accessibilityLabel={isAvailable ? 'تغيير الحالة إلى غير متصل' : 'تغيير الحالة إلى متاح'}
         >
           <View style={[styles.statusDot, { backgroundColor: isAvailable ? '#22c55e' : colors.statusDot }]} />
           <Text style={[styles.statusText, { color: colors.text }]}>
             {isAvailable ? '🟢 متاح' : '⚫ غير متصل'}
           </Text>
-        </TouchableOpacity>
+        </AppButton>
       </View>
 
       <ScrollView
         contentContainerStyle={styles.body}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadData} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
       >
+        {/* عروض والبانرات المتحركة والصورية الخاصة بالفنيين */}
         {offers.map((offer) => (
-          <View key={offer.id} style={[styles.offerBanner, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}> 
-            <Tag color={colors.primary} size={20} /><View style={{ flex: 1 }}><Text style={[styles.sectionTitle, { color: colors.text }]}>{offer.title}</Text><Text style={[styles.offerDescription, { color: colors.subtext }]}>{offer.description} • خصم {offer.discount_amount} د.ل</Text></View>
+          <View key={offer.id} style={[styles.offerBannerCard, { backgroundColor: colors.cardBg, borderColor: '#D4AF37' }]}>
+            {offer.image_url ? (
+              <Image source={{ uri: offer.image_url }} style={styles.offerBannerImage} resizeMode="cover" />
+            ) : null}
+            <View style={styles.offerBannerContent}>
+              <View style={styles.offerBannerTopRow}>
+                <Tag color="#D4AF37" size={18} />
+                <Text style={styles.offerBannerTitle}>{offer.title}</Text>
+              </View>
+              <Text style={[styles.offerDescription, { color: colors.subtext }]}>
+                {offer.technician_description || offer.customer_description}
+              </Text>
+            </View>
           </View>
         ))}
+
         {profile?.verification_status === 'pending' && (
           <View style={[styles.pendingBanner, { backgroundColor: colors.promoBg, borderColor: colors.promoBorder }]}>
             <Clock color={colors.accent} size={20} />
@@ -171,9 +229,9 @@ export default function TechnicianHome() {
             <Text style={[styles.walletLabel, { color: 'rgba(255,255,255,0.8)' }]}>رصيد المحفظة</Text>
             <Text style={[styles.walletBalance, { color: colors.walletCardText }]}>{formatCurrency(effectiveBalance)}</Text>
           </View>
-          <TouchableOpacity onPress={() => router.push('/wallet' as any)}>
+          <AppButton onPress={handleOpenWallet} variant="outline" accessibilityLabel="فتح المحفظة">
             <ChevronLeft color={colors.walletCardText} size={20} />
-          </TouchableOpacity>
+          </AppButton>
         </View>
 
         {isBlocked && (
@@ -188,9 +246,11 @@ export default function TechnicianHome() {
         {activeOrder && (
           <>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>الطلب الحالي</Text>
-            <TouchableOpacity
+            <AppButton
               style={[styles.activeOrderCard, { backgroundColor: colors.cardBg, borderColor: colors.primary }]}
-              onPress={() => router.push(`/order/${activeOrder.id}` as any)}
+              onPress={handleOpenActiveOrder}
+              variant="outline"
+              accessibilityLabel="فتح الطلب الحالي"
             >
               <View style={styles.activeOrderHeader}>
                 <View style={[styles.activeOrderIcon, { backgroundColor: colors.primary }]}>
@@ -206,7 +266,7 @@ export default function TechnicianHome() {
                   </Text>
                 </View>
               </View>
-            </TouchableOpacity>
+            </AppButton>
           </>
         )}
 
@@ -255,10 +315,16 @@ export default function TechnicianHome() {
                       <ShieldCheck color={colors.success} size={14} />
                       <Text style={[styles.warrantyNoteText, { color: colors.success }]}>يلتزم بضمان 3 أيام على الصيانة</Text>
                     </View>
-                    <TouchableOpacity style={[styles.acceptBtn, { backgroundColor: colors.success }]} onPress={() => acceptOrder(order)}>
+                    <AppButton
+                      style={[styles.acceptBtn, { backgroundColor: colors.success }]}
+                      onPress={() => handleAcceptOrder(order)}
+                      loading={acceptingOrderId === order.id}
+                      variant="secondary"
+                      accessibilityLabel="قبول الطلب"
+                    >
                       <CheckCircle color="#fff" size={18} />
                       <Text style={styles.acceptBtnText}>قبول الطلب</Text>
-                    </TouchableOpacity>
+                    </AppButton>
                   </View>
                 );
               })
@@ -269,7 +335,7 @@ export default function TechnicianHome() {
         {!isAvailable && !activeOrder && profile?.verification_status === 'approved' && (
           <View style={styles.emptyBox}>
             <Text style={[styles.emptyText, { color: colors.subtext }]}>أنت غير متصل</Text>
-            <Text style={[styles.emptySubtext, { color: colors.subtext }]}>فعّل حالة "متاح" لاستقبال الطلبات</Text>
+            <Text style={[styles.emptySubtext, { color: colors.subtext }]}>فعّل حالة &quot;متاح&quot; لاستقبال الطلبات</Text>
           </View>
         )}
       </ScrollView>
@@ -280,36 +346,40 @@ export default function TechnicianHome() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingTop: 50, paddingBottom: 16, paddingHorizontal: 16, borderBottomWidth: 1 },
-  headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  headerTop: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  brandBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 6 },
+  brandBadge: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 6 },
   brandText: { fontFamily: 'Cairo-Bold', fontSize: 12 },
-  greeting: { fontFamily: 'Cairo-Regular', fontSize: 14 },
-  userName: { fontFamily: 'Cairo-Bold', fontSize: 20 },
-  statusToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, alignSelf: 'flex-start' },
+  greeting: { fontFamily: 'Cairo-Regular', fontSize: 14, textAlign: 'right' },
+  userName: { fontFamily: 'Cairo-Bold', fontSize: 20, textAlign: 'right' },
+  statusToggle: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, alignSelf: 'flex-start' },
   statusAvailable: { backgroundColor: '#dcfce7' },
   statusOffline: { backgroundColor: '#f3f4f6' },
   statusDot: { width: 10, height: 10, borderRadius: 5 },
   statusText: { fontFamily: 'Cairo-Medium', fontSize: 13 },
   body: { padding: 16, paddingBottom: 40 },
-  pendingBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, padding: 16, marginBottom: 16, borderWidth: 1 },
-  pendingText: { flex: 1, fontFamily: 'Cairo-Regular', fontSize: 13, lineHeight: 20 },
-  rejectedBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, padding: 16, marginBottom: 16, borderWidth: 1 },
-  rejectedText: { flex: 1, fontFamily: 'Cairo-Regular', fontSize: 13, lineHeight: 20 },
-  walletMiniCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 20, padding: 20, marginBottom: 16 },
-  walletInfo: {},
-  walletLabel: { fontFamily: 'Cairo-Regular', fontSize: 13, marginBottom: 4 },
-  walletBalance: { fontFamily: 'Cairo-Bold', fontSize: 24 },
-  blockedBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, padding: 16, marginBottom: 16, borderWidth: 1 },
-  blockedText: { flex: 1, fontFamily: 'Cairo-Medium', fontSize: 13 },
-  sectionTitle: { fontFamily: 'Cairo-SemiBold', fontSize: 18, marginBottom: 12 },
-  offerBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, padding: 13, marginBottom: 12 },
-  offerDescription: { fontFamily: 'Cairo-Regular', fontSize: 13 },
+  pendingBanner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, borderRadius: 12, padding: 16, marginBottom: 16, borderWidth: 1 },
+  pendingText: { flex: 1, fontFamily: 'Cairo-Regular', fontSize: 13, lineHeight: 20, textAlign: 'right' },
+  rejectedBanner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, borderRadius: 12, padding: 16, marginBottom: 16, borderWidth: 1 },
+  rejectedText: { flex: 1, fontFamily: 'Cairo-Regular', fontSize: 13, lineHeight: 20, textAlign: 'right' },
+  walletMiniCard: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', borderRadius: 20, padding: 20, marginBottom: 16 },
+  walletInfo: { alignItems: 'flex-end' },
+  walletLabel: { fontFamily: 'Cairo-Regular', fontSize: 13, marginBottom: 4, textAlign: 'right' },
+  walletBalance: { fontFamily: 'Cairo-Bold', fontSize: 24, textAlign: 'right' },
+  blockedBanner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, borderRadius: 12, padding: 16, marginBottom: 16, borderWidth: 1 },
+  blockedText: { flex: 1, fontFamily: 'Cairo-Medium', fontSize: 13, textAlign: 'right' },
+  sectionTitle: { fontFamily: 'Cairo-SemiBold', fontSize: 18, marginBottom: 12, textAlign: 'right' },
+  offerBannerCard: { borderRadius: 16, marginBottom: 14, borderWidth: 1, overflow: 'hidden' },
+  offerBannerImage: { width: '100%', height: 140 },
+  offerBannerContent: { padding: 14 },
+  offerBannerTopRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginBottom: 4 },
+  offerBannerTitle: { fontFamily: 'Cairo-Bold', fontSize: 15, color: '#fff', textAlign: 'right' },
+  offerDescription: { fontFamily: 'Cairo-Regular', fontSize: 13, textAlign: 'right' },
   activeOrderCard: { borderRadius: 20, padding: 16, marginBottom: 16, borderWidth: 2 },
-  activeOrderHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  activeOrderHeader: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12 },
   activeOrderIcon: { width: 44, height: 44, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
-  activeOrderService: { fontFamily: 'Cairo-SemiBold', fontSize: 15 },
-  activeOrderCustomer: { fontFamily: 'Cairo-Regular', fontSize: 13, marginTop: 2 },
+  activeOrderService: { fontFamily: 'Cairo-SemiBold', fontSize: 15, textAlign: 'right' },
+  activeOrderCustomer: { fontFamily: 'Cairo-Regular', fontSize: 13, marginTop: 2, textAlign: 'right' },
   statusBadge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },
   statusTextBadge: { fontFamily: 'Cairo-Medium', fontSize: 12 },
   loadingText: { fontSize: 14, textAlign: 'center', paddingVertical: 40 },
@@ -317,17 +387,17 @@ const styles = StyleSheet.create({
   emptyText: { fontFamily: 'Cairo-Medium', fontSize: 16 },
   emptySubtext: { fontFamily: 'Cairo-Regular', fontSize: 13, marginTop: 4 },
   orderCard: { borderRadius: 20, padding: 16, marginBottom: 12, borderWidth: 1 },
-  orderHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
+  orderHeader: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, marginBottom: 10 },
   orderIconBox: { width: 40, height: 40, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  orderService: { fontFamily: 'Cairo-SemiBold', fontSize: 15 },
-  orderTime: { fontFamily: 'Cairo-Regular', fontSize: 12, marginTop: 2 },
+  orderService: { fontFamily: 'Cairo-SemiBold', fontSize: 15, textAlign: 'right' },
+  orderTime: { fontFamily: 'Cairo-Regular', fontSize: 12, marginTop: 2, textAlign: 'right' },
   orderDetails: { borderTopWidth: 1, paddingTop: 10, marginBottom: 12, gap: 6 },
-  orderDetailRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  orderDetailText: { fontFamily: 'Cairo-Regular', fontSize: 13 },
+  orderDetailRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
+  orderDetailText: { fontFamily: 'Cairo-Regular', fontSize: 13, textAlign: 'right' },
   distText: { fontFamily: 'Cairo-Medium', fontSize: 13 },
-  orderDesc: { fontFamily: 'Cairo-Regular', fontSize: 13, lineHeight: 20 },
-  warrantyNote: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 10 },
-  warrantyNoteText: { fontFamily: 'Cairo-Medium', fontSize: 12 },
-  acceptBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 12 },
+  orderDesc: { fontFamily: 'Cairo-Regular', fontSize: 13, lineHeight: 20, textAlign: 'right' },
+  warrantyNote: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 10 },
+  warrantyNoteText: { fontFamily: 'Cairo-Medium', fontSize: 12, textAlign: 'right' },
+  acceptBtn: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 12 },
   acceptBtnText: { fontFamily: 'Cairo-Bold', fontSize: 14, color: '#fff' },
 });

@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, RefreshControl, Alert, Platform,
+  View, Text, StyleSheet, ScrollView, RefreshControl, Alert, Platform,
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { ChevronLeft, AlertTriangle, CheckCircle, XCircle } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
@@ -108,9 +109,9 @@ export default function AdminDisputesScreen() {
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
         <View style={styles.headerTop}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
+          <AppButton onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
             <ChevronLeft color={colors.text} size={24} />
-          </TouchableOpacity>
+          </AppButton>
           <Text style={[styles.headerTitle, { color: colors.text }]}>إدارة النزاعات</Text>
           <View style={{ width: 28 }} />
         </View>
@@ -154,22 +155,22 @@ export default function AdminDisputesScreen() {
               </View>
               {dispute.status === 'open' && (
                 <View style={styles.actionRow}>
-                  <TouchableOpacity
+                  <AppButton
                     style={[styles.actionBtn, { backgroundColor: colors.success + '15' }]}
                     onPress={() => resolveDispute(dispute, 'resolved_customer')}
                     activeOpacity={0.7}
                   >
                     <CheckCircle color={colors.success} size={16} />
                     <Text style={[styles.actionText, { color: colors.success }]}>لصالح الزبون</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
+                  </AppButton>
+                  <AppButton
                     style={[styles.actionBtn, { backgroundColor: colors.primary + '15' }]}
                     onPress={() => resolveDispute(dispute, 'resolved_technician')}
                     activeOpacity={0.7}
                   >
                     <XCircle color={colors.primary} size={16} />
                     <Text style={[styles.actionText, { color: colors.primary }]}>لصالح الفني</Text>
-                  </TouchableOpacity>
+                  </AppButton>
                 </View>
               )}
             </View>

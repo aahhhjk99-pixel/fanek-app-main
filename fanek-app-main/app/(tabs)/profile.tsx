@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, TextInput, Platform,
+  View, Text, StyleSheet, ScrollView, Alert, TextInput, Platform,
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import {
   User, Phone, MapPin, LogOut, ChevronLeft, Shield, Wallet,
   FileText, Settings, Moon, Sun, Trash2,
@@ -117,7 +118,7 @@ export default function ProfileScreen() {
         <Text style={[styles.headerTitle, { color: colors.text }]}>حسابي</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <View style={[styles.profileCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
           <View style={[styles.avatar, { backgroundColor: roleColor + '20' }]}>
             <Text style={[styles.avatarText, { color: roleColor }]}>
@@ -149,9 +150,9 @@ export default function ProfileScreen() {
             </View>
           )}
           {!editing && (
-            <TouchableOpacity onPress={() => setEditing(true)} style={styles.editBtn}>
+            <AppButton onPress={() => setEditing(true)} style={styles.editBtn}>
               <Settings color={colors.subtext} size={20} />
-            </TouchableOpacity>
+            </AppButton>
           )}
         </View>
 
@@ -218,16 +219,16 @@ export default function ProfileScreen() {
 
         {editing && (
           <View style={styles.editActions}>
-            <TouchableOpacity style={[styles.saveBtn, { backgroundColor: colors.primary }]} onPress={handleSave} disabled={saving}>
+            <AppButton style={[styles.saveBtn, { backgroundColor: colors.primary }]} onPress={handleSave} disabled={saving}>
               <Text style={styles.saveBtnText}>{saving ? 'جاري...' : 'حفظ'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.cancelBtn, { backgroundColor: colors.inputBg }]} onPress={() => { setEditing(false); setPassword(''); }}>
+            </AppButton>
+            <AppButton style={[styles.cancelBtn, { backgroundColor: colors.inputBg }]} onPress={() => { setEditing(false); setPassword(''); }}>
               <Text style={[styles.cancelBtnText, { color: colors.subtext }]}>إلغاء</Text>
-            </TouchableOpacity>
+            </AppButton>
           </View>
         )}
 
-        <TouchableOpacity style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={toggle}>
+        <AppButton style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={toggle}>
           {mode === 'light' ? <Moon color={colors.primary} size={22} /> : <Sun color={colors.accent} size={22} />}
           <Text style={[styles.menuText, { color: colors.text }]}>
             {mode === 'light' ? 'الوضع الداكن' : 'الوضع الفاتح'}
@@ -235,51 +236,51 @@ export default function ProfileScreen() {
           <View style={[styles.toggleIndicator, { backgroundColor: mode === 'dark' ? colors.primary : colors.inputBg }]}>
             <View style={[styles.toggleDot, { alignSelf: mode === 'dark' ? 'flex-end' : 'flex-start', backgroundColor: colors.cardBg }]} />
           </View>
-        </TouchableOpacity>
+        </AppButton>
 
         {profile.role === 'technician' && (
-          <TouchableOpacity style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/wallet' as any)}>
+          <AppButton style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/wallet' as any)}>
             <Wallet color={colors.primary} size={22} />
             <Text style={[styles.menuText, { color: colors.text }]}>المحفظة والسجل المالي</Text>
             <ChevronLeft color={colors.subtext} size={20} />
-          </TouchableOpacity>
+          </AppButton>
         )}
 
         {profile.role === 'admin' && (
           <>
-            <TouchableOpacity style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/admin' as any)}>
+            <AppButton style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/admin' as any)}>
               <Shield color={colors.error} size={22} />
               <Text style={[styles.menuText, { color: colors.text }]}>لوحة تحكم الأدمن</Text>
               <ChevronLeft color={colors.subtext} size={20} />
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/admin/users' as any)}>
+            </AppButton>
+            <AppButton style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/admin/users' as any)}>
               <User color={colors.primary} size={22} />
               <Text style={[styles.menuText, { color: colors.text }]}>إدارة الحسابات</Text>
               <ChevronLeft color={colors.subtext} size={20} />
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/admin/support-config' as any)}>
+            </AppButton>
+            <AppButton style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/admin/support-config' as any)}>
               <Phone color={colors.success} size={22} />
               <Text style={[styles.menuText, { color: colors.text }]}>إعدادات الدعم الفني</Text>
               <ChevronLeft color={colors.subtext} size={20} />
-            </TouchableOpacity>
+            </AppButton>
           </>
         )}
 
-        <TouchableOpacity style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/support' as any)}>
+        <AppButton style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/support' as any)}>
           <FileText color={colors.subtext} size={22} />
           <Text style={[styles.menuText, { color: colors.text }]}>الدعم والأسئلة الشائعة</Text>
           <ChevronLeft color={colors.subtext} size={20} />
-        </TouchableOpacity>
+        </AppButton>
 
-        <TouchableOpacity style={[styles.signOutBtn, { backgroundColor: colors.blockedBg, borderColor: colors.blockedBorder }]} onPress={handleSignOut}>
+        <AppButton style={[styles.signOutBtn, { backgroundColor: colors.blockedBg, borderColor: colors.blockedBorder }]} onPress={handleSignOut}>
           <LogOut color={colors.error} size={20} />
           <Text style={[styles.signOutText, { color: colors.error }]}>تسجيل الخروج</Text>
-        </TouchableOpacity>
+        </AppButton>
 
-        <TouchableOpacity style={[styles.deleteBtn, { backgroundColor: '#fef2f2', borderColor: '#fecaca' }]} onPress={handleDeleteAccount}>
+        <AppButton style={[styles.deleteBtn, { backgroundColor: '#fef2f2', borderColor: '#fecaca' }]} onPress={handleDeleteAccount}>
           <Trash2 color="#ef4444" size={20} />
           <Text style={[styles.deleteText, { color: '#ef4444' }]}>حذف الحساب نهائياً</Text>
-        </TouchableOpacity>
+        </AppButton>
 
         <Text style={[styles.brandFooter, { color: colors.subtext }]}>{BRAND_NAME} {BRAND_LOGO}</Text>
       </ScrollView>

@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
+  View, Text, StyleSheet, ScrollView,
   Modal, ActivityIndicator, Alert, RefreshControl, Platform
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { router } from 'expo-router';
 import {
   ChevronLeft, DollarSign, FileText, RotateCcw, X, ArrowUpRight, CheckCircle2
@@ -146,9 +147,9 @@ export default function AdminFinancialsScreen() {
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <AppButton onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft color={colors.text} size={24} />
-        </TouchableOpacity>
+        </AppButton>
         <Text style={[styles.headerTitle, { color: colors.text }]}>المالية والأرباح</Text>
         <View style={{ width: 28 }} />
       </View>
@@ -162,7 +163,7 @@ export default function AdminFinancialsScreen() {
         ) : (
           <View style={styles.cardsContainer}>
             {/* كارت أرباح المنصة */}
-            <TouchableOpacity
+            <AppButton
               style={[styles.statCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
               onPress={() => setActiveModal('profits')}
             >
@@ -175,10 +176,10 @@ export default function AdminFinancialsScreen() {
               <Text style={[styles.cardTitle, { color: colors.subtext }]}>أرباح المنصة الحالية</Text>
               <Text style={[styles.cardValue, { color: colors.text }]}>{totalProfits.toFixed(2)} د.ل</Text>
               <Text style={[styles.clickHint, { color: colors.primary }]}>اضغط للتحكم والتفاصيل ←</Text>
-            </TouchableOpacity>
+            </AppButton>
 
             {/* كارت إجمالي الفواتير */}
-            <TouchableOpacity
+            <AppButton
               style={[styles.statCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
               onPress={() => setActiveModal('invoices')}
             >
@@ -191,7 +192,7 @@ export default function AdminFinancialsScreen() {
               <Text style={[styles.cardTitle, { color: colors.subtext }]}>إجمالي الفواتير</Text>
               <Text style={[styles.cardValue, { color: colors.text }]}>{totalInvoices.toFixed(2)} د.ل</Text>
               <Text style={[styles.clickHint, { color: colors.primary }]}>اضغط للتحكم والتفاصيل ←</Text>
-            </TouchableOpacity>
+            </AppButton>
           </View>
         )}
       </ScrollView>
@@ -202,9 +203,9 @@ export default function AdminFinancialsScreen() {
           <View style={[styles.modalContent, { backgroundColor: colors.cardBg }]}>
             {/* رأس المودال */}
             <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
-              <TouchableOpacity onPress={() => setActiveModal(null)}>
+              <AppButton onPress={() => setActiveModal(null)}>
                 <X color={colors.text} size={22} />
-              </TouchableOpacity>
+              </AppButton>
               <Text style={[styles.modalTitle, { color: colors.text }]}>
                 {activeModal === 'profits' ? 'تفاصيل أرباح المنصة' : 'تفاصيل إجمالي الفواتير'}
               </Text>
@@ -212,9 +213,9 @@ export default function AdminFinancialsScreen() {
             </View>
 
             {/* زر تصفير العداد */}
-            <TouchableOpacity
+            <AppButton
               style={[styles.resetBtn, { backgroundColor: colors.error + '15' }]}
-              onPress={() => activeModal && handleResetCounter(activeModal)}
+              onPress={() => activeModal ? handleResetCounter(activeModal) : undefined}
               disabled={resetting}
             >
               {resetting ? (
@@ -225,7 +226,7 @@ export default function AdminFinancialsScreen() {
                   <Text style={[styles.resetBtnText, { color: colors.error }]}>تصفير هذا العداد</Text>
                 </>
               )}
-            </TouchableOpacity>
+            </AppButton>
 
             {/* قائمة الفواتير / الأرباح */}
             <ScrollView contentContainerStyle={styles.modalList}>
@@ -233,7 +234,7 @@ export default function AdminFinancialsScreen() {
                 <Text style={[styles.emptyModalText, { color: colors.subtext }]}>لا توجد سجلات بعد آخر تصفير</Text>
               ) : (
                 filteredModalOrders.map((item) => (
-                  <TouchableOpacity key={item.id} style={[styles.orderRow, { borderColor: colors.border }]} onPress={() => router.push(`/order/${item.order_id}` as any)}>
+                  <AppButton key={item.id} style={[styles.orderRow, { borderColor: colors.border }]} onPress={() => router.push(`/order/${item.order_id}` as any)}>
                     <View style={styles.orderRowInfo}>
                       <CheckCircle2 size={16} color={colors.success} />
                       <Text style={[styles.orderIdText, { color: colors.text }]}>طلب #{item.order_id?.slice(0, 8) || item.id.slice(0, 8)}</Text>
@@ -246,7 +247,7 @@ export default function AdminFinancialsScreen() {
                     <Text style={[styles.orderMetaText, { color: colors.subtext }]}>
                       {item.technician?.full_name || 'فني غير معروف'} • {item.customer?.full_name || 'زبون غير معروف'} • {item.status} • {new Date(item.created_at).toLocaleDateString('ar-LY')}
                     </Text>
-                  </TouchableOpacity>
+                  </AppButton>
                 ))
               )}
             </ScrollView>

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
+  View, Text, StyleSheet, ScrollView,
   TextInput, Modal, ActivityIndicator, Alert, Image
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { router } from 'expo-router';
 import { ChevronLeft, Award, Plus, Trash2, UploadCloud, FileText } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -144,29 +145,29 @@ export default function CertificatesScreen() {
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <AppButton onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft color={colors.text} size={24} />
-        </TouchableOpacity>
+        </AppButton>
         <Text style={[styles.headerTitle, { color: colors.text }]}>شهادات الخبرة والمؤهلات</Text>
-        <TouchableOpacity onPress={() => setModalVisible(true)} style={styles.addBtn}>
+        <AppButton onPress={() => setModalVisible(true)} style={styles.addBtn}>
           <Plus color={colors.primary} size={24} />
-        </TouchableOpacity>
+        </AppButton>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         {loading ? (
           <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
         ) : certificates.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Award color={colors.subtext} size={60} />
             <Text style={[styles.emptyText, { color: colors.subtext }]}>لم تقم بإضافة أي شهادات بعد</Text>
-            <TouchableOpacity
+            <AppButton
               style={[styles.addNewBtn, { backgroundColor: colors.primary }]}
               onPress={() => setModalVisible(true)}
             >
               <Plus color="#fff" size={18} />
               <Text style={styles.addNewText}>إضافة شهادة جديدة</Text>
-            </TouchableOpacity>
+            </AppButton>
           </View>
         ) : (
           certificates.map((cert) => (
@@ -177,9 +178,9 @@ export default function CertificatesScreen() {
                   <FileText color={colors.primary} size={18} />
                   <Text style={[styles.certTitle, { color: colors.text }]} numberOfLines={1}>{cert.title}</Text>
                 </View>
-                <TouchableOpacity onPress={() => handleDelete(cert.id, cert.title)} style={styles.deleteBtn}>
+                <AppButton onPress={() => handleDelete(cert.id, cert.title)} style={styles.deleteBtn}>
                   <Trash2 color={colors.error} size={18} />
-                </TouchableOpacity>
+                </AppButton>
               </View>
             </View>
           ))
@@ -203,7 +204,7 @@ export default function CertificatesScreen() {
               />
             </View>
 
-            <TouchableOpacity style={[styles.imagePicker, { borderColor: colors.border }]} onPress={pickImage}>
+            <AppButton style={[styles.imagePicker, { borderColor: colors.border }]} onPress={pickImage}>
               {selectedImage ? (
                 <Image source={{ uri: selectedImage }} style={styles.previewImage} />
               ) : (
@@ -212,15 +213,15 @@ export default function CertificatesScreen() {
                   <Text style={[styles.pickerText, { color: colors.subtext }]}>اضغط لاختيار صورة الشهادة</Text>
                 </View>
               )}
-            </TouchableOpacity>
+            </AppButton>
 
             <View style={styles.modalActions}>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: colors.border }]} onPress={() => setModalVisible(false)}>
+              <AppButton style={[styles.modalBtn, { backgroundColor: colors.border }]} onPress={() => setModalVisible(false)}>
                 <Text style={{ color: colors.text, fontFamily: 'Cairo-Bold' }}>إلغاء</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: colors.primary }]} onPress={handleUpload} disabled={uploading}>
+              </AppButton>
+              <AppButton style={[styles.modalBtn, { backgroundColor: colors.primary }]} onPress={handleUpload} disabled={uploading}>
                 {uploading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={{ color: '#fff', fontFamily: 'Cairo-Bold' }}>رفع الشهادة</Text>}
-              </TouchableOpacity>
+              </AppButton>
             </View>
           </View>
         </View>

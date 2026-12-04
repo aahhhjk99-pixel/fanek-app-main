@@ -7,23 +7,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
-const SYSTEM_PROMPT = `أنت مساعد ذكي لتصنيف أعطال المنازل في ليبيا. مهمتك هي تحليل وصف العطل أو صورته وتصنيفه إلى أحد التخصصات التالية فقط:
-- سباكة
-- كهرباء
-- تكييف
-- مؤهلات
-- بناء
-- حدادة
-- أجهزة
-- نجارة
-- ألومنيوم
-- ألمنيوم
-
-أرجع النتيجة بصيغة JSON فقط بدون أي نص إضافي:
-{"specialty": "التخصص", "confidence": رقم من 0 إلى 1, "summary": "وصف مختصر للعمل بالعربية"}`;
-
 Deno.serve(async (req: Request) => {
-  // الرد الصحيح على طلب الإذن المبدئي من المتصفح (CORS Preflight)
   if (req.method === "OPTIONS") {
     return new Response("ok", { status: 200, headers: corsHeaders });
   }
@@ -49,6 +33,7 @@ Deno.serve(async (req: Request) => {
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authorization } },
     });
+
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) {
       return new Response(
@@ -57,11 +42,38 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    // 1. جلب الخدمات والأقسام المتاحة حالياً في قاعدة البيانات (تتحدث تلقائياً مع تعديلات الأدمن)
+    const { data: services, error: servicesError } = await supabase
+      .from("services")
+      .select("id, name, category")
+      .eq("active", true);
+
+    if (servicesError || !services || services.length === 0) {
+      return new Response(
+        JSON.stringify({ error: "لا توجد خدمات متاحة حالياً في النظام" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // بناء قائمة ديناميكية بالخدمات والتصنيفات لإرسالها لنموذج الذكاء الاصطناعي
+    const categoriesMap = new Map();
+    services.forEach((s) => {
+      if (!categoriesMap.has(s.category)) {
+        categoriesMap.set(s.category, []);
+      }
+      categoriesMap.get(s.category).push(s.name);
+    });
+
+    let categoriesListStr = "";
+    categoriesMap.forEach((names, cat) => {
+      categoriesListStr += `- التصنيف: "${cat}" (الخدمات المتوفرة تحت هذا التصنيف: ${names.join(", ")})\n`;
+    });
+
     const { description, imageBase64 } = await req.json();
 
     if (!description && !imageBase64) {
       return new Response(
-        JSON.stringify({ error: "الوصف أو الصورة مطلوب" }),
+        JSON.stringify({ error: "الوصف أو الصورة مطلوب للتشخيص" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -69,14 +81,23 @@ Deno.serve(async (req: Request) => {
     const apiKey = Deno.env.get("GEMINI_API_KEY");
     if (!apiKey) {
       return new Response(
-        JSON.stringify({ error: "غير مفعل Gemini مفتاح" }),
+        JSON.stringify({ error: "مفتاح Gemini API غير مكوّن" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    const parts: any[] = [{ text: SYSTEM_PROMPT }];
+    const systemPrompt = `أنت مساعد ذكي ومحترف لتصنيف أعطال وصيانة المنازل في ليبيا.
+لديك حصرياً قائمة الخدمات والتصنيفات المتاحة حالياً في النظام والتي أضافها المسؤول (الأدمن):
+${categoriesListStr}
+
+مهمتك هي تحليل وصف العطل أو الصورة بدقة متناهية، واختيار **التصنيف (category)** المناسب تماماً من القائمة أعلاه، واختيار اسم الخدمة الأدق (matched_service_name) من نفس القائمة.
+
+أجب بصيغة JSON فقط بدون أي نص إضافي خارجه، بالشكل التالي بالضبط:
+{"specialty": "اسم التصنيف الموجود في القائمة أعلاه", "matched_service_name": "اسم الخدمة الأنسب من القائمة", "confidence": رقم عشري بين 0 و 1, "summary": "وصف فني مختصر ومفيد للعطل باللغة العربية"}`;
+
+    const parts: any[] = [{ text: systemPrompt }];
     if (description) {
-      parts.push({ text: `وصف العطل: ${description}` });
+      parts.push({ text: `وصف العطل من الزبون: ${description}` });
     }
     if (imageBase64) {
       parts.push({
@@ -95,7 +116,7 @@ Deno.serve(async (req: Request) => {
         body: JSON.stringify({
           contents: [{ parts }],
           generationConfig: {
-            temperature: 0.3,
+            temperature: 0.2,
             maxOutputTokens: 300,
             responseMimeType: "application/json",
           },
@@ -106,7 +127,7 @@ Deno.serve(async (req: Request) => {
     if (!response.ok) {
       const errText = await response.text();
       return new Response(
-        JSON.stringify({ error: "خطأ في الاتصال مع Gemini", details: errText }),
+        JSON.stringify({ error: "خطأ في الاتصال مع الذكاء الاصطناعي", details: errText }),
         { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -119,38 +140,33 @@ Deno.serve(async (req: Request) => {
       parsed = JSON.parse(text);
     } catch {
       return new Response(
-        JSON.stringify({ error: "استجابة غير صالحة من Gemini", raw: text }),
+        JSON.stringify({ error: "استجابة غير صالحة من النموذج", raw: text }),
         { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    const validSpecialties = [
-      "سباكة",
-      "كهرباء",
-      "تكييف",
-      "مؤهلات",
-      "بناء",
-      "حدادة",
-      "أجهزة",
-      "نجارة",
-      "ألومنيوم",
-      "ألمنيوم",
-    ];
-    if (!validSpecialties.includes(parsed.specialty)) {
-      parsed.specialty = "أخرى";
+    // مطابقة الخدمة بدقة من قاعدة البيانات للحصول على الـ ID الحقيقي للخدمة
+    let matchedService = services.find(
+      (s) => s.name === parsed.matched_service_name || s.category === parsed.specialty
+    );
+
+    if (!matchedService) {
+      matchedService = services[0];
     }
 
     return new Response(
       JSON.stringify({
-        specialty: parsed.specialty,
-        confidence: parsed.confidence || 0.5,
-        summary: parsed.summary || description || "",
+        specialty: matchedService.category,
+        serviceId: matchedService.id,
+        serviceName: matchedService.name,
+        confidence: parsed.confidence || 0.85,
+        summary: parsed.summary || description || "تشخيص عطل منزلي",
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ error: err.message || "خطأ داخلي" }),
+      JSON.stringify({ error: err.message || "خطأ داخلي في الخادم" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

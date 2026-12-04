@@ -3,13 +3,13 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   ScrollView,
   TextInput,
   ActivityIndicator,
   RefreshControl,
   Platform,
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { router } from 'expo-router';
 import {
   ChevronLeft,
@@ -235,9 +235,9 @@ export default function AdminUsersScreen() {
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       {/* الهيدر */}
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <AppButton onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft color={colors.text} size={24} />
-        </TouchableOpacity>
+        </AppButton>
         <Text style={[styles.headerTitle, { color: colors.text }]}>إدارة الحسابات والعمولات</Text>
         <View style={{ width: 28 }} />
       </View>
@@ -262,7 +262,7 @@ export default function AdminUsersScreen() {
             { id: 'customer', label: 'الزبائن' },
             { id: 'technician', label: 'الفنيون' },
           ].map((tab) => (
-            <TouchableOpacity
+            <AppButton
               key={tab.id}
               style={[
                 styles.tabBtn,
@@ -276,7 +276,7 @@ export default function AdminUsersScreen() {
               <Text style={[styles.tabText, { color: selectedRole === tab.id ? '#FFF' : colors.text }]}>
                 {tab.label}
               </Text>
-            </TouchableOpacity>
+            </AppButton>
           ))}
         </View>
 
@@ -286,7 +286,7 @@ export default function AdminUsersScreen() {
             <ActivityIndicator size="large" color={colors.primary} />
           </View>
         ) : (
-          <ScrollView
+          <ScrollView keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.listContainer}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
           >
@@ -359,35 +359,35 @@ export default function AdminUsersScreen() {
                       <View style={styles.actionsRow}>
                         {/* تعديل النسبة للفنيين فقط */}
                         {user.role === 'technician' && (
-                          <TouchableOpacity
+                          <AppButton
                             style={[styles.actionBtn, { backgroundColor: colors.primary + '20' }]}
                             onPress={() => handleEditCommission(user)}
                           >
                             <Percent color={colors.primary} size={15} />
                             <Text style={[styles.actionBtnText, { color: colors.primary }]}>تعديل النسبة</Text>
-                          </TouchableOpacity>
+                          </AppButton>
                         )}
 
                         {/* شحن الرصيد */}
-                        <TouchableOpacity
+                        <AppButton
                           style={[styles.actionBtn, { backgroundColor: colors.success + '20' }]}
                           onPress={() => handleRechargeBalance(user)}
                         >
                           <PlusCircle color={colors.success} size={15} />
                           <Text style={[styles.actionBtnText, { color: colors.success }]}>شحن</Text>
-                        </TouchableOpacity>
+                        </AppButton>
 
                         {/* خصم الرصيد */}
-                        <TouchableOpacity
+                        <AppButton
                           style={[styles.actionBtn, { backgroundColor: '#FF980020' }]}
                           onPress={() => handleDeductBalance(user)}
                         >
                           <MinusCircle color="#FF9800" size={15} />
                           <Text style={[styles.actionBtnText, { color: '#FF9800' }]}>خصم</Text>
-                        </TouchableOpacity>
+                        </AppButton>
 
                         {/* زر الحظر والتفعيل (أخضر عند الحظر للتفعيل، أحمر عند النشاط للحظر) */}
-                        <TouchableOpacity
+                        <AppButton
                           style={[
                             styles.actionBtn,
                             { backgroundColor: isBanned ? colors.success + '20' : colors.error + '20' },
@@ -407,16 +407,16 @@ export default function AdminUsersScreen() {
                           >
                             {isBanned ? 'تفعيل' : 'حظر'}
                           </Text>
-                        </TouchableOpacity>
+                        </AppButton>
 
                         {/* حذف الحساب */}
-                        <TouchableOpacity
+                        <AppButton
                           style={[styles.actionBtn, { backgroundColor: colors.error + '20' }]}
                           onPress={() => handleDeleteUser(user)}
                         >
                           <Trash2 color={colors.error} size={15} />
                           <Text style={[styles.actionBtnText, { color: colors.error }]}>حذف</Text>
-                        </TouchableOpacity>
+                        </AppButton>
                       </View>
                     )}
                   </View>

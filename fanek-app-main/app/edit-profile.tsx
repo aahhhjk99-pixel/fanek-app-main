@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, TextInput, TouchableOpacity,
+  View, Text, StyleSheet, TextInput,
   ScrollView, ActivityIndicator, Alert
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { router } from 'expo-router';
 import { ChevronLeft, User, Phone, MapPin, Lock, Save } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -113,14 +114,14 @@ export default function EditProfileScreen() {
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <AppButton onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft color={colors.text} size={24} />
-        </TouchableOpacity>
+        </AppButton>
         <Text style={[styles.headerTitle, { color: colors.text }]}>تعديل بيانات الحساب</Text>
         <View style={{ width: 28 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         {/* الاسم الكامل */}
         <View style={styles.inputGroup}>
           <Text style={[styles.label, { color: colors.text }]}>الاسم الكامل</Text>
@@ -184,7 +185,7 @@ export default function EditProfileScreen() {
         </View>
 
         {/* زر الحفظ */}
-        <TouchableOpacity
+        <AppButton
           style={[styles.saveBtn, { backgroundColor: colors.primary }]}
           onPress={handleSaveProfile}
           disabled={saving}
@@ -197,7 +198,7 @@ export default function EditProfileScreen() {
               <Text style={styles.saveBtnText}>حفظ التغييرات</Text>
             </>
           )}
-        </TouchableOpacity>
+        </AppButton>
       </ScrollView>
     </View>
   );
