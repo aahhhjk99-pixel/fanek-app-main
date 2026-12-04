@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, RefreshControl, Linking, Alert, Platform,
+  View, Text, StyleSheet, ScrollView, RefreshControl, Linking, Alert, Platform,
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { MessageCircle, Phone, Trash2 } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
@@ -142,7 +143,7 @@ export default function OrdersScreen() {
             { id: 'active', label: 'نشطة' },
             { id: 'completed', label: 'مكتملة' },
           ].map((f) => (
-            <TouchableOpacity
+            <AppButton
               key={f.id}
               style={[
                 styles.filterChip,
@@ -155,7 +156,7 @@ export default function OrdersScreen() {
               <Text style={[styles.filterText, { color: colors.chipText }, filter === f.id && { color: colors.chipActiveText }]}>
                 {f.label}
               </Text>
-            </TouchableOpacity>
+            </AppButton>
           ))}
         </View>
       </View>
@@ -175,7 +176,7 @@ export default function OrdersScreen() {
             const Icon = getServiceIcon(order.service?.icon || 'wrench');
             const statusColor = ORDER_STATUS_COLORS[order.status] || colors.primary;
             return (
-              <TouchableOpacity
+              <AppButton
                 key={order.id}
                 style={[styles.orderCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
                 onPress={() => router.push(`/order/${order.id}` as any)}
@@ -194,7 +195,7 @@ export default function OrdersScreen() {
 
                   {/* زر حذف الطلب للطلبات المكتملة */}
                   {order.status === 'completed' && (
-                    <TouchableOpacity
+                    <AppButton
                       style={styles.deleteBtn}
                       onPress={(e) => {
                         e?.stopPropagation?.();
@@ -204,7 +205,7 @@ export default function OrdersScreen() {
                       activeOpacity={0.6}
                     >
                       <Trash2 color="#ef4444" size={18} />
-                    </TouchableOpacity>
+                    </AppButton>
                   )}
 
                   <View style={[styles.statusBadge, { backgroundColor: statusColor + '20' }]}>
@@ -228,7 +229,7 @@ export default function OrdersScreen() {
 
                 {order.technician_id && (
                   <View style={styles.orderActions}>
-                    <TouchableOpacity
+                    <AppButton
                       style={[styles.chatBtn, { backgroundColor: colors.primaryLight }]}
                       onPress={(e) => {
                         e?.stopPropagation?.();
@@ -238,10 +239,10 @@ export default function OrdersScreen() {
                     >
                       <MessageCircle color={colors.primary} size={16} />
                       <Text style={[styles.chatBtnText, { color: colors.primary }]}>محادثة</Text>
-                    </TouchableOpacity>
+                    </AppButton>
                     {((profile?.role === 'customer' && order.technician) ||
                       (profile?.role === 'technician' && order.customer)) && (
-                      <TouchableOpacity
+                      <AppButton
                         style={[styles.callBtnSmall, { backgroundColor: colors.success + '15' }]}
                         onPress={(e) => {
                           e?.stopPropagation?.();
@@ -254,11 +255,11 @@ export default function OrdersScreen() {
                       >
                         <Phone color={colors.success} size={16} />
                         <Text style={[styles.callBtnText, { color: colors.success }]}>اتصال</Text>
-                      </TouchableOpacity>
+                      </AppButton>
                     )}
                   </View>
                 )}
-              </TouchableOpacity>
+              </AppButton>
             );
           })
         )}

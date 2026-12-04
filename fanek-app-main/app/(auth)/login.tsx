@@ -4,7 +4,6 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   ScrollView,
   TextInput,
   ActivityIndicator,
@@ -12,6 +11,7 @@ import {
   Platform,
   StatusBar,
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronRight, Phone, Star, Check } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -117,9 +117,9 @@ export default function LoginScreen() {
 
       {/* Header / الهيدر الملكي */}
       <LinearGradient colors={['#16161A', '#0B0B0E']} style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <AppButton onPress={() => router.back()} style={styles.backBtn}>
           <ChevronRight color="#D4AF37" size={24} />
-        </TouchableOpacity>
+        </AppButton>
         <Text style={styles.headerTitle}>تسجيل الدخول</Text>
       </LinearGradient>
 
@@ -170,7 +170,7 @@ export default function LoginScreen() {
         </View>
 
         {/* Remember Me */}
-        <TouchableOpacity
+        <AppButton
           style={styles.rememberMeRow}
           onPress={() => setRememberMe(!rememberMe)}
           activeOpacity={0.7}
@@ -179,12 +179,12 @@ export default function LoginScreen() {
             {rememberMe && <Check color="#0B0B0E" size={14} strokeWidth={3} />}
           </View>
           <Text style={styles.rememberMeText}>تذكرني دائماً</Text>
-        </TouchableOpacity>
+        </AppButton>
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
         {/* Submit Button */}
-        <TouchableOpacity
+        <AppButton
           style={[styles.loginBtn, loading && styles.loginBtnDisabled]}
           onPress={handleLogin}
           disabled={loading}
@@ -195,12 +195,12 @@ export default function LoginScreen() {
           ) : (
             <Text style={styles.loginBtnText}>دخول</Text>
           )}
-        </TouchableOpacity>
+        </AppButton>
 
         {/* Signup Link */}
-        <TouchableOpacity onPress={() => router.push('/(auth)/')} style={styles.signupLink}>
+        <AppButton onPress={() => router.push('/(auth)')} style={styles.signupLink}>
           <Text style={styles.signupLinkText}>ليس لديك حساب؟ سجل الآن</Text>
-        </TouchableOpacity>
+        </AppButton>
       </ScrollView>
     </KeyboardAvoidingView>
   );

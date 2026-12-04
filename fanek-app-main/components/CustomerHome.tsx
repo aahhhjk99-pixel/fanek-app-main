@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, RefreshControl, TextInput,
-  Modal, ActivityIndicator,
+  View, Text, StyleSheet, ScrollView, RefreshControl, TextInput,
+  Modal, ActivityIndicator, Image,
 } from 'react-native';
-import { Search, Star, ChevronLeft, Sparkles, ShieldCheck, BrainCircuit, Tag } from 'lucide-react-native';
+import { AppButton } from '@/components/AppButton';
+import { Search, Star, ChevronLeft, Sparkles, ShieldCheck, BrainCircuit, Tag, Image as ImageIcon } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -17,6 +18,8 @@ import type { Service, Profile, Offer } from '@/types/database';
 
 type DiagnosisResult = {
   specialty: string;
+  serviceId?: string;
+  serviceName?: string;
   confidence: number;
   summary: string;
 };
@@ -41,13 +44,12 @@ export default function CustomerHome() {
       const { data: servicesData } = await supabase.from('services').select('*').eq('active', true).order('category');
       setServices((servicesData as Service[]) || []);
 
+      // جلب العروض النشطة مع قواعدها وصورها المضافة من الأدمن
       const { data: offerData } = await supabase
         .from('offers')
-        .select('*')
-        .eq('target_type', 'customers')
-        .eq('active', true)
-        .order('created_at', { ascending: false })
-        .limit(3);
+        .select('*, rule:offer_rules(*)')
+        .eq('is_active', true)
+        .order('created_at', { ascending: false });
       setOffers((offerData as Offer[]) || []);
 
       const { data: techs } = await supabase
@@ -102,7 +104,7 @@ export default function CustomerHome() {
   });
 
   const handleOrderService = (service: Service) => {
-    router.push({ pathname: '/order/[id]', params: { id: 'new', serviceId: service.id } } as any);
+    router.push({ pathname: '/create-request', params: { serviceId: service.id } } as any);
   };
 
   const runDiagnosis = async () => {
@@ -126,41 +128,41 @@ export default function CustomerHome() {
   const createOrderFromDiagnosis = async () => {
     if (!diagnosisResult || !profile) return;
     try {
-      const { data: service } = await supabase
-        .from('services')
-        .select('id')
-        .eq('category', diagnosisResult.specialty)
-        .limit(1)
-        .maybeSingle();
+      let serviceId = diagnosisResult.serviceId;
 
-      let serviceId = service?.id;
       if (!serviceId) {
-        const { data: fallback } = await supabase.from('services').select('id').limit(1).maybeSingle();
+        const { data: service } = await supabase
+          .from('services')
+          .select('id')
+          .eq('category', diagnosisResult.specialty)
+          .eq('active', true)
+          .limit(1)
+          .maybeSingle();
+
+        serviceId = service?.id;
+      }
+
+      if (!serviceId) {
+        const { data: fallback } = await supabase.from('services').select('id').eq('active', true).limit(1).maybeSingle();
         serviceId = fallback?.id;
       }
+
       if (!serviceId) return;
 
-      const { data: order } = await supabase
-        .from('orders')
-        .insert({
-          customer_id: profile.id,
-          service_id: serviceId,
-          status: 'new',
-          location_lat: profile.location_lat,
-          location_lng: profile.location_lng,
-          location_address: profile.location_address || '',
-          description: `${diagnosisResult.summary} (تشخيص آلي: ${diagnosisResult.specialty})`,
-        })
-        .select('id')
-        .single();
+      setDiagnosisModal(false);
+      setDiagnosisText('');
+      setDiagnosisResult(null);
 
-      if (order) {
-        setDiagnosisModal(false);
-        setDiagnosisText('');
-        setDiagnosisResult(null);
-        router.push(`/order/${order.id}` as any);
-      }
-    } catch {
+      // التوجيه الصحيح لصفحة إنشاء الطلب وتمرير الـ ID ووصف العطل بدقة
+      router.push({
+        pathname: '/create-request',
+        params: {
+          serviceId: serviceId,
+          initialDescription: `${diagnosisResult.summary} (تشخيص الذكاء الاصطناعي: ${diagnosisResult.specialty}${diagnosisResult.serviceName ? ` - ${diagnosisResult.serviceName}` : ''})`,
+        },
+      } as any);
+    } catch (err) {
+      console.error('Diagnosis routing error:', err);
       setDiagnosisModal(false);
     }
   };
@@ -204,15 +206,18 @@ export default function CustomerHome() {
         contentContainerStyle={styles.body}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadData} colors={[colors.primary]} />}
       >
-        {/* Active Offers */}
+        {/* Active Offers & Banners (عروض والبانرات المتحركة والصورية من الأدمن) */}
         {offers.map((offer) => (
-          <View key={offer.id} style={[styles.offerBanner, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
-            <Tag color={colors.primary} size={22} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.promoTitle, { color: colors.text }]}>{offer.title}</Text>
-              <Text style={[styles.promoDesc, { color: colors.subtext }]}>
-                {offer.description} - خصم {offer.discount_amount} {CURRENCY}
-              </Text>
+          <View key={offer.id} style={[styles.offerBannerCard, { backgroundColor: colors.cardBg, borderColor: '#D4AF37' }]}>
+            {offer.image_url ? (
+              <Image source={{ uri: offer.image_url }} style={styles.offerBannerImage} resizeMode="cover" />
+            ) : null}
+            <View style={styles.offerBannerContent}>
+              <View style={styles.offerBannerTopRow}>
+                <Tag color="#D4AF37" size={18} />
+                <Text style={styles.offerBannerTitle}>{offer.title}</Text>
+              </View>
+              <Text style={[styles.promoDesc, { color: colors.subtext }]}>{offer.customer_description}</Text>
             </View>
           </View>
         ))}
@@ -231,7 +236,7 @@ export default function CustomerHome() {
         )}
 
         {/* AI Diagnosis Button */}
-        <TouchableOpacity
+        <AppButton
           style={[styles.aiDiagnosisBtn, { backgroundColor: colors.primary }]}
           onPress={() => setDiagnosisModal(true)}
           activeOpacity={0.88}
@@ -242,12 +247,12 @@ export default function CustomerHome() {
             <Text style={styles.aiDiagnosisDesc}>صوّر العطل أو اصفه وسيحدد التطبيق التخصص المطلوب</Text>
           </View>
           <ChevronLeft color="#fff" size={20} />
-        </TouchableOpacity>
+        </AppButton>
 
         {/* Categories Horizontal Scroll */}
         <Text style={[styles.sectionTitle, { color: colors.text }]}>الأقسام</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoriesScroll}>
-          <TouchableOpacity
+          <AppButton
             style={[
               styles.categoryChip,
               { backgroundColor: colors.chipBg, borderColor: colors.border },
@@ -258,12 +263,12 @@ export default function CustomerHome() {
             <Text style={[styles.categoryText, { color: colors.chipText }, !selectedCategory && { color: colors.chipActiveText }]}>
               الكل
             </Text>
-          </TouchableOpacity>
+          </AppButton>
           {SERVICE_CATEGORIES.map((cat) => {
             const Icon = getServiceIcon(cat.icon);
             const active = selectedCategory === cat.id;
             return (
-              <TouchableOpacity
+              <AppButton
                 key={cat.id}
                 style={[
                   styles.categoryChip,
@@ -276,7 +281,7 @@ export default function CustomerHome() {
                 <Text style={[styles.categoryText, { color: colors.chipText }, active && { color: colors.chipActiveText }]}>
                   {cat.name}
                 </Text>
-              </TouchableOpacity>
+              </AppButton>
             );
           })}
         </ScrollView>
@@ -292,7 +297,7 @@ export default function CustomerHome() {
             {filteredServices.map((service) => {
               const Icon = getServiceIcon(service.icon);
               return (
-                <TouchableOpacity
+                <AppButton
                   key={service.id}
                   style={[styles.serviceCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
                   onPress={() => handleOrderService(service)}
@@ -315,7 +320,7 @@ export default function CustomerHome() {
                     <Text style={[styles.orderBtnText, { color: colors.primary }]}>اطلب الآن</Text>
                     <ChevronLeft color={colors.primary} size={16} />
                   </View>
-                </TouchableOpacity>
+                </AppButton>
               );
             })}
           </View>
@@ -363,14 +368,14 @@ export default function CustomerHome() {
           <View style={[styles.modalContent, { backgroundColor: colors.cardBg }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.text }]}>تشخيص العطل بالذكاء الاصطناعي</Text>
-              <TouchableOpacity
+              <AppButton
                 onPress={() => {
                   setDiagnosisModal(false);
                   setDiagnosisResult(null);
                 }}
               >
                 <Text style={[styles.modalClose, { color: colors.subtext }]}>إغلاق</Text>
-              </TouchableOpacity>
+              </AppButton>
             </View>
 
             <Text style={[styles.modalLabel, { color: colors.text }]}>اكتب وصف المشكلة أو العطل:</Text>
@@ -386,7 +391,7 @@ export default function CustomerHome() {
               textAlign="right"
             />
 
-            <TouchableOpacity
+            <AppButton
               style={[styles.diagnoseBtn, { backgroundColor: colors.primary }, (diagnosing || !diagnosisText.trim()) && styles.submitBtnDisabled]}
               onPress={runDiagnosis}
               disabled={diagnosing || !diagnosisText.trim()}
@@ -399,13 +404,15 @@ export default function CustomerHome() {
                   <Text style={styles.diagnoseBtnText}>بدء التشخيص الآن</Text>
                 </>
               )}
-            </TouchableOpacity>
+            </AppButton>
 
             {diagnosisResult && (
               <View style={[styles.resultBox, { backgroundColor: colors.inputBg, borderColor: colors.primary }]}>
                 <View style={styles.resultHeader}>
                   <ShieldCheck color={colors.success} size={20} />
-                  <Text style={[styles.resultSpecialty, { color: colors.text }]}>التخصص المطلوب: {diagnosisResult.specialty}</Text>
+                  <Text style={[styles.resultSpecialty, { color: colors.text }]}>
+                    التخصص: {diagnosisResult.specialty} {diagnosisResult.serviceName ? `(${diagnosisResult.serviceName})` : ''}
+                  </Text>
                   {diagnosisResult.confidence > 0 && (
                     <Text style={[styles.resultConfidence, { color: colors.subtext }]}>
                       دقة {Math.round(diagnosisResult.confidence * 100)}%
@@ -413,9 +420,9 @@ export default function CustomerHome() {
                   )}
                 </View>
                 <Text style={[styles.resultSummary, { color: colors.subtext }]}>{diagnosisResult.summary}</Text>
-                <TouchableOpacity style={[styles.createOrderBtn, { backgroundColor: colors.success }]} onPress={createOrderFromDiagnosis}>
+                <AppButton style={[styles.createOrderBtn, { backgroundColor: colors.success }]} onPress={createOrderFromDiagnosis}>
                   <Text style={styles.createOrderBtnText}>إنشاء الطلب وتوجيهه للفنيين</Text>
-                </TouchableOpacity>
+                </AppButton>
               </View>
             )}
           </View>
@@ -440,7 +447,11 @@ const styles = StyleSheet.create({
   scrollView: { flex: 1 },
   body: { padding: 16, paddingBottom: 40 },
   promoBanner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, borderRadius: 16, padding: 14, marginBottom: 16, borderWidth: 1 },
-  offerBanner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 12 },
+  offerBannerCard: { borderRadius: 16, marginBottom: 14, borderWidth: 1, overflow: 'hidden' },
+  offerBannerImage: { width: '100%', height: 140 },
+  offerBannerContent: { padding: 14 },
+  offerBannerTopRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginBottom: 4 },
+  offerBannerTitle: { fontFamily: 'Cairo-Bold', fontSize: 15, color: '#fff', textAlign: 'right' },
   promoTitle: { fontFamily: 'Cairo-Bold', fontSize: 14, textAlign: 'right' },
   promoDesc: { fontFamily: 'Cairo-Regular', fontSize: 12, marginTop: 2, textAlign: 'right' },
   aiDiagnosisBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, borderRadius: 16, padding: 16, marginBottom: 20 },

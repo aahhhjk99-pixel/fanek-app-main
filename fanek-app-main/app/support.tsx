@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Linking } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { ChevronLeft, MessageCircle, Phone, HelpCircle, ChevronDown, ChevronUp, FileText } from 'lucide-react-native';
 import { useState, useEffect, useCallback } from 'react';
 import { useTheme } from '@/lib/theme-context';
@@ -27,9 +28,9 @@ export default function SupportScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <AppButton onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft color={colors.text} size={24} />
-        </TouchableOpacity>
+        </AppButton>
         <Text style={[styles.headerTitle, { color: colors.text }]}>الدعم والمساعدة</Text>
         <View style={{ width: 28 }} />
       </View>
@@ -37,20 +38,20 @@ export default function SupportScreen() {
       <ScrollView contentContainerStyle={styles.body}>
         {supportVisible ? (
           <View style={styles.supportButtons}>
-            <TouchableOpacity style={styles.whatsappBtn} onPress={() => Linking.openURL(`https://wa.me/${whatsappNumber}`)}>
+            <AppButton style={styles.whatsappBtn} onPress={() => Linking.openURL(`https://wa.me/${whatsappNumber}`)}>
               <MessageCircle color="#fff" size={28} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.whatsappTitle}>دعم فوري عبر واتساب</Text>
                 <Text style={styles.whatsappDesc}>تواصل معنا مباشرة لحل أي مشكلة</Text>
               </View>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.phoneBtn, { backgroundColor: colors.primaryLight }]} onPress={() => Linking.openURL(`tel:${phoneNumber}`)}>
+            </AppButton>
+            <AppButton style={[styles.phoneBtn, { backgroundColor: colors.primaryLight }]} onPress={() => Linking.openURL(`tel:${phoneNumber}`)}>
               <Phone color={colors.primary} size={24} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.phoneTitle, { color: colors.primary }]}>اتصال هاتفي</Text>
                 <Text style={[styles.phoneDesc, { color: colors.subtext }]}>{phoneNumber}</Text>
               </View>
-            </TouchableOpacity>
+            </AppButton>
           </View>
         ) : (
           <View style={[styles.hiddenBox, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
@@ -65,21 +66,21 @@ export default function SupportScreen() {
           </View>
           {FAQ_ITEMS.map((item, i) => (
             <View key={i} style={[styles.faqItem, { borderBottomColor: colors.border }]}>
-              <TouchableOpacity style={styles.faqHeader} onPress={() => setExpandedFaq(expandedFaq === i ? null : i)}>
+              <AppButton style={styles.faqHeader} onPress={() => setExpandedFaq(expandedFaq === i ? null : i)}>
                 <Text style={[styles.faqQuestion, { color: colors.text }]}>{item.question}</Text>
                 {expandedFaq === i ? <ChevronUp color={colors.subtext} size={20} /> : <ChevronDown color={colors.subtext} size={20} />}
-              </TouchableOpacity>
+              </AppButton>
               {expandedFaq === i && <Text style={[styles.faqAnswer, { color: colors.subtext }]}>{item.answer}</Text>}
             </View>
           ))}
         </View>
 
         <View style={[styles.section, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
-          <TouchableOpacity style={styles.termsToggle} onPress={() => setShowTerms(!showTerms)}>
+          <AppButton style={styles.termsToggle} onPress={() => setShowTerms(!showTerms)}>
             <FileText color={colors.subtext} size={22} />
             <Text style={[styles.termsText, { color: colors.text }]}>الشروط والأحكام</Text>
             {showTerms ? <ChevronUp color={colors.subtext} size={20} /> : <ChevronDown color={colors.subtext} size={20} />}
-          </TouchableOpacity>
+          </AppButton>
           {showTerms && (
             <ScrollView style={[styles.termsBox, { backgroundColor: colors.inputBg }]}>
               <Text style={[styles.termsContent, { color: colors.text }]}>{TERMS_TEXT}</Text>

@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Alert,
+  View, Text, StyleSheet, ScrollView, TextInput, Alert,
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { ChevronLeft, Phone, MessageCircle, Save, Eye, EyeOff } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
@@ -73,15 +74,15 @@ export default function AdminSupportConfigScreen() {
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
         <View style={styles.headerTop}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <AppButton onPress={() => router.back()} style={styles.backBtn}>
             <ChevronLeft color={colors.text} size={24} />
-          </TouchableOpacity>
+          </AppButton>
           <Text style={[styles.headerTitle, { color: colors.text }]}>إعدادات الدعم الفني</Text>
           <View style={{ width: 28 }} />
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         {loading ? (
           <Text style={[styles.loadingText, { color: colors.subtext }]}>جاري التحميل...</Text>
         ) : (
@@ -130,7 +131,7 @@ export default function AdminSupportConfigScreen() {
               <Text style={[styles.fieldDesc, { color: colors.subtext }]}>
                 عند الإيقاف، لن تظهر أزرار الدعم للزبائن والفنيين في التطبيق
               </Text>
-              <TouchableOpacity
+              <AppButton
                 style={[styles.toggleRow, { backgroundColor: colors.inputBg }]}
                 onPress={() => setVisible(!visible)}
               >
@@ -140,17 +141,17 @@ export default function AdminSupportConfigScreen() {
                 <View style={[styles.toggleSwitch, { backgroundColor: visible ? colors.primary : colors.border }]}>
                   <View style={[styles.toggleDot, { alignSelf: visible ? 'flex-end' : 'flex-start', backgroundColor: colors.cardBg }]} />
                 </View>
-              </TouchableOpacity>
+              </AppButton>
             </View>
 
-            <TouchableOpacity
+            <AppButton
               style={[styles.saveBtn, { backgroundColor: colors.primary }]}
               onPress={handleSave}
               disabled={saving}
             >
               <Save color="#fff" size={20} />
               <Text style={styles.saveBtnText}>{saving ? 'جاري الحفظ...' : 'حفظ الإعدادات'}</Text>
-            </TouchableOpacity>
+            </AppButton>
           </>
         )}
       </ScrollView>

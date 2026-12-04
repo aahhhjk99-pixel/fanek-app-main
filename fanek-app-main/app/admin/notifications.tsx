@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Platform
+  View, Text, StyleSheet, TextInput, ScrollView, Alert, ActivityIndicator, Platform
 } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { router } from 'expo-router';
 import { ChevronLeft, Send, Bell, Trash2 } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme-context';
@@ -106,14 +107,14 @@ export default function AdminNotificationsScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <AppButton onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft color={colors.text} size={24} />
-        </TouchableOpacity>
+        </AppButton>
         <Text style={[styles.headerTitle, { color: colors.text }]}>إدارة الإشعارات</Text>
         <View style={{ width: 28 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <View style={[styles.card, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
           <Text style={[styles.label, { color: colors.text }]}>الجمهور المستهدف</Text>
           <View style={styles.targetRow}>
@@ -122,7 +123,7 @@ export default function AdminNotificationsScreen() {
               { id: 'customers', label: 'الزبائن' },
               { id: 'technicians', label: 'الفنيين' },
             ].map((item) => (
-              <TouchableOpacity
+              <AppButton
                 key={item.id}
                 style={[
                   styles.targetBtn,
@@ -140,7 +141,7 @@ export default function AdminNotificationsScreen() {
                 >
                   {item.label}
                 </Text>
-              </TouchableOpacity>
+              </AppButton>
             ))}
           </View>
 
@@ -164,7 +165,7 @@ export default function AdminNotificationsScreen() {
             onChangeText={setBody}
           />
 
-          <TouchableOpacity
+          <AppButton
             style={[styles.sendBtn, { backgroundColor: colors.primary }]}
             onPress={handleSend}
             disabled={sending}
@@ -177,7 +178,7 @@ export default function AdminNotificationsScreen() {
                 <Text style={styles.sendBtnText}>إرسال الإشعار الآن</Text>
               </>
             )}
-          </TouchableOpacity>
+          </AppButton>
         </View>
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>سجل الإشعارات المرسلة</Text>
@@ -195,8 +196,8 @@ export default function AdminNotificationsScreen() {
                   <Bell color={colors.primary} size={18} />
                   <Text style={[styles.historyTitle, { color: colors.text }]}>{item.title}</Text>
                 </View>
-                <TouchableOpacity 
-                  onPress={() => handleDelete(item.id)} 
+                <AppButton
+                  onPress={() => handleDelete(item.id)}
                   style={styles.deleteBtn}
                   disabled={deletingId === item.id}
                 >
@@ -205,7 +206,7 @@ export default function AdminNotificationsScreen() {
                   ) : (
                     <Trash2 color="#ef4444" size={18} />
                   )}
-                </TouchableOpacity>
+                </AppButton>
               </View>
               <Text style={[styles.historyBody, { color: colors.subtext }]}>{item.body}</Text>
               <Text style={[styles.historyMeta, { color: colors.subtext }]}>

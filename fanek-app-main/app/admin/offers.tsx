@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { Activity, ChevronLeft, Plus, Trash2, Users, Wrench, X } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
@@ -107,14 +108,14 @@ export default function AdminOffersScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.iconButton}><ChevronLeft color={colors.text} size={24} /></TouchableOpacity>
+        <AppButton onPress={() => router.back()} style={styles.iconButton}><ChevronLeft color={colors.text} size={24} /></AppButton>
         <Text style={[styles.headerTitle, { color: colors.text }]}>العروض الترويجية</Text>
-        <TouchableOpacity onPress={() => setModalVisible(true)} style={[styles.iconButton, { backgroundColor: colors.primary }]}><Plus color="#fff" size={20} /></TouchableOpacity>
+        <AppButton onPress={() => setModalVisible(true)} style={[styles.iconButton, { backgroundColor: colors.primary }]}><Plus color="#fff" size={20} /></AppButton>
       </View>
-      <ScrollView contentContainerStyle={styles.body}>
-        <TouchableOpacity style={[styles.createButton, { backgroundColor: colors.primary }]} onPress={() => setModalVisible(true)}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+        <AppButton style={[styles.createButton, { backgroundColor: colors.primary }]} onPress={() => setModalVisible(true)}>
           <Plus color="#fff" size={18} /><Text style={styles.createText}>إنشاء عرض جديد</Text>
-        </TouchableOpacity>
+        </AppButton>
         {loading ? <Text style={[styles.empty, { color: colors.subtext }]}>جاري التحميل...</Text> : offers.length === 0 ? <Text style={[styles.empty, { color: colors.subtext }]}>لا توجد عروض بعد</Text> : offers.map((offer) => (
           <View key={offer.id} style={[styles.card, { backgroundColor: colors.cardBg, borderColor: colors.border, opacity: offer.active ? 1 : 0.62 }]}>
             <View style={styles.cardTop}>
@@ -124,21 +125,21 @@ export default function AdminOffersScreen() {
             </View>
             <Text style={[styles.description, { color: colors.subtext }]}>{offer.description}</Text>
             <View style={styles.actions}>
-              <TouchableOpacity onPress={() => toggleOffer(offer)} style={[styles.action, { borderColor: colors.border }]}><Activity color={offer.active ? colors.success : colors.subtext} size={16} /><Text style={[styles.actionText, { color: colors.text }]}>{offer.active ? 'مفعل' : 'متوقف'}</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => deleteOffer(offer)} style={[styles.action, { borderColor: colors.error + '55' }]}><Trash2 color={colors.error} size={16} /><Text style={[styles.actionText, { color: colors.error }]}>حذف</Text></TouchableOpacity>
+              <AppButton onPress={() => toggleOffer(offer)} style={[styles.action, { borderColor: colors.border }]}><Activity color={offer.active ? colors.success : colors.subtext} size={16} /><Text style={[styles.actionText, { color: colors.text }]}>{offer.active ? 'مفعل' : 'متوقف'}</Text></AppButton>
+              <AppButton onPress={() => deleteOffer(offer)} style={[styles.action, { borderColor: colors.error + '55' }]}><Trash2 color={colors.error} size={16} /><Text style={[styles.actionText, { color: colors.error }]}>حذف</Text></AppButton>
             </View>
           </View>
         ))}
       </ScrollView>
       <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
         <View style={styles.overlay}><View style={[styles.modal, { backgroundColor: colors.cardBg }]}>
-          <View style={styles.modalHeader}><Text style={[styles.modalTitle, { color: colors.text }]}>إنشاء عرض</Text><TouchableOpacity onPress={() => setModalVisible(false)}><X color={colors.text} size={22} /></TouchableOpacity></View>
+          <View style={styles.modalHeader}><Text style={[styles.modalTitle, { color: colors.text }]}>إنشاء عرض</Text><AppButton onPress={() => setModalVisible(false)}><X color={colors.text} size={22} /></AppButton></View>
           <TextInput value={title} onChangeText={setTitle} placeholder="عنوان العرض" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
           <TextInput value={description} onChangeText={setDescription} placeholder="وصف العرض" placeholderTextColor={colors.subtext} multiline style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
           <TextInput value={discount} onChangeText={setDiscount} placeholder="قيمة الخصم بالدينار" placeholderTextColor={colors.subtext} keyboardType="decimal-pad" style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-          <View style={styles.targetRow}>{(['customers', 'technicians'] as TargetType[]).map((target) => <TouchableOpacity key={target} onPress={() => setTargetType(target)} style={[styles.targetButton, { borderColor: colors.border }, targetType === target && { backgroundColor: colors.primary, borderColor: colors.primary }]}><Text style={{ color: targetType === target ? '#fff' : colors.text, fontFamily: 'Cairo-Medium' }}>{target === 'customers' ? 'الزبائن' : 'الفنيون'}</Text></TouchableOpacity>)}</View>
+          <View style={styles.targetRow}>{(['customers', 'technicians'] as TargetType[]).map((target) => <AppButton key={target} onPress={() => setTargetType(target)} style={[styles.targetButton, { borderColor: colors.border }, targetType === target && { backgroundColor: colors.primary, borderColor: colors.primary }]}><Text style={{ color: targetType === target ? '#fff' : colors.text, fontFamily: 'Cairo-Medium' }}>{target === 'customers' ? 'الزبائن' : 'الفنيون'}</Text></AppButton>)}</View>
           <TextInput value={endsAt} onChangeText={setEndsAt} placeholder="تاريخ الانتهاء ISO اختياري" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-          <TouchableOpacity onPress={createOffer} disabled={saving} style={[styles.saveButton, { backgroundColor: colors.primary }]}><Text style={styles.saveText}>{saving ? 'جاري الحفظ...' : 'حفظ العرض'}</Text></TouchableOpacity>
+          <AppButton onPress={createOffer} disabled={saving} style={[styles.saveButton, { backgroundColor: colors.primary }]}><Text style={styles.saveText}>{saving ? 'جاري الحفظ...' : 'حفظ العرض'}</Text></AppButton>
         </View></View>
       </Modal>
     </View>

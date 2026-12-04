@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TextInput, ActivityIndicator } from 'react-native';
+import { AppButton } from '@/components/AppButton';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useAuth } from '@/lib/auth';
 import { ChevronLeft, Star, Send } from 'lucide-react-native';
@@ -58,9 +59,9 @@ export default function RateOrderScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <AppButton onPress={() => router.back()} style={styles.backBtn}>
           <ChevronLeft color={colors.text} size={24} />
-        </TouchableOpacity>
+        </AppButton>
         <Text style={[styles.headerTitle, { color: colors.text }]}>تقييم الخدمة</Text>
         <View style={{ width: 28 }} />
       </View>
@@ -72,13 +73,13 @@ export default function RateOrderScreen() {
         {/* النجوم */}
         <View style={styles.starsRow}>
           {[1, 2, 3, 4, 5].map((star) => (
-            <TouchableOpacity key={star} onPress={() => setRating(star)}>
+            <AppButton key={star} onPress={() => setRating(star)}>
               <Star
                 size={36}
                 color={star <= rating ? '#eab308' : colors.border}
                 fill={star <= rating ? '#eab308' : 'transparent'}
               />
-            </TouchableOpacity>
+            </AppButton>
           ))}
         </View>
 
@@ -93,7 +94,7 @@ export default function RateOrderScreen() {
           onChangeText={setComment}
         />
 
-        <TouchableOpacity
+        <AppButton
           style={[styles.submitBtn, { backgroundColor: colors.primary }]}
           onPress={handleSubmit}
           disabled={submitting}
@@ -106,7 +107,7 @@ export default function RateOrderScreen() {
               <Text style={styles.submitText}>إرسال التقييم</Text>
             </>
           )}
-        </TouchableOpacity>
+        </AppButton>
       </View>
     </View>
   );
