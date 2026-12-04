@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import { Bell } from 'lucide-react-native';
 import { Text, View, StyleSheet } from 'react-native';
@@ -10,19 +10,28 @@ export default function NotificationBell() {
   const { colors } = useTheme();
   const [unreadCount, setUnreadCount] = useState(0);
 
-  useEffect(() => {
-    let mounted = true;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-    const loadUnread = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      const { count } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('recipient_id', user.id).is('read_at', null);
-      if (mounted) setUnreadCount(count ?? 0);
-      channel = supabase.channel(`notifications-${user.id}`).on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${user.id}` }, loadUnread).subscribe();
-    };
-    loadUnread();
-    return () => { mounted = false; if (channel) supabase.removeChannel(channel); };
+  const refreshUnread = useCallback(async (userId: string, mounted: () => boolean) => {
+    const { count } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('recipient_id', userId).is('read_at', null);
+    if (mounted()) setUnreadCount(count ?? 0);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    const setup = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!active || !user) return;
+      const isMounted = () => active;
+      await refreshUnread(user.id, isMounted);
+      if (!active) return;
+      channel = supabase.channel(`notifications-bell-${user.id}`)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${user.id}` }, () => { void refreshUnread(user.id, isMounted); })
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${user.id}` }, () => { void refreshUnread(user.id, isMounted); })
+        .subscribe();
+    };
+    void setup();
+    return () => { active = false; if (channel) void supabase.removeChannel(channel); };
+  }, [refreshUnread]);
 
   return (
     <AppButton accessibilityLabel="فتح الإشعارات" onPress={() => router.push('/notifications' as any)} style={styles.button}>

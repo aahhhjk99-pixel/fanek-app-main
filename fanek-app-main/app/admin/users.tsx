@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -35,6 +35,15 @@ import type { Profile } from '@/types/database';
 
 export default function AdminUsersScreen() {
   const { colors } = useTheme();
+  const pendingWalletRequests = useRef(new Map<string, string>());
+  const getWalletRequestId = (key: string): string => {
+    const existing = pendingWalletRequests.current.get(key);
+    if (existing) return existing;
+    const next = createRequestId();
+    pendingWalletRequests.current.set(key, next);
+    return next;
+  };
+  const clearWalletRequestId = (key: string): void => { pendingWalletRequests.current.delete(key); };
   const { show } = useToast();
 
   const [users, setUsers] = useState<Profile[]>([]);
@@ -176,12 +185,13 @@ export default function AdminUsersScreen() {
     setActionLoadingId(user.id);
     try {
       const { error } = await supabase.rpc('admin_adjust_wallet', {
-        p_technician_id: user.id, p_amount: amount, p_reason: 'تسوية رصيد من لوحة الأدمن', p_request_id: createRequestId(),
+        p_technician_id: user.id, p_amount: amount, p_reason: 'تسوية رصيد من لوحة الأدمن', p_request_id: getWalletRequestId(`${user.id}:credit:${amount}`),
       });
 
       if (error) throw error;
 
       show(`تم شحن ${amount} د.ل بنجاح للحساب`, 'success');
+      clearWalletRequestId(`${user.id}:credit:${amount}`);
       fetchUsers();
     } catch (err: any) {
       show('فشل شحن الرصيد: ' + (err.message || ''), 'error');
@@ -207,12 +217,13 @@ export default function AdminUsersScreen() {
     setActionLoadingId(user.id);
     try {
       const { error } = await supabase.rpc('admin_adjust_wallet', {
-        p_technician_id: user.id, p_amount: -amount, p_reason: 'خصم رصيد من لوحة الأدمن', p_request_id: createRequestId(),
+        p_technician_id: user.id, p_amount: -amount, p_reason: 'خصم رصيد من لوحة الأدمن', p_request_id: getWalletRequestId(`${user.id}:debit:${amount}`),
       });
 
       if (error) throw error;
 
       show(`تم خصم ${amount} د.ل بنجاح من الحساب`, 'success');
+      clearWalletRequestId(`${user.id}:debit:${amount}`);
       fetchUsers();
     } catch (err: any) {
       show('فشل خصم الرصيد: ' + (err.message || ''), 'error');

@@ -85,20 +85,41 @@ export default function LoginScreen() {
       const userId = data.session.user.id;
       const { data: profileData } = await supabase
         .from('profiles')
-        .select('id')
+        .select('id, role, account_status')
         .eq('id', userId)
         .maybeSingle();
 
+      if (profileData?.account_status === 'banned') {
+        await supabase.auth.signOut();
+        throw new Error('هذا الحساب موقوف');
+      }
+
       if (!profileData) {
-        // إنشاء بروفايل تلقائي في حال كان الحساب جديداً أو ينقصه سجل
-        await supabase.from('profiles').insert([
-          {
-            id: userId,
-            phone: cleanPhone,
-            role: 'user',
-            account_status: 'active',
-          },
-        ]);
+        const metadataRole = data.session.user.user_metadata?.role;
+        const role = metadataRole === 'customer' || metadataRole === 'technician' || metadataRole === 'admin'
+          ? metadataRole
+          : null;
+        if (!role) {
+          await supabase.auth.signOut();
+          throw new Error('ملف المستخدم غير مكتمل. أعد التسجيل أو تواصل مع الدعم');
+        }
+        const { error: profileInsertError } = await supabase.from('profiles').insert({
+          id: userId,
+          full_name: typeof data.session.user.user_metadata?.full_name === 'string'
+            ? data.session.user.user_metadata.full_name
+            : null,
+          phone: cleanPhone,
+          role,
+          account_status: 'active',
+          verification_status: role === 'customer' || role === 'admin' ? 'approved' : 'pending',
+        });
+        if (profileInsertError) {
+          await supabase.auth.signOut();
+          throw new Error('تعذر إنشاء ملف المستخدم: ' + profileInsertError.message);
+        }
+      } else if (profileData.role !== 'customer' && profileData.role !== 'technician' && profileData.role !== 'admin') {
+        await supabase.auth.signOut();
+        throw new Error('دور المستخدم غير صالح');
       }
 
       show('تم تسجيل الدخول بنجاح', 'success');
