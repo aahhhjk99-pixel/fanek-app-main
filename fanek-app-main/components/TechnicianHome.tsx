@@ -9,6 +9,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import NotificationBell from '@/components/NotificationBell';
 import { supabase } from '@/lib/supabase';
 import { getServiceIcon } from '@/components/ServiceIcon';
 import { formatCurrency, calculateDistance, timeAgo } from '@/lib/format';
@@ -37,6 +38,7 @@ export default function TechnicianHome() {
       .eq('technician_id', profile.id)
       .maybeSingle();
     setWallet(walletData as Wallet | null);
+    
     const { data: offerData } = await supabase.from('offers').select('*')
       .eq('target_type', 'technicians').eq('active', true).order('created_at', { ascending: false }).limit(3);
     setOffers((offerData as Offer[]) || []);
@@ -85,7 +87,6 @@ export default function TechnicianHome() {
   const acceptOrder = async (order: Order) => {
     if (!profile) return;
 
-    // حماية القبول السريع في حال كان الرصيد صفر أو أقل
     if (isBlocked) {
       Alert.alert('تنبيه', 'رصيدك الحالي غير كافٍ لقبول الطلبات. يرجى شحن المحفظة أولاً.');
       return;
@@ -121,6 +122,7 @@ export default function TechnicianHome() {
             <Text style={[styles.userName, { color: colors.text }]}>{profile?.full_name || 'فني'}</Text>
           </View>
           <View style={styles.headerRight}>
+            <NotificationBell />
             <View style={[styles.brandBadge, { backgroundColor: colors.primaryLight }]}>
               <Star color={colors.primary} size={14} fill={colors.primary} />
               <Text style={[styles.brandText, { color: colors.primary }]}>{BRAND_NAME} {BRAND_LOGO}</Text>
@@ -144,10 +146,17 @@ export default function TechnicianHome() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadData} />}
       >
         {offers.map((offer) => (
-          <View key={offer.id} style={[styles.offerBanner, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}> 
-            <Tag color={colors.primary} size={20} /><View style={{ flex: 1 }}><Text style={[styles.sectionTitle, { color: colors.text }]}>{offer.title}</Text><Text style={[styles.offerDescription, { color: colors.subtext }]}>{offer.description} • خصم {offer.discount_amount} د.ل</Text></View>
+          <View key={offer.id} style={[styles.offerBanner, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
+            <Tag color={colors.primary} size={20} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>{offer.title}</Text>
+              <Text style={[styles.offerDescription, { color: colors.subtext }]}>
+                {offer.description} - خصم {offer.discount_amount} د.ل
+              </Text>
+            </View>
           </View>
         ))}
+
         {profile?.verification_status === 'pending' && (
           <View style={[styles.pendingBanner, { backgroundColor: colors.promoBg, borderColor: colors.promoBorder }]}>
             <Clock color={colors.accent} size={20} />

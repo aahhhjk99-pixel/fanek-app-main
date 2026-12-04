@@ -8,6 +8,7 @@ import { Search, Star, ChevronLeft, Sparkles, ShieldCheck, BrainCircuit, Tag } f
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import NotificationBell from '@/components/NotificationBell';
 import { supabase } from '@/lib/supabase';
 import { getServiceIcon } from '@/components/ServiceIcon';
 import { calculateDistance } from '@/lib/format';
@@ -174,6 +175,7 @@ export default function CustomerHome() {
             <Text style={[styles.userName, { color: colors.text }]}>{profile?.full_name || 'زبون'}</Text>
           </View>
           <View style={styles.headerRight}>
+            <NotificationBell />
             <View style={[styles.brandBadge, { backgroundColor: colors.primaryLight }]}>
               <Star color={colors.primary} size={14} fill={colors.primary} />
               <Text style={[styles.brandText, { color: colors.primary }]}>
@@ -209,7 +211,7 @@ export default function CustomerHome() {
             <View style={{ flex: 1 }}>
               <Text style={[styles.promoTitle, { color: colors.text }]}>{offer.title}</Text>
               <Text style={[styles.promoDesc, { color: colors.subtext }]}>
-                {offer.description} • خصم {offer.discount_amount} {CURRENCY}
+                {offer.description} - خصم {offer.discount_amount} {CURRENCY}
               </Text>
             </View>
           </View>
