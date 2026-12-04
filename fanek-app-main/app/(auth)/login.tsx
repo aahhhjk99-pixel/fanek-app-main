@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { router } from 'expo-router';
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   ScrollView,
   TextInput,
@@ -10,10 +11,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   StatusBar,
+  Animated,
+  Easing,
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronRight, Phone, Star, Check } from 'lucide-react-native';
+import { ChevronRight, Phone, Check } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@/lib/theme-context';
@@ -23,15 +26,21 @@ import { BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
 const REMEMBERED_PHONE_KEY = 'fanek.remembered_phone';
 
 export default function LoginScreen() {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const { show } = useToast();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const formY = useRef(new Animated.Value(28)).current;
+  const formOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    Animated.parallel([
+      Animated.timing(formOpacity, { toValue: 1, duration: 420, useNativeDriver: true }),
+      Animated.spring(formY, { toValue: 0, friction: 9, tension: 55, useNativeDriver: true }),
+    ]).start();
     AsyncStorage.getItem(REMEMBERED_PHONE_KEY)
       .then((savedPhone) => {
         if (savedPhone) setPhone(savedPhone);
@@ -100,8 +109,8 @@ export default function LoginScreen() {
         router.replace('/(tabs)');
       }, 150);
 
-    } catch (err: any) {
-      const msg = err.message || 'حدث خطأ أثناء تسجيل الدخول';
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'حدث خطأ أثناء تسجيل الدخول';
       setError(msg);
       show(msg, 'error');
       setLoading(false);
@@ -113,24 +122,25 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <StatusBar barStyle="light-content" backgroundColor="#0B0B0E" />
+      <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={colors.bg} />
 
       {/* Header / الهيدر الملكي */}
-      <LinearGradient colors={['#16161A', '#0B0B0E']} style={styles.header}>
+      <LinearGradient colors={mode === 'dark' ? ['#0A0E17', '#131B2E'] : ['#FFFFFF', '#F8FAFC']} style={styles.header}>
         <AppButton onPress={() => router.back()} style={styles.backBtn}>
           <ChevronRight color="#D4AF37" size={24} />
         </AppButton>
         <Text style={styles.headerTitle}>تسجيل الدخول</Text>
       </LinearGradient>
 
-      <ScrollView
-        contentContainerStyle={styles.body}
+      <Animated.ScrollView
+        contentContainerStyle={[styles.body, { backgroundColor: colors.cardBg, borderTopLeftRadius: 30, borderTopRightRadius: 30 }]}
+        style={{ opacity: formOpacity, transform: [{ translateY: formY }] }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {/* Icon / الأيقونة الملكية */}
         <View style={styles.iconCircle}>
-          <Star color="#D4AF37" size={32} fill="#D4AF37" />
+          <Image source={require('../../assets/images/icon.png')} style={styles.loginLogo} resizeMode="contain" />
         </View>
 
         <Text style={styles.brandName}>
@@ -201,13 +211,13 @@ export default function LoginScreen() {
         <AppButton onPress={() => router.push('/(auth)')} style={styles.signupLink}>
           <Text style={styles.signupLinkText}>ليس لديك حساب؟ سجل الآن</Text>
         </AppButton>
-      </ScrollView>
+      </Animated.ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B0B0E' },
+  container: { flex: 1, backgroundColor: '#0A0E17' },
   header: {
     paddingTop: 50,
     paddingBottom: 20,
@@ -247,6 +257,7 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 6,
   },
+  loginLogo: { width: 54, height: 54 },
   brandName: {
     fontFamily: 'Cairo-Bold',
     fontSize: 22,

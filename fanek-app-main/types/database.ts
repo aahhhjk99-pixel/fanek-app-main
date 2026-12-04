@@ -46,8 +46,6 @@ export interface Profile {
   created_at: string;
   // الحقول الجديدة للإشعارات والمحفظة والرتب
   push_token?: string | null;
-  wallet_balance?: number;
-  custom_commission_rate?: number | null;
   loyalty_points?: number;
   tech_badge?: 'bronze' | 'silver' | 'gold';
   average_rating?: number;
@@ -78,6 +76,10 @@ export interface Offer {
   ends_at: string | null;
   created_by: string;
   created_at: string;
+  image_url?: string | null;
+  customer_description?: string | null;
+  technician_description?: string | null;
+  service_categories?: string[] | null;
 }
 
 export interface Order {

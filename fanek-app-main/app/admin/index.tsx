@@ -35,7 +35,7 @@ import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS } from '@/lib/constants';
 import type { Order, Dispute, Profile } from '@/types/database';
 
 export default function AdminDashboardScreen() {
-  const { colors, isDark } = useTheme();
+  const { colors, mode } = useTheme();
   const { show } = useToast();
 
   const [stats, setStats] = useState({
@@ -269,13 +269,13 @@ export default function AdminDashboardScreen() {
           </View>
 
           <View style={styles.profitsGrid}>
-            <View style={[styles.profitBox, { backgroundColor: isDark ? 'rgba(37,99,235,0.15)' : '#eff6ff' }]}>
+            <View style={[styles.profitBox, { backgroundColor: mode === 'dark' ? 'rgba(37,99,235,0.15)' : '#eff6ff' }]}>
               <Text style={[styles.profitLabel, { color: colors.subtext }]}>صافي عمولة المنصة</Text>
               <Text style={[styles.profitValue, { color: colors.success || '#16a34a' }]}>
                 {formatCurrency(stats.platformCommission)}
               </Text>
             </View>
-            <View style={[styles.profitBox, { backgroundColor: isDark ? 'rgba(37,99,235,0.15)' : '#eff6ff' }]}>
+            <View style={[styles.profitBox, { backgroundColor: mode === 'dark' ? 'rgba(37,99,235,0.15)' : '#eff6ff' }]}>
               <Text style={[styles.profitLabel, { color: colors.subtext }]}>إجمالي الفواتير</Text>
               <Text style={[styles.profitValue, { color: colors.primary }]}>
                 {formatCurrency(stats.totalRevenue)}

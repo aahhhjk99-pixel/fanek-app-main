@@ -122,6 +122,7 @@ export default function RootLayout() {
             <Stack.Screen name="(auth)" />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="support" />
+            <Stack.Screen name="notifications" />
             <Stack.Screen name="order/[id]" />
             <Stack.Screen name="wallet" />
             <Stack.Screen name="edit-profile" />

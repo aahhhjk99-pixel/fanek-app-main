@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, ScrollView, TextInput, Platform, StatusBar,
+  View, Text, StyleSheet, ScrollView, TextInput, Platform, StatusBar, Image,
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronRight, Phone, MapPin, Check, Star } from 'lucide-react-native';
+import { ChevronRight, Phone, MapPin, Check } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { CURRENCY, PROMO_CUSTOMER_DISCOUNT, TERMS_TEXT, BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
@@ -140,7 +140,7 @@ export default function CustomerSignupScreen() {
           <ChevronRight color="#D4AF37" size={24} />
         </AppButton>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Star color="#D4AF37" size={18} fill="#D4AF37" />
+          <Image source={require('../../assets/images/icon.png')} style={{ width: 28, height: 28 }} resizeMode="contain" />
           <Text style={styles.headerTitle}>{BRAND_NAME} {BRAND_LOGO}</Text>
         </View>
       </LinearGradient>

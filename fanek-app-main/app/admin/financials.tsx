@@ -80,7 +80,11 @@ export default function AdminFinancialsScreen() {
 
       setTotalProfits(calculatedProfits);
       setTotalInvoices(calculatedInvoices);
-      setOrdersList(orders || []);
+      setOrdersList((orders || []).map((order) => ({
+        ...order,
+        technician: Array.isArray(order.technician) ? order.technician[0] ?? null : order.technician,
+        customer: Array.isArray(order.customer) ? order.customer[0] ?? null : order.customer,
+      })));
     } catch (err: any) {
       show('فشل تحميل البيانات المالية', 'error');
     } finally {

@@ -45,8 +45,11 @@ export default function TechnicianHome() {
 
       const { data: offerData, error: offerError } = await supabase
         .from('offers')
-        .select('*, rule:offer_rules(*)')
-        .eq('is_active', true)
+        .select('*')
+        .eq('active', true)
+        .eq('target_type', 'technicians')
+        .lte('starts_at', new Date().toISOString())
+        .or(`ends_at.is.null,ends_at.gt.${new Date().toISOString()}`)
         .order('created_at', { ascending: false })
         .limit(3);
       if (offerError) throw offerError;
@@ -193,16 +196,14 @@ export default function TechnicianHome() {
         {/* عروض والبانرات المتحركة والصورية الخاصة بالفنيين */}
         {offers.map((offer) => (
           <View key={offer.id} style={[styles.offerBannerCard, { backgroundColor: colors.cardBg, borderColor: '#D4AF37' }]}>
-            {offer.image_url ? (
-              <Image source={{ uri: offer.image_url }} style={styles.offerBannerImage} resizeMode="cover" />
-            ) : null}
+            {offer.image_url ? <Image source={{ uri: offer.image_url }} style={styles.offerBannerImage} resizeMode="cover" /> : null}
             <View style={styles.offerBannerContent}>
               <View style={styles.offerBannerTopRow}>
                 <Tag color="#D4AF37" size={18} />
                 <Text style={styles.offerBannerTitle}>{offer.title}</Text>
               </View>
               <Text style={[styles.offerDescription, { color: colors.subtext }]}>
-                {offer.technician_description || offer.customer_description}
+                {offer.technician_description || offer.description}
               </Text>
             </View>
           </View>

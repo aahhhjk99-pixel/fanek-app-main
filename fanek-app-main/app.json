@@ -33,12 +33,6 @@
         {
           "locationWhenInUsePermission": "السماح لتطبيق فانيك باستخدام موقعك أثناء استخدام التطبيق"
         }
-      ],
-      [
-        "onesignal-expo-plugin",
-        {
-          "mode": "development"
-        }
       ]
     ],
     "experiments": {
@@ -50,9 +44,6 @@
       "eas": {
         "projectId": "246c77d4-7d1a-4289-89ef-a3793e79d81c"
       }
-    },
-    "android": {
-      "package": "com.ahhhhhfwhbdhebzb67266.fanekapp"
     }
   }
 }

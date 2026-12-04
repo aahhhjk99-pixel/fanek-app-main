@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, ScrollView, TextInput,
+  View, Text, StyleSheet, ScrollView, TextInput, Image,
   Platform, Linking,
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronRight, Phone, MapPin, Check, Star, MessageCircle } from 'lucide-react-native';
+import { ChevronRight, Phone, MapPin, Check, MessageCircle } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { CURRENCY, PROMO_TECHNICIAN_BONUS, COMMISSION_RATE, TERMS_TEXT, BRAND_NAME, BRAND_LOGO, SERVICE_CATEGORIES } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
@@ -149,7 +149,7 @@ export default function TechnicianSignupScreen() {
           <ChevronRight color="#000" size={24} />
         </AppButton>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Star color="#000" size={18} fill="#000" />
+          <Image source={require('../../assets/images/icon.png')} style={{ width: 28, height: 28 }} resizeMode="contain" />
           <Text style={styles.headerTitle}>{BRAND_NAME} {BRAND_LOGO}</Text>
         </View>
       </LinearGradient>

@@ -6,7 +6,7 @@ export const BRAND_LOGO = '⭐️';
 export const BRAND_FULL = 'فنًيك ⭐️ FANEK';
 
 export const CURRENCY = 'د.ل';
-export const COMMISSION_RATE = 10;
+export const COMMISSION_RATE = 15;
 export const PROMO_CUSTOMER_DISCOUNT = 10;
 export const PROMO_TECHNICIAN_BONUS = 20;
 export const PROMO_FIRST_TECHNICIANS_COUNT = 15;

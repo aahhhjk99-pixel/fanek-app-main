@@ -1,19 +1,30 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { router } from 'expo-router';
-import { View, Text, StyleSheet, ScrollView, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, StatusBar, Image, Animated, Easing } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Home, Wrench, Shield, ChevronLeft, Sparkles, Star } from 'lucide-react-native';
+import { Home, Wrench, Shield, ChevronLeft, Sparkles } from 'lucide-react-native';
 import { BRAND_NAME, BRAND_NAME_EN, BRAND_LOGO } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import { useAuth } from '@/lib/auth';
 
 export default function RoleSelectionScreen() {
-  const theme = useTheme();
+  const { colors, mode } = useTheme();
   const auth = useAuth();
 
   const session = auth?.session;
   const loading = auth?.loading;
+  const logoOpacity = useRef(new Animated.Value(0)).current;
+  const logoY = useRef(new Animated.Value(-18)).current;
+  const cardY = useRef(new Animated.Value(36)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(logoOpacity, { toValue: 1, duration: 500, useNativeDriver: true }),
+      Animated.timing(logoY, { toValue: 0, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.spring(cardY, { toValue: 0, friction: 9, tension: 55, useNativeDriver: true }),
+    ]).start();
+  }, [cardY, logoOpacity, logoY]);
 
   useEffect(() => {
     if (!loading && session) {
@@ -42,21 +53,21 @@ export default function RoleSelectionScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0B0B0E" />
+      <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={colors.bg} />
       
       {/* Header / الهيدر الملكي */}
-      <LinearGradient colors={['#16161A', '#0B0B0E']} style={styles.header}>
-        <View style={styles.headerContent}>
+      <LinearGradient colors={mode === 'dark' ? ['#0A0E17', '#131B2E'] : ['#FFFFFF', '#F8FAFC']} style={styles.header}>
+        <Animated.View style={[styles.headerContent, { opacity: logoOpacity, transform: [{ translateY: logoY }] }]}>
           <View style={styles.logoCircle}>
-            <Star color="#D4AF37" size={36} fill="#D4AF37" />
+            <Image source={require('../../assets/images/icon.png')} style={styles.logoImage} resizeMode="contain" />
           </View>
           <Text style={styles.appName}>{BRAND_NAME} {BRAND_LOGO}</Text>
           <Text style={styles.appNameEn}>{BRAND_NAME_EN}</Text>
           <Text style={styles.tagline}>خدمات الصيانة المنزلية في ليبيا</Text>
-        </View>
+        </Animated.View>
       </LinearGradient>
 
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <Animated.ScrollView contentContainerStyle={styles.body} style={{ transform: [{ translateY: cardY }] }} showsVerticalScrollIndicator={false}>
         {/* Banner / كرت العروض */}
         <View style={styles.promoBanner}>
           <Sparkles color="#D4AF37" size={20} />
@@ -97,13 +108,13 @@ export default function RoleSelectionScreen() {
           <Shield color="#A1A1AA" size={18} />
           <Text style={styles.adminText}>دخول الأدمن / تسجيل الدخول</Text>
         </AppButton>
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B0B0E' },
+  container: { flex: 1, backgroundColor: '#0A0E17' },
   header: {
     paddingTop: 60,
     paddingBottom: 36,
@@ -114,7 +125,7 @@ const styles = StyleSheet.create({
   },
   headerContent: { alignItems: 'center' },
   logoCircle: {
-    width: 76,
+    width: 96,
     height: 76,
     borderRadius: 38,
     backgroundColor: 'rgba(212, 175, 55, 0.12)',
@@ -129,6 +140,7 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 6,
   },
+  logoImage: { width: 72, height: 72 },
   appName: {
     fontFamily: 'Cairo-Bold',
     fontSize: 30,
@@ -147,7 +159,7 @@ const styles = StyleSheet.create({
     color: '#A1A1AA',
     marginTop: 6,
   },
-  body: { padding: 24 },
+  body: { padding: 24, paddingTop: 20 },
   promoBanner: {
     flexDirection: 'row',
     alignItems: 'center',

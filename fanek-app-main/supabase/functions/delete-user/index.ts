@@ -27,9 +27,10 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    if (!supabaseUrl || !serviceRoleKey || !anonKey) throw new Error("إعدادات Supabase السرية غير مكتملة");
 
     // Client scoped to the caller's own JWT, used only to identify who is calling.
     const callerClient = createClient(supabaseUrl, anonKey, {
@@ -44,7 +45,8 @@ Deno.serve(async (req: Request) => {
     }
     const callerId = userData.user.id;
 
-    const { userId } = await req.json();
+    const payload = await req.json().catch(() => ({}));
+    const userId = typeof payload?.userId === "string" ? payload.userId : "";
     if (!userId) {
       return new Response(
         JSON.stringify({ error: "userId مطلوب" }),
@@ -82,8 +84,9 @@ Deno.serve(async (req: Request) => {
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err) {
+    const message = err instanceof Error ? err.message : "خطأ داخلي";
     return new Response(
-      JSON.stringify({ error: err.message || "خطأ داخلي" }),
+      JSON.stringify({ error: message }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

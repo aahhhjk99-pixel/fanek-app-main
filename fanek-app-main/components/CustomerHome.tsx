@@ -5,7 +5,7 @@ import {
   Modal, ActivityIndicator, Image,
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
-import { Search, Star, ChevronLeft, Sparkles, ShieldCheck, BrainCircuit, Tag, Image as ImageIcon } from 'lucide-react-native';
+import { Search, Star, ChevronLeft, Sparkles, ShieldCheck, BrainCircuit, Tag } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -47,8 +47,11 @@ export default function CustomerHome() {
       // جلب العروض النشطة مع قواعدها وصورها المضافة من الأدمن
       const { data: offerData } = await supabase
         .from('offers')
-        .select('*, rule:offer_rules(*)')
-        .eq('is_active', true)
+        .select('*')
+        .eq('active', true)
+        .eq('target_type', 'customers')
+        .lte('starts_at', new Date().toISOString())
+        .or(`ends_at.is.null,ends_at.gt.${new Date().toISOString()}`)
         .order('created_at', { ascending: false });
       setOffers((offerData as Offer[]) || []);
 
@@ -209,15 +212,13 @@ export default function CustomerHome() {
         {/* Active Offers & Banners (عروض والبانرات المتحركة والصورية من الأدمن) */}
         {offers.map((offer) => (
           <View key={offer.id} style={[styles.offerBannerCard, { backgroundColor: colors.cardBg, borderColor: '#D4AF37' }]}>
-            {offer.image_url ? (
-              <Image source={{ uri: offer.image_url }} style={styles.offerBannerImage} resizeMode="cover" />
-            ) : null}
+            {offer.image_url ? <Image source={{ uri: offer.image_url }} style={styles.offerBannerImage} resizeMode="cover" /> : null}
             <View style={styles.offerBannerContent}>
               <View style={styles.offerBannerTopRow}>
                 <Tag color="#D4AF37" size={18} />
                 <Text style={styles.offerBannerTitle}>{offer.title}</Text>
               </View>
-              <Text style={[styles.promoDesc, { color: colors.subtext }]}>{offer.customer_description}</Text>
+              <Text style={[styles.promoDesc, { color: colors.subtext }]}>{offer.customer_description || offer.description}</Text>
             </View>
           </View>
         ))}

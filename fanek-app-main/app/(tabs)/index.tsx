@@ -7,7 +7,7 @@ import { View, ActivityIndicator, StyleSheet, StatusBar } from 'react-native';
 
 export default function HomeScreen() {
   const { profile, loading } = useAuth();
-  const { colors, isDark } = useTheme();
+  const { colors, mode } = useTheme();
 
   // لون التحميل الذهبي الثابت ليتناسب مع الهوية في الوضعين
   const goldColor = '#D4AF37';
@@ -15,9 +15,9 @@ export default function HomeScreen() {
   if (loading || !profile) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.bg }]}>
-        <StatusBar 
-          barStyle={isDark ? 'light-content' : 'dark-content'} 
-          backgroundColor={colors.bg} 
+        <StatusBar
+          barStyle={mode === 'dark' ? 'light-content' : 'dark-content'}
+          backgroundColor={colors.bg}
         />
         <ActivityIndicator size="large" color={colors.primary || goldColor} />
       </View>

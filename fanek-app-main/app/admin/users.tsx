@@ -23,6 +23,13 @@ import {
 } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
+const createRequestId = (): string => {
+  const hex = '0123456789abcdef';
+  let value = '';
+  for (let i = 0; i < 32; i += 1) value += hex[Math.floor(Math.random() * 16)];
+  return `${value.slice(0, 8)}-${value.slice(8, 12)}-4${value.slice(13, 16)}-${(8 + Math.floor(Math.random() * 4)).toString(16)}${value.slice(17, 20)}-${value.slice(20)}`;
+};
+
 import { useToast } from '@/lib/toast';
 import type { Profile } from '@/types/database';
 
@@ -36,6 +43,7 @@ export default function AdminUsersScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRole, setSelectedRole] = useState<'all' | 'customer' | 'technician'>('all');
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [walletBalances, setWalletBalances] = useState<Record<string, number>>({});
 
   const fetchUsers = useCallback(async () => {
     try {
@@ -51,6 +59,12 @@ export default function AdminUsersScreen() {
       const { data, error } = await query;
       if (error) throw error;
       setUsers(data || []);
+      const technicianIds = (data || []).filter((item) => item.role === 'technician').map((item) => item.id);
+      if (technicianIds.length) {
+        const { data: walletRows, error: walletError } = await supabase.from('wallets').select('technician_id, balance').in('technician_id', technicianIds);
+        if (walletError) throw walletError;
+        setWalletBalances(Object.fromEntries((walletRows || []).map((wallet) => [wallet.technician_id, Number(wallet.balance) || 0])));
+      } else { setWalletBalances({}); }
     } catch (err: any) {
       show('خطأ في جلب المستخدمين: ' + (err.message || ''), 'error');
     } finally {
@@ -82,10 +96,7 @@ export default function AdminUsersScreen() {
 
     setActionLoadingId(user.id);
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ account_status: newStatus })
-        .eq('id', user.id);
+      const { error } = await supabase.rpc('admin_update_profile', { p_profile_id: user.id, p_account_status: newStatus });
 
       if (error) throw error;
 
@@ -110,18 +121,9 @@ export default function AdminUsersScreen() {
 
     setActionLoadingId(user.id);
     try {
-      const { error } = await supabase.from('profiles').delete().eq('id', user.id);
-
-      if (error) {
-        if (error.code === '23503') {
-          show('تعذر الحذف المباشر لوجود بيانات مرتبطة بالحساب، تم حظره تلقائياً.', 'warning');
-          await supabase.from('profiles').update({ account_status: 'banned' }).eq('id', user.id);
-        } else {
-          throw error;
-        }
-      } else {
-        show('تم حذف الحساب بنجاح', 'success');
-      }
+      const { error } = await supabase.functions.invoke('delete-user', { body: { userId: user.id } });
+      if (error) throw error;
+      show('تم حذف الحساب بنجاح', 'success');
       fetchUsers();
     } catch (err: any) {
       show('فشل الحذف: ' + (err.message || ''), 'error');
@@ -132,7 +134,7 @@ export default function AdminUsersScreen() {
 
   // 3. تعديل نسبة العمولة للفني
   const handleEditCommission = async (user: Profile) => {
-    const currentRate = (user as any).custom_commission_rate ?? 15;
+    const currentRate = user.commission_rate ?? 15;
     const input = window.prompt(`أدخل نسبة العمولة الجديدة للفني (${user.full_name}):`, String(currentRate));
     if (!input) return;
 
@@ -144,10 +146,7 @@ export default function AdminUsersScreen() {
 
     setActionLoadingId(user.id);
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ custom_commission_rate: newRate })
-        .eq('id', user.id);
+      const { error } = await supabase.rpc('admin_update_profile', { p_profile_id: user.id, p_commission_rate: newRate });
 
       if (error) throw error;
 
@@ -162,7 +161,7 @@ export default function AdminUsersScreen() {
 
   // 4. شحن الرصيد يدوياً
   const handleRechargeBalance = async (user: Profile) => {
-    const currentBalance = (user as any).wallet_balance ?? (user as any).balance ?? 0;
+    const currentBalance = walletBalances[user.id] ?? 0;
     const input = window.prompt(`أدخل المبلغ المراد شحنه لحساب (${user.full_name || user.phone}):`, '10');
     if (!input) return;
 
@@ -176,10 +175,9 @@ export default function AdminUsersScreen() {
 
     setActionLoadingId(user.id);
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ wallet_balance: newBalance })
-        .eq('id', user.id);
+      const { error } = await supabase.rpc('admin_adjust_wallet', {
+        p_technician_id: user.id, p_amount: amount, p_reason: 'تسوية رصيد من لوحة الأدمن', p_request_id: createRequestId(),
+      });
 
       if (error) throw error;
 
@@ -194,7 +192,7 @@ export default function AdminUsersScreen() {
 
   // 5. خصم الرصيد يدوياً
   const handleDeductBalance = async (user: Profile) => {
-    const currentBalance = (user as any).wallet_balance ?? (user as any).balance ?? 0;
+    const currentBalance = walletBalances[user.id] ?? 0;
     const input = window.prompt(`أدخل المبلغ المراد خصمه من حساب (${user.full_name || user.phone}):`, '10');
     if (!input) return;
 
@@ -208,10 +206,9 @@ export default function AdminUsersScreen() {
 
     setActionLoadingId(user.id);
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ wallet_balance: newBalance })
-        .eq('id', user.id);
+      const { error } = await supabase.rpc('admin_adjust_wallet', {
+        p_technician_id: user.id, p_amount: -amount, p_reason: 'خصم رصيد من لوحة الأدمن', p_request_id: createRequestId(),
+      });
 
       if (error) throw error;
 
@@ -296,8 +293,8 @@ export default function AdminUsersScreen() {
               filteredUsers.map((user) => {
                 const isBanned = user.account_status === 'banned';
                 const isLoading = actionLoadingId === user.id;
-                const commissionRate = (user as any).custom_commission_rate ?? 15;
-                const userBalance = (user as any).wallet_balance ?? (user as any).balance ?? 0;
+                const commissionRate = user.commission_rate ?? 15;
+                const userBalance = walletBalances[user.id] ?? 0;
 
                 return (
                   <View
