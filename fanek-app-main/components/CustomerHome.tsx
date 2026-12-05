@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import {
   View, Text, StyleSheet, ScrollView, RefreshControl, TextInput,
   Modal, ActivityIndicator, Image,
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
-import { Search, Star, ChevronLeft, Sparkles, ShieldCheck, BrainCircuit, Tag } from 'lucide-react-native';
+import { Search, Star, ChevronLeft, Sparkles, ShieldCheck, BrainCircuit, Tag, Camera, X } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -37,6 +38,8 @@ export default function CustomerHome() {
   const [diagnosisText, setDiagnosisText] = useState('');
   const [diagnosing, setDiagnosing] = useState(false);
   const [diagnosisResult, setDiagnosisResult] = useState<DiagnosisResult | null>(null);
+  const [diagnosisImageUri, setDiagnosisImageUri] = useState<string | null>(null);
+  const [diagnosisImageBase64, setDiagnosisImageBase64] = useState<string | null>(null);
   const [offers, setOffers] = useState<Offer[]>([]);
 
   const loadData = useCallback(async () => {
@@ -114,12 +117,12 @@ export default function CustomerHome() {
   };
 
   const runDiagnosis = async () => {
-    if (!diagnosisText.trim()) return;
+    if (!diagnosisText.trim() && !diagnosisImageBase64) return;
     setDiagnosing(true);
     setDiagnosisResult(null);
     try {
       const { data, error } = await supabase.functions.invoke('gemini-diagnose', {
-        body: { description: diagnosisText.trim() },
+        body: { description: diagnosisText.trim(), imageBase64: diagnosisImageBase64 || undefined },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
@@ -128,6 +131,21 @@ export default function CustomerHome() {
       setDiagnosisResult({ specialty: 'أجهزة', confidence: 0, summary: err.message || 'فشل التشخيص' });
     } finally {
       setDiagnosing(false);
+    }
+  };
+
+  const pickDiagnosisImage = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      quality: 0.65,
+      base64: true,
+    });
+    if (!result.canceled && result.assets[0]) {
+      setDiagnosisImageUri(result.assets[0].uri);
+      setDiagnosisImageBase64(result.assets[0].base64 || null);
     }
   };
 
@@ -213,6 +231,12 @@ export default function CustomerHome() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadData} colors={[colors.primary]} />}
       >
         {/* Active Offers & Banners (عروض والبانرات المتحركة والصورية من الأدمن) */}
+        <View style={styles.sectionHeaderRow}>
+          <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>العروض</Text>
+          <AppButton onPress={() => router.push('/offers' as any)}>
+            <Text style={[styles.viewOffersText, { color: colors.primary }]}>عرض الكل <ChevronLeft color={colors.primary} size={14} /></Text>
+          </AppButton>
+        </View>
         {visibleOffers.map((offer) => (
           <View key={offer.id} style={[styles.offerBannerCard, { backgroundColor: colors.cardBg, borderColor: '#D4AF37' }]}>
             {offer.image_url ? <Image source={{ uri: offer.image_url }} style={styles.offerBannerImage} resizeMode="cover" /> : null}
@@ -376,6 +400,8 @@ export default function CustomerHome() {
                 onPress={() => {
                   setDiagnosisModal(false);
                   setDiagnosisResult(null);
+                  setDiagnosisImageUri(null);
+                  setDiagnosisImageBase64(null);
                 }}
               >
                 <Text style={[styles.modalClose, { color: colors.subtext }]}>إغلاق</Text>
@@ -395,10 +421,16 @@ export default function CustomerHome() {
               textAlign="right"
             />
 
+            <AppButton style={[styles.imagePickerBtn, { borderColor: colors.border, backgroundColor: colors.inputBg }]} onPress={pickDiagnosisImage}>
+              {diagnosisImageUri ? <Image source={{ uri: diagnosisImageUri }} style={styles.diagnosisImagePreview} /> : <Camera color={colors.primary} size={20} />}
+              <Text style={[styles.imagePickerText, { color: colors.text }]}>{diagnosisImageUri ? 'تم إرفاق صورة العطل' : 'إرفاق صورة للعطل'}</Text>
+              {diagnosisImageUri && <X color={colors.subtext} size={18} onPress={() => { setDiagnosisImageUri(null); setDiagnosisImageBase64(null); }} />}
+            </AppButton>
+
             <AppButton
-              style={[styles.diagnoseBtn, { backgroundColor: colors.primary }, (diagnosing || !diagnosisText.trim()) && styles.submitBtnDisabled]}
+              style={[styles.diagnoseBtn, { backgroundColor: colors.primary }, (diagnosing || (!diagnosisText.trim() && !diagnosisImageBase64)) && styles.submitBtnDisabled]}
               onPress={runDiagnosis}
-              disabled={diagnosing || !diagnosisText.trim()}
+              disabled={diagnosing || (!diagnosisText.trim() && !diagnosisImageBase64)}
             >
               {diagnosing ? (
                 <ActivityIndicator color="#fff" size="small" />
@@ -462,6 +494,8 @@ const styles = StyleSheet.create({
   aiDiagnosisTitle: { fontFamily: 'Cairo-Bold', fontSize: 15, color: '#fff', textAlign: 'right' },
   aiDiagnosisDesc: { fontFamily: 'Cairo-Regular', fontSize: 12, color: 'rgba(255,255,255,0.85)', marginTop: 2, textAlign: 'right' },
   sectionTitle: { fontFamily: 'Cairo-SemiBold', fontSize: 17, marginBottom: 12, textAlign: 'right' },
+  sectionHeaderRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  viewOffersText: { fontFamily: 'Cairo-Medium', fontSize: 12 },
   categoriesScroll: { marginBottom: 20, marginHorizontal: -16, paddingHorizontal: 16 },
   categoryChip: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, marginLeft: 8 },
   categoryText: { fontFamily: 'Cairo-Medium', fontSize: 13 },
@@ -491,6 +525,9 @@ const styles = StyleSheet.create({
   modalClose: { fontFamily: 'Cairo-Medium', fontSize: 14 },
   modalLabel: { fontFamily: 'Cairo-Medium', fontSize: 14, marginBottom: 8, textAlign: 'right' },
   diagnosisInput: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontFamily: 'Cairo-Regular', fontSize: 14, borderWidth: 1, minHeight: 90, marginBottom: 14 },
+  imagePickerBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, borderRadius: 12, borderWidth: 1, padding: 10, marginBottom: 14 },
+  diagnosisImagePreview: { width: 38, height: 38, borderRadius: 8 },
+  imagePickerText: { flex: 1, fontFamily: 'Cairo-Medium', fontSize: 13, textAlign: 'right' },
   diagnoseBtn: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 12 },
   submitBtnDisabled: { opacity: 0.6 },
   diagnoseBtnText: { fontFamily: 'Cairo-Bold', fontSize: 14, color: '#fff' },

@@ -197,6 +197,12 @@ export default function TechnicianHome() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
       >
         {/* عروض والبانرات المتحركة والصورية الخاصة بالفنيين */}
+        <View style={styles.sectionHeaderRow}>
+          <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>العروض</Text>
+          <AppButton onPress={() => router.push('/offers' as any)}>
+            <Text style={[styles.viewOffersText, { color: colors.primary }]}>عرض الكل</Text>
+          </AppButton>
+        </View>
         {visibleOffers.map((offer) => (
           <View key={offer.id} style={[styles.offerBannerCard, { backgroundColor: colors.cardBg, borderColor: '#D4AF37' }]}>
             {offer.image_url ? <Image source={{ uri: offer.image_url }} style={styles.offerBannerImage} resizeMode="cover" /> : null}
@@ -364,6 +370,9 @@ const styles = StyleSheet.create({
   statusDot: { width: 10, height: 10, borderRadius: 5 },
   statusText: { fontFamily: 'Cairo-Medium', fontSize: 13 },
   body: { padding: 16, paddingBottom: 40 },
+  sectionHeaderRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  sectionTitle: { fontFamily: 'Cairo-SemiBold', fontSize: 17, textAlign: 'right' },
+  viewOffersText: { fontFamily: 'Cairo-Medium', fontSize: 12 },
   pendingBanner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, borderRadius: 12, padding: 16, marginBottom: 16, borderWidth: 1 },
   pendingText: { flex: 1, fontFamily: 'Cairo-Regular', fontSize: 13, lineHeight: 20, textAlign: 'right' },
   rejectedBanner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, borderRadius: 12, padding: 16, marginBottom: 16, borderWidth: 1 },
@@ -374,7 +383,6 @@ const styles = StyleSheet.create({
   walletBalance: { fontFamily: 'Cairo-Bold', fontSize: 24, textAlign: 'right' },
   blockedBanner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, borderRadius: 12, padding: 16, marginBottom: 16, borderWidth: 1 },
   blockedText: { flex: 1, fontFamily: 'Cairo-Medium', fontSize: 13, textAlign: 'right' },
-  sectionTitle: { fontFamily: 'Cairo-SemiBold', fontSize: 18, marginBottom: 12, textAlign: 'right' },
   offerBannerCard: { borderRadius: 16, marginBottom: 14, borderWidth: 1, overflow: 'hidden' },
   offerBannerImage: { width: '100%', height: 140 },
   offerBannerContent: { padding: 14 },
