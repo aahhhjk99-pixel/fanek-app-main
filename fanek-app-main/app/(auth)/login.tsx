@@ -36,17 +36,24 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
   const formY = useRef(new Animated.Value(28)).current;
   const formOpacity = useRef(new Animated.Value(0)).current;
+  const headerFloat = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(formOpacity, { toValue: 1, duration: 420, useNativeDriver: true }),
       Animated.spring(formY, { toValue: 0, friction: 9, tension: 55, useNativeDriver: true }),
     ]).start();
+    const floatAnimation = Animated.loop(Animated.sequence([
+      Animated.timing(headerFloat, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      Animated.timing(headerFloat, { toValue: 0, duration: 1800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+    ]));
+    floatAnimation.start();
     AsyncStorage.getItem(REMEMBERED_PHONE_KEY)
       .then((savedPhone) => {
         if (savedPhone) setPhone(savedPhone);
       })
       .catch(() => {});
+    return () => floatAnimation.stop();
   }, []);
 
   const handleLogin = async () => {
@@ -146,12 +153,26 @@ export default function LoginScreen() {
     >
       <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={colors.bg} />
 
-      {/* Header / الهيدر الملكي */}
-      <LinearGradient colors={mode === 'dark' ? ['#0A0E17', '#131B2E'] : ['#FFFFFF', '#F8FAFC']} style={styles.header}>
-        <AppButton onPress={() => router.back()} style={styles.backBtn}>
-          <ChevronRight color="#D4AF37" size={24} />
-        </AppButton>
-        <Text style={styles.headerTitle}>تسجيل الدخول</Text>
+      {/* مرجع بصري مستوحى من التصميم المرفق: بطاقة داكنة وشعار متحرك دون نسخ الرسم */}
+      <LinearGradient colors={['#1B1B1B', '#0D0D0D', '#050505']} style={styles.header}>
+        <View style={styles.headerTopRow}>
+          <AppButton onPress={() => router.back()} style={styles.backBtn}>
+            <ChevronRight color="#F5D061" size={24} />
+          </AppButton>
+          <Text style={styles.headerTitle}>تسجيل الدخول</Text>
+          <View style={styles.headerSpacer} />
+        </View>
+        <View style={styles.headerContent}>
+          <Animated.View style={[styles.headerLogoHalo, { transform: [{ translateY: headerFloat.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) }] }]}>
+            <View style={styles.headerLogoRing}>
+              <Image source={require('../../assets/images/icon.png')} style={styles.headerLogo} resizeMode="contain" />
+            </View>
+          </Animated.View>
+          <View style={styles.headerCopy}>
+            <Text style={styles.headerBrand}>{BRAND_NAME} {BRAND_LOGO}</Text>
+            <Text style={styles.headerSubtitle}>فنيون محترفون،{`\n`}يصلون لباب بيتك.</Text>
+          </View>
+        </View>
       </LinearGradient>
 
       <Animated.ScrollView
@@ -165,20 +186,20 @@ export default function LoginScreen() {
           <Image source={require('../../assets/images/icon.png')} style={styles.loginLogo} resizeMode="contain" />
         </View>
 
-        <Text style={styles.brandName}>
+        <Text style={[styles.brandName, { color: colors.text }]}>
           {BRAND_NAME} {BRAND_LOGO}
         </Text>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.subtitle, { color: colors.subtext }]}>
           أدخل رقم هاتفك وكلمة المرور للمتابعة
         </Text>
 
         {/* Input: Phone */}
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>رقم الهاتف</Text>
-          <View style={styles.phoneInput}>
-            <Phone color="#D4AF37" size={20} style={{ marginLeft: 8 }} />
+          <Text style={[styles.label, { color: colors.text }]}>رقم الهاتف</Text>
+          <View style={[styles.phoneInput, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+            <Phone color={colors.accent} size={20} style={{ marginLeft: 8 }} />
             <TextInput
-              style={styles.phoneField}
+              style={[styles.phoneField, { color: colors.text }]}
               value={phone}
               onChangeText={setPhone}
               placeholder="091XXXXXXX"
@@ -190,10 +211,10 @@ export default function LoginScreen() {
 
         {/* Input: Password */}
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>كلمة المرور</Text>
+          <Text style={[styles.label, { color: colors.text }]}>كلمة المرور</Text>
           <View style={styles.passwordInputGroup}>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.text }]}
               value={password}
               onChangeText={setPassword}
               placeholder="******"
@@ -223,22 +244,22 @@ export default function LoginScreen() {
           <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
             {rememberMe && <Check color="#0B0B0E" size={14} strokeWidth={3} />}
           </View>
-          <Text style={styles.rememberMeText}>تذكرني دائماً</Text>
+            <Text style={[styles.rememberMeText, { color: colors.text }]}>تذكرني دائماً</Text>
         </AppButton>
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
         {/* Submit Button */}
         <AppButton
-          style={[styles.loginBtn, loading && styles.loginBtnDisabled]}
+          style={[styles.loginBtn, { backgroundColor: colors.primary }, loading && styles.loginBtnDisabled]}
           onPress={handleLogin}
           disabled={loading}
           activeOpacity={0.8}
         >
           {loading ? (
-            <ActivityIndicator color="#0B0B0E" size="small" />
+            <ActivityIndicator color="#fff" size="small" />
           ) : (
-            <Text style={styles.loginBtnText}>دخول</Text>
+            <Text style={[styles.loginBtnText, { color: '#fff' }]}>دخول</Text>
           )}
         </AppButton>
 
@@ -254,21 +275,33 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0A0E17' },
   header: {
-    paddingTop: 50,
-    paddingBottom: 20,
+    paddingTop: 48,
+    paddingBottom: 24,
     paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.25)',
+    borderBottomLeftRadius: 34,
+    borderBottomRightRadius: 34,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.24,
+    shadowRadius: 14,
+    elevation: 8,
   },
+  headerTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerSpacer: { width: 32 },
   backBtn: { padding: 4 },
   headerTitle: {
     fontFamily: 'Cairo-Bold',
     fontSize: 20,
-    color: '#D4AF37',
+    color: '#F5D061',
   },
+  headerContent: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 8, paddingTop: 14 },
+  headerLogoHalo: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center', borderRadius: 56, backgroundColor: 'rgba(212,175,55,0.10)' },
+  headerLogoRing: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#D4AF37', backgroundColor: '#0D0D0D', shadowColor: '#D4AF37', shadowOpacity: 0.35, shadowRadius: 14, elevation: 6 },
+  headerLogo: { width: 64, height: 64 },
+  headerCopy: { flex: 1, alignItems: 'flex-end' },
+  headerBrand: { fontFamily: 'Cairo-Bold', fontSize: 25, color: '#FFFFFF', marginBottom: 3 },
+  headerSubtitle: { fontFamily: 'Cairo-Medium', fontSize: 13, lineHeight: 22, textAlign: 'right', color: '#D4D4D8' },
   body: {
     flexGrow: 1,
     padding: 24,
