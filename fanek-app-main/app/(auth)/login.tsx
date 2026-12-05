@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronRight, Phone, Check } from 'lucide-react-native';
+import { ChevronRight, Phone, Check, Eye, EyeOff } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@/lib/theme-context';
@@ -31,6 +31,7 @@ export default function LoginScreen() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const formY = useRef(new Animated.Value(28)).current;
@@ -190,14 +191,27 @@ export default function LoginScreen() {
         {/* Input: Password */}
         <View style={styles.inputGroup}>
           <Text style={styles.label}>كلمة المرور</Text>
-          <TextInput
-            style={styles.input}
-            value={password}
-            onChangeText={setPassword}
-            placeholder="******"
-            placeholderTextColor="#6B7280"
-            secureTextEntry
-          />
+          <View style={styles.passwordInputGroup}>
+            <TextInput
+              style={styles.input}
+              value={password}
+              onChangeText={setPassword}
+              placeholder="******"
+              placeholderTextColor="#6B7280"
+              secureTextEntry={!passwordVisible}
+            />
+            <AppButton
+              style={styles.passwordToggle}
+              onPress={() => setPasswordVisible((visible) => !visible)}
+              accessibilityLabel={passwordVisible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+            >
+              {passwordVisible ? <EyeOff color="#94A3B8" size={19} /> : <Eye color="#94A3B8" size={19} />}
+            </AppButton>
+          </View>
+
+          <AppButton onPress={() => router.push('/(auth)/forgot-password' as any)} style={styles.forgotLink}>
+            <Text style={styles.forgotLinkText}>نسيت كلمة المرور؟</Text>
+          </AppButton>
         </View>
 
         {/* Remember Me */}
@@ -321,6 +335,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(212, 175, 55, 0.3)',
     borderWidth: 1,
   },
+  passwordInputGroup: { position: 'relative' },
+  passwordToggle: { position: 'absolute', left: 10, top: 8, padding: 6 },
   phoneField: {
     flex: 1,
     fontFamily: 'Cairo-Regular',
@@ -379,6 +395,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#0B0B0E',
   },
+  forgotLink: { alignSelf: 'flex-start', paddingVertical: 4, marginTop: -10, marginBottom: 12 },
+  forgotLinkText: { fontFamily: 'Cairo-Medium', fontSize: 13, color: '#38BDF8' },
   signupLink: {
     alignItems: 'center',
     paddingVertical: 16,

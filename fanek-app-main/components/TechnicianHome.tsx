@@ -157,6 +157,9 @@ export default function TechnicianHome() {
   };
 
   const isAvailable = profile?.technician_status === 'available';
+  const visibleOffers = offers.filter((offer) => (
+    !offer.service_categories?.length || !profile?.specialty || offer.service_categories.includes(profile.specialty)
+  ));
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
@@ -194,7 +197,7 @@ export default function TechnicianHome() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
       >
         {/* عروض والبانرات المتحركة والصورية الخاصة بالفنيين */}
-        {offers.map((offer) => (
+        {visibleOffers.map((offer) => (
           <View key={offer.id} style={[styles.offerBannerCard, { backgroundColor: colors.cardBg, borderColor: '#D4AF37' }]}>
             {offer.image_url ? <Image source={{ uri: offer.image_url }} style={styles.offerBannerImage} resizeMode="cover" /> : null}
             <View style={styles.offerBannerContent}>
