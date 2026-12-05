@@ -76,3 +76,21 @@ git diff --check
 4. قرار وتصميم مستقلان قبل إضافة دور الوكيل أو جداول المهارات أو سجل تدقيق جديد.
 
 هذه البنود لم تُخفَ أو تُعلن كمكتملة تخمينيًا، حفاظًا على البيانات والوظائف الحالية.
+
+## نتائج التدقيق الشامل اللاحق — 2026-12-06
+
+أثبت التدقيق أن حالة الفني `available` محفوظة في `profiles.technician_status` وتستمر بعد إغلاق التطبيق، لكنها ليست lease أو presence حيًا؛ لذلك لا يزال يلزم قرار تشغيلي بشأن انتهاء التوفر عند فقد الاتصال. كما أثبت أن Push عند إغلاق التطبيق لم يكن مكتملًا: كان التطبيق يسجل Expo token فقط، بينما لم يكن هناك منتج للإشعار أو مرسل خادمي.
+
+تمت إضافة مسار مراجعة additive فقط:
+
+- إزالة أسماء المسارات غير التابعة من `app/(auth)/_layout.tsx`، وإزالة `admin` و`ledger` من `app/(tabs)/_layout.tsx` لتجنب تحذيرات Expo Router.
+- تحسين `lib/notifications.ts` للتحقق من أخطاء حفظ token، وتمرير EAS project ID صراحة، وضبط قناة Android قبل التسجيل.
+- إضافة `app.json` plugin لـ `expo-notifications` مع إبقاء Android package هو `com.fanek.app`.
+- إضافة `supabase/migrations/20261206010000_order_push_notifications.sql` كـ SQL للمراجعة اليدوية فقط: ينشئ إشعارًا دائمًا للفني عند إنشاء طلب موجّه إليه ويحمل `orderId`.
+- إضافة `supabase/functions/send-push-notification/index.ts` لإرسال Expo Push server-side باستخدام `SUPABASE_SERVICE_ROLE_KEY` كـ Secret فقط، ثم تعليم الإشعار بأنه أُرسل.
+- إضافة `supabase/manual/push-notifications-setup.md` لخطوات نشر Edge Function وإنشاء Database Webhook والاختبار على جهاز حقيقي.
+- إضافة معالج ضغط Push في `app/_layout.tsx` لفتح `/order/[id]` عند وجود `orderId`.
+
+هذه الإضافات لا تعني أن Push أصبح مثبتًا على الإنتاج: لم تُطبق Migration، ولم يُنشأ Webhook، ولم تُضبط Secrets أو EAS credentials، ولم يتوفر Android device/Development Build لاختبار التطبيق المقفل. يجب تنفيذ هذه الخطوات يدويًا ثم اختبار foreground/background/terminated وExpo receipts.
+
+وكشف التدقيق الوظيفي فجوات مؤجلة لا يجوز اختراعها: تدفق الطلب الحالي يسند الطلب مباشرة للفني بحالة `accepted` بدل دورة قبول بمهلة، ولا توجد بنية مؤكدة للوكيل أو مستويات الفنيين أو الضمان المالي، كما أن صور قبل/بعد ومسار الشكوى الكامل يحتاجان قرار تخزين وسياسات قبل الإضافة.

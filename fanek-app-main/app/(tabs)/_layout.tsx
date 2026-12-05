@@ -36,12 +36,10 @@ export default function TabLayout() {
   // قائمة جميع الصفحات الموجودة في مجلد (tabs)
   const ALL_TAB_NAMES = [
     'index', 
-    'orders', 
-    'wallet-tab', 
-    'support-tab', 
-    'profile', 
-    'admin', 
-    'ledger'
+    'orders',
+    'wallet-tab',
+    'support-tab',
+    'profile'
   ];
 
   // دالة تحديد خيارات كل شاشة بناءً على الدور
