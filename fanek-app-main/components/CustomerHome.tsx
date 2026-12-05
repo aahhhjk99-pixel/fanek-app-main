@@ -105,6 +105,9 @@ export default function CustomerHome() {
     const matchesCategory = !selectedCategory || s.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
+  const visibleOffers = offers.filter((offer) => (
+    !selectedCategory || !offer.service_categories?.length || offer.service_categories.includes(selectedCategory)
+  ));
 
   const handleOrderService = (service: Service) => {
     router.push({ pathname: '/create-request', params: { serviceId: service.id } } as any);
@@ -210,7 +213,7 @@ export default function CustomerHome() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadData} colors={[colors.primary]} />}
       >
         {/* Active Offers & Banners (عروض والبانرات المتحركة والصورية من الأدمن) */}
-        {offers.map((offer) => (
+        {visibleOffers.map((offer) => (
           <View key={offer.id} style={[styles.offerBannerCard, { backgroundColor: colors.cardBg, borderColor: '#D4AF37' }]}>
             {offer.image_url ? <Image source={{ uri: offer.image_url }} style={styles.offerBannerImage} resizeMode="cover" /> : null}
             <View style={styles.offerBannerContent}>
