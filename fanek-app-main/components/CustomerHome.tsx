@@ -357,7 +357,12 @@ export default function CustomerHome() {
         {/* Top Technicians Section */}
         {topTechnicians.length > 0 && (
           <>
-            <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 12 }]}>فنيون متاحون بالقرب منك</Text>
+            <View style={[styles.sectionHeaderRow, { marginTop: 12 }]}>
+              <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>فنيون متاحون بالقرب منك</Text>
+              <AppButton onPress={() => router.push('/technicians' as any)}>
+                <Text style={[styles.viewOffersText, { color: colors.primary }]}>مقارنة الفنيين</Text>
+              </AppButton>
+            </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.techsScroll}>
               {topTechnicians.map((tech) => {
                 const dist =
