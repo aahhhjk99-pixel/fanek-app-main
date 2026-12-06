@@ -334,6 +334,14 @@ export default function AdminDashboardScreen() {
             <Settings color={colors.subtext} size={20} />
             <Text style={[styles.quickBtnText, { color: colors.text }]}>الإعدادات</Text>
           </AppButton>
+
+          <AppButton
+            style={[styles.quickBtn, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+            onPress={() => router.push('/admin/agents' as any)}
+          >
+            <ShieldCheck color={colors.accent} size={20} />
+            <Text style={[styles.quickBtnText, { color: colors.text }]}>الوكلاء والضبط المالي</Text>
+          </AppButton>
         </View>
 
         {/* شبكة الإحصائيات العامة */}

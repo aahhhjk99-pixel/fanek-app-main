@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Wallet, Users, ShieldCheck, Store } from 'lucide-react-native';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Wallet, Users, ShieldCheck, Store, Search, Send } from 'lucide-react-native';
+import { AppButton } from '@/components/AppButton';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
 
 type AgentSummary = { shop_name: string; region: string; status: string; commission_rate: number; daily_limit: number; operation_limit: number };
+type Technician = { id: string; full_name: string | null; phone: string | null; employee_code: string | null };
 
 export default function AgentHome() {
   const { profile } = useAuth();
@@ -13,6 +15,9 @@ export default function AgentHome() {
   const [agent, setAgent] = useState<AgentSummary | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [query, setQuery] = useState('');
+  const [technicians, setTechnicians] = useState<Technician[]>([]);
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     if (!profile?.id) return;
@@ -26,6 +31,22 @@ export default function AgentHome() {
 
   useEffect(() => { load(); }, [load]);
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
+  const searchTechnicians = async () => {
+    const term = query.trim().replace(/[,%]/g, '');
+    if (term.length < 2) return setTechnicians([]);
+    const { data } = await supabase.from('profiles').select('id, full_name, phone, employee_code').eq('role', 'technician').or(`full_name.ilike.%${term}%,phone.ilike.%${term}%,employee_code.ilike.%${term}%`).limit(20);
+    setTechnicians((data || []) as Technician[]);
+  };
+  const recharge = async (technician: Technician) => {
+    const amount = Number(amounts[technician.id]);
+    if (!Number.isFinite(amount) || amount <= 0) return Alert.alert('قيمة غير صحيحة', 'أدخل مبلغًا موجبًا.');
+    if (balance != null && amount > balance) return Alert.alert('الرصيد غير كافٍ', 'لا يمكن شحن الفني بأكثر من رصيد الوكيل.');
+    const { error } = await supabase.rpc('agent_recharge_technician', { p_technician_id: technician.id, p_amount: amount, p_request_id: `agent-${technician.id}-${Date.now()}`, p_note: `شحن للفني ${technician.full_name || technician.employee_code || technician.id}` });
+    if (error) return Alert.alert('تعذر تنفيذ الشحن', error.message);
+    setAmounts((current) => ({ ...current, [technician.id]: '' }));
+    await load();
+    Alert.alert('تم الشحن', `تم شحن ${technician.full_name || 'الفني'} بمبلغ ${amount.toFixed(2)}.`);
+  };
 
   if (!profile) return <View style={styles.center}><ActivityIndicator color={colors.primary} /></View>;
 
@@ -43,6 +64,12 @@ export default function AgentHome() {
         <View style={[styles.stat, { backgroundColor: colors.cardBg, borderColor: colors.border }]}><Users color={colors.primary} size={21} /><Text style={[styles.statValue, { color: colors.text }]}>{agent?.operation_limit ?? '—'}</Text><Text style={[styles.meta, { color: colors.subtext }]}>حد العمليات</Text></View>
         <View style={[styles.stat, { backgroundColor: colors.cardBg, borderColor: colors.border }]}><ShieldCheck color={colors.success} size={21} /><Text style={[styles.statValue, { color: colors.text }]}>{agent?.commission_rate ?? '—'}%</Text><Text style={[styles.meta, { color: colors.subtext }]}>العمولة</Text></View>
       </View>
+      <View style={[styles.rechargeCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>شحن رصيد فني</Text>
+        <Text style={[styles.meta, { color: colors.subtext }]}>ابحث باسم الفني أو هاتفه أو كود الموظف.</Text>
+        <View style={[styles.search, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder }]}><Search color={colors.subtext} size={18} /><TextInput value={query} onChangeText={setQuery} onSubmitEditing={searchTechnicians} placeholder="اسم الفني أو الكود" placeholderTextColor={colors.subtext} style={[styles.searchInput, { color: colors.text }]} /><AppButton onPress={searchTechnicians}><Text style={[styles.searchButton, { color: colors.primary }]}>بحث</Text></AppButton></View>
+        {technicians.map((technician) => <View key={technician.id} style={[styles.techRow, { borderTopColor: colors.border }]}><View style={{ flex: 1 }}><Text style={[styles.name, { color: colors.text }]}>{technician.full_name || 'فني'}</Text><Text style={[styles.meta, { color: colors.subtext }]}>الكود: {technician.employee_code || '—'} · {technician.phone || '—'}</Text></View><TextInput value={amounts[technician.id] || ''} onChangeText={(v) => setAmounts((current) => ({ ...current, [technician.id]: v }))} keyboardType="decimal-pad" placeholder="المبلغ" placeholderTextColor={colors.subtext} style={[styles.amount, { color: colors.text, borderColor: colors.inputBorder }]} /><AppButton style={[styles.send, { backgroundColor: colors.primary }]} onPress={() => recharge(technician)}><Send color="#fff" size={16} /></AppButton></View>)}
+      </View>
       <View style={[styles.notice, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}><Text style={[styles.noticeText, { color: colors.text }]}>عمليات الشحن والتحويل والاعتماد المالي تتم عبر الدوال المحمية وصلاحيات الإدارة فقط.</Text></View>
     </ScrollView>
   );
@@ -54,4 +81,5 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 18, padding: 18, gap: 7 }, cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 }, cardTitle: { fontFamily: 'Cairo-Bold', fontSize: 18 }, meta: { fontFamily: 'Cairo-Regular', fontSize: 12 },
   grid: { flexDirection: 'row', gap: 10 }, stat: { flex: 1, borderWidth: 1, borderRadius: 16, padding: 13, gap: 5 }, statValue: { fontFamily: 'Cairo-Bold', fontSize: 17 },
   notice: { borderWidth: 1, borderRadius: 14, padding: 14 }, noticeText: { fontFamily: 'Cairo-Regular', fontSize: 13, lineHeight: 22 },
+  rechargeCard: { borderWidth: 1, borderRadius: 16, padding: 15, gap: 10 }, search: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 9 }, searchInput: { flex: 1, paddingVertical: 10, textAlign: 'right', fontFamily: 'Cairo-Regular' }, searchButton: { fontFamily: 'Cairo-Bold', padding: 5 }, techRow: { borderTopWidth: 1, paddingTop: 10, flexDirection: 'row', alignItems: 'center', gap: 7 }, name: { fontFamily: 'Cairo-Bold', fontSize: 14 }, amount: { width: 70, borderWidth: 1, borderRadius: 8, padding: 8, textAlign: 'center' }, send: { padding: 10, borderRadius: 8 },
 });
