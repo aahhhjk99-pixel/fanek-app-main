@@ -89,7 +89,8 @@ export default function LoginScreen() {
         await AsyncStorage.removeItem(REMEMBERED_PHONE_KEY);
       }
 
-      // 3. التحقق من وجود ملف شخصي (Profile) وتوليده إن لم يوجد
+      // 3. التحقق من وجود ملف شخصي صادر من قاعدة البيانات.
+      // لا نستخدم user_metadata لمنح دور أو إنشاء صلاحيات؛ فهي بيانات يرسلها العميل.
       const userId = data.session.user.id;
       const { data: profileData } = await supabase
         .from('profiles')
@@ -103,29 +104,9 @@ export default function LoginScreen() {
       }
 
       if (!profileData) {
-        const metadataRole = data.session.user.user_metadata?.role;
-        const role = metadataRole === 'customer' || metadataRole === 'technician' || metadataRole === 'admin'
-          ? metadataRole
-          : null;
-        if (!role) {
-          await supabase.auth.signOut();
-          throw new Error('ملف المستخدم غير مكتمل. أعد التسجيل أو تواصل مع الدعم');
-        }
-        const { error: profileInsertError } = await supabase.from('profiles').insert({
-          id: userId,
-          full_name: typeof data.session.user.user_metadata?.full_name === 'string'
-            ? data.session.user.user_metadata.full_name
-            : null,
-          phone: cleanPhone,
-          role,
-          account_status: 'active',
-          verification_status: role === 'customer' || role === 'admin' ? 'approved' : 'pending',
-        });
-        if (profileInsertError) {
-          await supabase.auth.signOut();
-          throw new Error('تعذر إنشاء ملف المستخدم: ' + profileInsertError.message);
-        }
-      } else if (profileData.role !== 'customer' && profileData.role !== 'technician' && profileData.role !== 'admin') {
+        await supabase.auth.signOut();
+        throw new Error('ملف المستخدم غير مكتمل. أعد التسجيل أو تواصل مع الدعم');
+      } else if (!['customer', 'technician', 'admin', 'agent'].includes(profileData.role)) {
         await supabase.auth.signOut();
         throw new Error('دور المستخدم غير صالح');
       }

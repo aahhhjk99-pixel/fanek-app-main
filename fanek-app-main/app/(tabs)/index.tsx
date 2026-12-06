@@ -3,6 +3,7 @@ import { useTheme } from '@/lib/theme-context';
 import CustomerHome from '@/components/CustomerHome';
 import TechnicianHome from '@/components/TechnicianHome';
 import AdminHome from '@/components/AdminHome';
+import AgentHome from '@/components/AgentHome';
 import { View, ActivityIndicator, StyleSheet, StatusBar } from 'react-native';
 
 export default function HomeScreen() {
@@ -32,6 +33,8 @@ export default function HomeScreen() {
       return <TechnicianHome />;
     case 'admin':
       return <AdminHome />;
+    case 'agent':
+      return <AgentHome />;
     default:
       return <CustomerHome />;
   }

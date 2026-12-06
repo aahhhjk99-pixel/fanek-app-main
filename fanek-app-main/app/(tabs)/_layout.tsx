@@ -59,6 +59,12 @@ export default function TabLayout() {
         case 'support-tab': return { title: 'الدعم', icon: LifeBuoy, show: true };
         case 'profile': return { title: 'حسابي', icon: User, show: true };
       }
+    } else if (role === 'agent') {
+      switch (name) {
+        case 'index': return { title: 'الرئيسية', icon: Home, show: true };
+        case 'support-tab': return { title: 'الدعم', icon: LifeBuoy, show: true };
+        case 'profile': return { title: 'حسابي', icon: User, show: true };
+      }
     } else {
       // حساب الزبون الافتراضي
       switch (name) {
