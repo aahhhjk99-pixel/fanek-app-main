@@ -59,27 +59,11 @@ export default function RootLayout() {
       <AuthProvider>
         <ToastProvider>
           <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(auth)" />
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="support" />
-            <Stack.Screen name="order/[id]" />
-            <Stack.Screen name="wallet" />
-            <Stack.Screen name="edit-profile" />
-            <Stack.Screen name="certificates" />
-            <Stack.Screen name="rate-order" />
-            <Stack.Screen name="ledger" />
-            <Stack.Screen name="dispute/[id]" />
-            <Stack.Screen name="admin" />
-            <Stack.Screen name="admin/users" />
-            <Stack.Screen name="admin/recharges" />
-            <Stack.Screen name="admin/disputes" />
-            <Stack.Screen name="admin/offers" />
-            <Stack.Screen name="admin/services" />
-            <Stack.Screen name="admin/financials" />
-            <Stack.Screen name="admin/support-config" />
-            <Stack.Screen name="admin/notifications" />
-            <Stack.Screen name="chat/[orderId]" />
-            <Stack.Screen name="+not-found" />
+            <Stack.Screen name="index" />
+            <Stack.Screen name="login" />
+            <Stack.Screen name="customer-signup" />
+            <Stack.Screen name="technician-signup" />
+            <Stack.Screen name="forgot-password" />
           </Stack>
           <RootStatusBar />
         </ToastProvider>

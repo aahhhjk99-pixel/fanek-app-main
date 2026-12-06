@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
 import { StatusBar } from 'expo-status-bar';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
@@ -15,6 +15,7 @@ import {
   Cairo_700Bold,
 } from '@expo-google-fonts/cairo';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Notifications from 'expo-notifications';
 import { supabase } from '@/lib/supabase';
 import { registerForPushNotificationsAsync } from '@/lib/notifications';
 
@@ -37,6 +38,7 @@ function RootStatusBar() {
 
 export default function RootLayout() {
   useFrameworkReady();
+  const router = useRouter();
 
   const [fontsLoaded, fontError] = useFonts({
     'Cairo-Regular': Cairo_400Regular,
@@ -70,6 +72,18 @@ export default function RootLayout() {
       }
     }
   }, []);
+
+  useEffect(() => {
+    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      const orderId = response.notification.request.content.data?.orderId;
+      if (typeof orderId === 'string' && orderId) {
+        router.push(`/order/${orderId}` as any);
+      } else {
+        router.push('/notifications' as any);
+      }
+    });
+    return () => subscription.remove();
+  }, [router]);
 
   // تسجيل الإشعارات بطريقة آمنة لا تسبب شاشة بيضاء في حال الفشل
   useEffect(() => {
@@ -123,6 +137,8 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="support" />
             <Stack.Screen name="notifications" />
+            <Stack.Screen name="offers" />
+            <Stack.Screen name="technicians" />
             <Stack.Screen name="order/[id]" />
             <Stack.Screen name="wallet" />
             <Stack.Screen name="edit-profile" />

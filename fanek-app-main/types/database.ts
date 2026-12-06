@@ -1,5 +1,5 @@
-export type Role = 'customer' | 'technician' | 'admin';
-export type AccountStatus = 'active' | 'banned';
+export type Role = 'customer' | 'technician' | 'admin' | 'agent';
+export type AccountStatus = 'active' | 'banned' | 'blocked' | 'disabled';
 
 export type VerificationStatus = 'pending' | 'approved' | 'rejected';
 export type TechnicianStatus = 'available' | 'busy' | 'offline';
@@ -48,6 +48,7 @@ export interface Profile {
   push_token?: string | null;
   loyalty_points?: number;
   tech_badge?: 'bronze' | 'silver' | 'gold';
+  level_code?: 'bronze' | 'silver' | 'gold' | string;
   average_rating?: number;
   review_count?: number;
 }

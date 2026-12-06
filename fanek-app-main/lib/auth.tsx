@@ -44,7 +44,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const profileData = data as Profile | null;
-      if (profileData && profileData.account_status === 'banned') {
+      if (profileData && (profileData.account_status === 'banned' || (profileData as any).account_status === 'disabled')) {
         await supabase.auth.signOut();
         setSession(null);
         setProfile(null);

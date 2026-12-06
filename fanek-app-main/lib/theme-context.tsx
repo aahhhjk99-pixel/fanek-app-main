@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { F } from '@/lib/fanek-theme';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -48,10 +49,10 @@ const lightColors: ThemeColors = {
   border: '#E2E8F0',
   inputBg: '#F1F5F9',
   inputBorder: '#CBD5E1',
-  primary: '#2563eb',
+  primary: F.blue,
   primaryLight: '#E0F2FE',
-  primaryDark: '#1d4ed8',
-  accent: '#D99B26',
+  primaryDark: '#1D4ED8',
+  accent: F.gold,
   success: '#16a34a',
   warning: '#f59e0b',
   error: '#ef4444',
@@ -60,15 +61,15 @@ const lightColors: ThemeColors = {
   tabBarBg: '#ffffff',
   tabBarBorder: '#e5e7eb',
   chipBg: '#ffffff',
-  chipActiveBg: '#2563eb',
+  chipActiveBg: '#B8860B',
   chipActiveText: '#ffffff',
   chipText: '#374151',
-  iconBg: '#eff6ff',
+  iconBg: '#E0F2FE',
   promoBg: '#fffbeb',
   promoBorder: '#fde68a',
   promoText: '#b45309',
   promoTitle: '#92400e',
-  walletCardBg: '#1e3a8a',
+  walletCardBg: F.bg,
   walletCardText: '#ffffff',
   blockedBg: '#fef2f2',
   blockedBorder: '#fecaca',
@@ -84,10 +85,10 @@ const darkColors: ThemeColors = {
   border: '#1E293B',
   inputBg: '#1C263B',
   inputBorder: '#1E293B',
-  primary: '#2563EB',
-  primaryLight: '#1C263B',
-  primaryDark: '#1d4ed8',
-  accent: '#D99B26',
+  primary: F.blue,
+  primaryLight: F.highlight,
+  primaryDark: '#1D4ED8',
+  accent: F.gold,
   success: '#22c55e',
   warning: '#f59e0b',
   error: '#ef4444',
@@ -96,7 +97,7 @@ const darkColors: ThemeColors = {
   tabBarBg: '#1a1a1a',
   tabBarBorder: '#2a2a2a',
   chipBg: '#222222',
-  chipActiveBg: '#3b82f6',
+  chipActiveBg: '#B8860B',
   chipActiveText: '#ffffff',
   chipText: '#d1d5db',
   iconBg: '#1e293b',
@@ -104,7 +105,7 @@ const darkColors: ThemeColors = {
   promoBorder: '#3a3a1a',
   promoText: '#fbbf24',
   promoTitle: '#fcd34d',
-  walletCardBg: '#0c1a3a',
+  walletCardBg: F.bg,
   walletCardText: '#f5f5f5',
   blockedBg: '#2a1515',
   blockedBorder: '#3a2020',
@@ -127,18 +128,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mode, setMode] = useState<ThemeMode>('light');
 
   useEffect(() => {
-    if (Platform.OS === 'web') {
-      const saved = localStorage.getItem('fanek-theme') as ThemeMode | null;
-      if (saved) setMode(saved);
-    }
+    AsyncStorage.getItem('fanek-theme').then((saved) => {
+      if (saved === 'light' || saved === 'dark') setMode(saved);
+    }).catch(() => {});
   }, []);
 
   const toggle = useCallback(() => {
     setMode((prev) => {
       const next = prev === 'light' ? 'dark' : 'light';
-      if (Platform.OS === 'web') {
-        localStorage.setItem('fanek-theme', next);
-      }
+      AsyncStorage.setItem('fanek-theme', next).catch(() => {});
       return next;
     });
   }, []);

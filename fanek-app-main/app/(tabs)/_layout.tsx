@@ -36,12 +36,10 @@ export default function TabLayout() {
   // قائمة جميع الصفحات الموجودة في مجلد (tabs)
   const ALL_TAB_NAMES = [
     'index', 
-    'orders', 
-    'wallet-tab', 
-    'support-tab', 
-    'profile', 
-    'admin', 
-    'ledger'
+    'orders',
+    'wallet-tab',
+    'support-tab',
+    'profile'
   ];
 
   // دالة تحديد خيارات كل شاشة بناءً على الدور
@@ -58,6 +56,12 @@ export default function TabLayout() {
       switch (name) {
         case 'index': return { title: 'الرئيسية', icon: LayoutDashboard, show: true };
         case 'orders': return { title: 'الطلبات', icon: ClipboardList, show: true };
+        case 'support-tab': return { title: 'الدعم', icon: LifeBuoy, show: true };
+        case 'profile': return { title: 'حسابي', icon: User, show: true };
+      }
+    } else if (role === 'agent') {
+      switch (name) {
+        case 'index': return { title: 'الرئيسية', icon: Home, show: true };
         case 'support-tab': return { title: 'الدعم', icon: LifeBuoy, show: true };
         case 'profile': return { title: 'حسابي', icon: User, show: true };
       }
