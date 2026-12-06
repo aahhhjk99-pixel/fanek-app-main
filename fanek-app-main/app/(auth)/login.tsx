@@ -37,24 +37,36 @@ export default function LoginScreen() {
   const formY = useRef(new Animated.Value(28)).current;
   const formOpacity = useRef(new Animated.Value(0)).current;
   const headerFloat = useRef(new Animated.Value(0)).current;
+  const logoPulse = useRef(new Animated.Value(0)).current;
+  const phoneEntrance = useRef(new Animated.Value(24)).current;
+  const passwordEntrance = useRef(new Animated.Value(24)).current;
+  const buttonEntrance = useRef(new Animated.Value(18)).current;
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(formOpacity, { toValue: 1, duration: 420, useNativeDriver: true }),
       Animated.spring(formY, { toValue: 0, friction: 9, tension: 55, useNativeDriver: true }),
+      Animated.timing(phoneEntrance, { toValue: 0, duration: 420, delay: 180, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(passwordEntrance, { toValue: 0, duration: 420, delay: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(buttonEntrance, { toValue: 0, duration: 420, delay: 390, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
     ]).start();
     const floatAnimation = Animated.loop(Animated.sequence([
       Animated.timing(headerFloat, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
       Animated.timing(headerFloat, { toValue: 0, duration: 1800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
     ]));
     floatAnimation.start();
+    const pulseAnimation = Animated.loop(Animated.sequence([
+      Animated.timing(logoPulse, { toValue: 1, duration: 1500, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      Animated.timing(logoPulse, { toValue: 0, duration: 1500, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+    ]));
+    pulseAnimation.start();
     AsyncStorage.getItem(REMEMBERED_PHONE_KEY)
       .then((savedPhone) => {
         if (savedPhone) setPhone(savedPhone);
       })
       .catch(() => {});
-    return () => floatAnimation.stop();
-  }, []);
+    return () => { floatAnimation.stop(); pulseAnimation.stop(); };
+  }, [buttonEntrance, formOpacity, formY, logoPulse, passwordEntrance, phoneEntrance]);
 
   const handleLogin = async () => {
     setError('');
@@ -135,7 +147,7 @@ export default function LoginScreen() {
       <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={colors.bg} />
 
       {/* مرجع بصري مستوحى من التصميم المرفق: بطاقة داكنة وشعار متحرك دون نسخ الرسم */}
-      <LinearGradient colors={['#1B1B1B', '#0D0D0D', '#050505']} style={styles.header}>
+      <LinearGradient colors={['#101B32', '#0A1222', '#070B14']} style={styles.header}>
         <View style={styles.headerTopRow}>
           <AppButton onPress={() => router.back()} style={styles.backBtn}>
             <ChevronRight color="#F5D061" size={24} />
@@ -144,7 +156,7 @@ export default function LoginScreen() {
           <View style={styles.headerSpacer} />
         </View>
         <View style={styles.headerContent}>
-          <Animated.View style={[styles.headerLogoHalo, { transform: [{ translateY: headerFloat.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) }] }]}>
+          <Animated.View style={[styles.headerLogoHalo, { opacity: logoPulse.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1] }), transform: [{ translateY: headerFloat.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) }, { scale: logoPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.045] }) }] }]}>
             <View style={styles.headerLogoRing}>
               <Image source={require('../../assets/images/icon.png')} style={styles.headerLogo} resizeMode="contain" />
             </View>
@@ -157,7 +169,7 @@ export default function LoginScreen() {
       </LinearGradient>
 
       <Animated.ScrollView
-        contentContainerStyle={[styles.body, { backgroundColor: colors.cardBg, borderTopLeftRadius: 30, borderTopRightRadius: 30 }]}
+        contentContainerStyle={[styles.body, { borderTopLeftRadius: 30, borderTopRightRadius: 30 }]}
         style={{ opacity: formOpacity, transform: [{ translateY: formY }] }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -175,7 +187,7 @@ export default function LoginScreen() {
         </Text>
 
         {/* Input: Phone */}
-        <View style={styles.inputGroup}>
+        <Animated.View style={[styles.inputGroup, { opacity: formOpacity, transform: [{ translateY: phoneEntrance }] }]}>
           <Text style={[styles.label, { color: colors.text }]}>رقم الهاتف</Text>
           <View style={[styles.phoneInput, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
             <Phone color={colors.accent} size={20} style={{ marginLeft: 8 }} />
@@ -188,10 +200,10 @@ export default function LoginScreen() {
               keyboardType="phone-pad"
             />
           </View>
-        </View>
+        </Animated.View>
 
         {/* Input: Password */}
-        <View style={styles.inputGroup}>
+        <Animated.View style={[styles.inputGroup, { opacity: formOpacity, transform: [{ translateY: passwordEntrance }] }]}>
           <Text style={[styles.label, { color: colors.text }]}>كلمة المرور</Text>
           <View style={styles.passwordInputGroup}>
             <TextInput
@@ -214,7 +226,7 @@ export default function LoginScreen() {
           <AppButton onPress={() => router.push('/(auth)/forgot-password' as any)} style={styles.forgotLink}>
             <Text style={styles.forgotLinkText}>نسيت كلمة المرور؟</Text>
           </AppButton>
-        </View>
+        </Animated.View>
 
         {/* Remember Me */}
         <AppButton
@@ -231,8 +243,9 @@ export default function LoginScreen() {
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
         {/* Submit Button */}
+        <Animated.View style={{ opacity: formOpacity, transform: [{ translateY: buttonEntrance }] }}>
         <AppButton
-          style={[styles.loginBtn, { backgroundColor: colors.primary }, loading && styles.loginBtnDisabled]}
+          style={[styles.loginBtn, loading && styles.loginBtnDisabled]}
           onPress={handleLogin}
           disabled={loading}
           activeOpacity={0.8}
@@ -244,6 +257,8 @@ export default function LoginScreen() {
           )}
         </AppButton>
 
+        </Animated.View>
+
         {/* Signup Link */}
         <AppButton onPress={() => router.push('/(auth)')} style={styles.signupLink}>
           <Text style={styles.signupLinkText}>ليس لديك حساب؟ سجل الآن</Text>
@@ -254,7 +269,7 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0A0E17' },
+  container: { flex: 1, backgroundColor: '#070B14' },
   header: {
     paddingTop: 48,
     paddingBottom: 24,
@@ -277,8 +292,8 @@ const styles = StyleSheet.create({
     color: '#F5D061',
   },
   headerContent: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 8, paddingTop: 14 },
-  headerLogoHalo: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center', borderRadius: 56, backgroundColor: 'rgba(212,175,55,0.10)' },
-  headerLogoRing: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#D4AF37', backgroundColor: '#0D0D0D', shadowColor: '#D4AF37', shadowOpacity: 0.35, shadowRadius: 14, elevation: 6 },
+  headerLogoHalo: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center', borderRadius: 56, backgroundColor: 'rgba(212,175,55,0.12)' },
+  headerLogoRing: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#F5D061', backgroundColor: '#0B1221', shadowColor: '#D4AF37', shadowOpacity: 0.5, shadowRadius: 18, elevation: 8 },
   headerLogo: { width: 64, height: 64 },
   headerCopy: { flex: 1, alignItems: 'flex-end' },
   headerBrand: { fontFamily: 'Cairo-Bold', fontSize: 25, color: '#FFFFFF', marginBottom: 3 },
@@ -288,6 +303,7 @@ const styles = StyleSheet.create({
     padding: 24,
     paddingTop: 30,
     paddingBottom: 40,
+    backgroundColor: '#0D1628',
   },
   iconCircle: {
     width: 76,
