@@ -8,6 +8,7 @@ import { ChevronLeft, Send, Bell, Trash2 } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
+import { buildPushForRoles, sendExpoPushAsync, PUSH_CHANNELS } from '@/lib/notifications';
 
 interface NotificationRecord {
   id: string;
@@ -65,18 +66,67 @@ export default function AdminNotificationsScreen() {
 
     setSending(true);
     try {
-      const { error } = await supabase
-        .from('notifications')
-        .insert({
-          title: title.trim(),
-          body: body.trim(),
+      const t = title.trim();
+      const b = body.trim();
+
+      // 1) جلب المستلمين حسب الدور
+      let recipientsQuery = supabase.from('profiles').select('id, push_token, role');
+      if (targetType === 'customers') recipientsQuery = recipientsQuery.eq('role', 'customer');
+      else if (targetType === 'technicians') recipientsQuery = recipientsQuery.eq('role', 'technician');
+      else recipientsQuery = recipientsQuery.in('role', ['customer', 'technician']);
+
+      const { data: recipients, error: recErr } = await recipientsQuery;
+      if (recErr) throw recErr;
+
+      const rows = (recipients || []).map((r) => ({
+        title: t,
+        body: b,
+        recipient_id: r.id,
+        type: 'admin',
+        created_by: profile?.id || null,
+      }));
+
+      // 2) حفظ إشعار لكل مستلم (يظهر في شاشة الإشعارات)
+      if (rows.length > 0) {
+        const { error: insErr } = await supabase.from('notifications').insert(rows);
+        if (insErr) {
+          // مسار قديم: صف واحد بـ target_type إن اختلفت البنية
+          const { error } = await supabase.from('notifications').insert({
+            title: t,
+            body: b,
+            target_type: targetType,
+            created_by: profile?.id || null,
+          });
+          if (error) throw error;
+        }
+      } else {
+        await supabase.from('notifications').insert({
+          title: t,
+          body: b,
           target_type: targetType,
           created_by: profile?.id || null,
         });
+      }
 
-      if (error) throw error;
+      // 3) Push حقيقي عبر Expo
+      const messages = await buildPushForRoles({
+        title: t,
+        body: b,
+        target: targetType,
+        channelId: PUSH_CHANNELS.admin,
+        data: { type: 'admin' },
+      });
+      let pushNote = '';
+      if (messages.length > 0) {
+        const pushResult = await sendExpoPushAsync(messages);
+        pushNote = pushResult.ok
+          ? ` وتم إرسال Push إلى ${messages.length} جهازاً.`
+          : ' وحُفظ في التطبيق لكن فشل جزء من إرسال Push.';
+      } else {
+        pushNote = ' (لا توجد أجهزة مسجّلة بـ Push Token بعد).';
+      }
 
-      showAlert('نجاح', 'تم إرسال الإشعار وحفظه بنجاح');
+      showAlert('نجاح', `تم حفظ الإشعار.${pushNote}`);
       setTitle('');
       setBody('');
       await fetchHistory();

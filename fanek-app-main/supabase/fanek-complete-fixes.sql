@@ -744,3 +744,100 @@ CREATE POLICY audit_admin_read ON public.audit_log FOR SELECT TO authenticated
 -- بعد التنفيذ: اختبر create_order / issue_invoice / confirm_payment / open_dispute
 -- على بيئة staging ثم production.
 -- ============================================================================
+
+-- ---------------------------------------------------------------------------
+
+ALTER TABLE public.notifications
+  ADD COLUMN IF NOT EXISTS type text,
+  ADD COLUMN IF NOT EXISTS data jsonb DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS recipient_id uuid,
+  ADD COLUMN IF NOT EXISTS created_by uuid;
+
+-- 16) إشعارات تلقائية عند أحداث الطلب (صف في notifications + جاهز لـ Edge Push)
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.notify_order_party()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_title text;
+  v_body text;
+  v_recipient uuid;
+  v_service_name text;
+BEGIN
+  SELECT name INTO v_service_name FROM services WHERE id = NEW.service_id;
+
+  IF TG_OP = 'INSERT' THEN
+    -- إشعار الفني عند إسناد طلب
+    IF NEW.technician_id IS NOT NULL THEN
+      INSERT INTO notifications (recipient_id, title, body, type, data)
+      VALUES (
+        NEW.technician_id,
+        'طلب جديد',
+        COALESCE('وصلك طلب: ' || v_service_name, 'وصلك طلب جديد — افتح التطبيق'),
+        'order',
+        jsonb_build_object('orderId', NEW.id, 'status', NEW.status)
+      );
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND OLD.status IS DISTINCT FROM NEW.status THEN
+    -- إشعار الزبون بتغير الحالة
+    v_recipient := NEW.customer_id;
+    v_title := 'تحديث الطلب';
+    v_body := CASE NEW.status
+      WHEN 'accepted' THEN 'قبل الفني طلبك وهو في الطريق قريباً'
+      WHEN 'en_route' THEN 'الفني في الطريق إليك'
+      WHEN 'arrived' THEN 'الفني وصل إلى موقعك'
+      WHEN 'in_progress' THEN 'بدأ الفني العمل'
+      WHEN 'work_done' THEN 'انتهى العمل — بانتظار الفاتورة'
+      WHEN 'invoice_issued' THEN 'صدرت فاتورة — راجعها ووافق أو اعترض'
+      WHEN 'completed' THEN 'اكتمل الطلب — يمكنك التقييم'
+      WHEN 'cancelled' THEN 'تم إلغاء الطلب'
+      WHEN 'disputed' THEN 'تم فتح نزاع على الطلب'
+      ELSE 'تم تحديث حالة طلبك'
+    END;
+    INSERT INTO notifications (recipient_id, title, body, type, data)
+    VALUES (
+      v_recipient,
+      v_title,
+      v_body,
+      'order',
+      jsonb_build_object('orderId', NEW.id, 'status', NEW.status)
+    );
+
+    -- إشعار الفني عند موافقة/رفض الدفع أو النزاع
+    IF NEW.technician_id IS NOT NULL AND NEW.status IN ('completed', 'disputed', 'cancelled') THEN
+      INSERT INTO notifications (recipient_id, title, body, type, data)
+      VALUES (
+        NEW.technician_id,
+        'تحديث طلبك',
+        CASE NEW.status
+          WHEN 'completed' THEN 'الزبون أكد الدفع واكتمل الطلب'
+          WHEN 'disputed' THEN 'الزبون فتح نزاعاً على الطلب'
+          ELSE 'تم إلغاء الطلب'
+        END,
+        'order',
+        jsonb_build_object('orderId', NEW.id, 'status', NEW.status)
+      );
+    END IF;
+  END IF;
+
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  -- لا نكسر تحديث الطلب بسبب الإشعار
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_notify_order_party ON public.orders;
+CREATE TRIGGER trg_notify_order_party
+  AFTER INSERT OR UPDATE OF status ON public.orders
+  FOR EACH ROW EXECUTE FUNCTION public.notify_order_party();
+
+-- ملاحظة: لإرسال Expo Push من السيرفر عند إدراج notifications،
+-- انشر Edge Function: supabase/functions/send-push
+-- أو استخدم Database Webhook على جدول notifications.

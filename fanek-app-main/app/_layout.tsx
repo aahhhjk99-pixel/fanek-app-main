@@ -74,15 +74,40 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      const orderId = response.notification.request.content.data?.orderId;
+    const routeFromData = (data: Record<string, unknown> | undefined) => {
+      const orderId = data?.orderId ?? data?.order_id;
       if (typeof orderId === 'string' && orderId) {
         router.push(`/order/${orderId}` as any);
-      } else {
-        router.push('/notifications' as any);
+        return;
       }
+      const screen = data?.screen;
+      if (screen === 'wallet') {
+        router.push('/wallet' as any);
+        return;
+      }
+      router.push('/notifications' as any);
+    };
+
+    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      routeFromData(response.notification.request.content.data as Record<string, unknown> | undefined);
     });
-    return () => subscription.remove();
+
+    // عند وصول إشعار والتطبيق مفتوح: يمكن لاحقاً إظهار Toast؛ التنقل عند الضغط فقط
+    const receiveSub = Notifications.addNotificationReceivedListener(() => {
+      // الإشعار يظهر تلقائياً عبر setNotificationHandler
+    });
+
+    // إذا فُتح التطبيق من إشعار بارد
+    Notifications.getLastNotificationResponseAsync().then((response) => {
+      if (response) {
+        routeFromData(response.notification.request.content.data as Record<string, unknown> | undefined);
+      }
+    }).catch(() => {});
+
+    return () => {
+      responseSub.remove();
+      receiveSub.remove();
+    };
   }, [router]);
 
   // تسجيل الإشعارات بطريقة آمنة لا تسبب شاشة بيضاء في حال الفشل

@@ -17,7 +17,17 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.fanek.app"
+      "package": "com.fanek.app",
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#0A0E17"
+      }
     },
     "web": {
       "bundler": "metro",
@@ -32,7 +42,9 @@
         "expo-notifications",
         {
           "icon": "./assets/images/icon.png",
-          "color": "#D4AF37"
+          "color": "#2563EB",
+          "sounds": [],
+          "defaultChannel": "fanek-orders"
         }
       ],
       [
