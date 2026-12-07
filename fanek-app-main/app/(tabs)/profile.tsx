@@ -14,10 +14,13 @@ import { supabase } from '@/lib/supabase';
 import { useToast } from '@/lib/toast';
 import { formatDate } from '@/lib/format';
 import { BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
+import { GlassView } from '@/components/ui/GlassView';
+import { Radii } from '@/lib/theme';
+import { AppTour, resetAppTour } from '@/components/onboarding/AppTour';
 
 export default function ProfileScreen() {
   const { profile, signOut, refreshProfile, deleteAccount } = useAuth();
-  const { colors, mode, toggle } = useTheme();
+  const { colors, mode, toggle, glassMode, toggleGlass } = useTheme();
   const { show } = useToast();
   const [editing, setEditing] = useState(false);
   const [fullName, setFullName] = useState(profile?.full_name || '');
@@ -25,6 +28,7 @@ export default function ProfileScreen() {
   const [address, setAddress] = useState(profile?.location_address || '');
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showTour, setShowTour] = useState(false);
 
   const handleSave = async () => {
     if (!fullName.trim()) {
@@ -119,7 +123,7 @@ export default function ProfileScreen() {
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-        <View style={[styles.profileCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+        <GlassView radius={Radii.lg} style={[styles.profileCard, !glassMode && { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
           <View style={[styles.avatar, { backgroundColor: roleColor + '20' }]}>
             <Text style={[styles.avatarText, { color: roleColor }]}>
               {profile.full_name ? profile.full_name.charAt(0) : 'U'}
@@ -154,7 +158,7 @@ export default function ProfileScreen() {
               <Settings color={colors.subtext} size={20} />
             </AppButton>
           )}
-        </View>
+        </GlassView>
 
         {profile.role === 'technician' && (
           <View style={[styles.statusCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
@@ -228,7 +232,7 @@ export default function ProfileScreen() {
           </View>
         )}
 
-        <AppButton style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={toggle}>
+        <AppButton style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={toggle} haptic="none">
           {mode === 'light' ? <Moon color={colors.primary} size={22} /> : <Sun color={colors.accent} size={22} />}
           <Text style={[styles.menuText, { color: colors.text }]}>
             {mode === 'light' ? 'الوضع الداكن' : 'الوضع الفاتح'}
@@ -236,6 +240,26 @@ export default function ProfileScreen() {
           <View style={[styles.toggleIndicator, { backgroundColor: mode === 'dark' ? colors.primary : colors.inputBg }]}>
             <View style={[styles.toggleDot, { alignSelf: mode === 'dark' ? 'flex-end' : 'flex-start', backgroundColor: colors.cardBg }]} />
           </View>
+        </AppButton>
+
+        <AppButton style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={toggleGlass} haptic="none">
+          <Settings color={glassMode ? colors.primary : colors.subtext} size={22} />
+          <Text style={[styles.menuText, { color: colors.text }]}>وضع الزجاج السائل</Text>
+          <View style={[styles.toggleIndicator, { backgroundColor: glassMode ? colors.primary : colors.inputBg }]}>
+            <View style={[styles.toggleDot, { alignSelf: glassMode ? 'flex-end' : 'flex-start', backgroundColor: colors.cardBg }]} />
+          </View>
+        </AppButton>
+
+        <AppButton
+          style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+          onPress={async () => {
+            await resetAppTour();
+            setShowTour(true);
+          }}
+        >
+          <FileText color={colors.primary} size={22} />
+          <Text style={[styles.menuText, { color: colors.text }]}>إعادة جولة التعريف</Text>
+          <ChevronLeft color={colors.subtext} size={20} />
         </AppButton>
 
         {profile.role === 'technician' && (
@@ -292,6 +316,7 @@ export default function ProfileScreen() {
 
         <Text style={[styles.brandFooter, { color: colors.subtext }]}>{BRAND_NAME} {BRAND_LOGO}</Text>
       </ScrollView>
+      {showTour ? <AppTour force onDone={() => setShowTour(false)} /> : null}
     </View>
   );
 }
