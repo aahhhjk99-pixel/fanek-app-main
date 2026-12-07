@@ -14,8 +14,8 @@ import NotificationBell from '@/components/NotificationBell';
 import { supabase } from '@/lib/supabase';
 import { getServiceIcon } from '@/components/ServiceIcon';
 import { calculateDistance } from '@/lib/format';
-import { CURRENCY, SERVICE_CATEGORIES, PROMO_CUSTOMER_DISCOUNT, BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
-import type { Service, Profile, Offer } from '@/types/database';
+import { CURRENCY, SERVICE_CATEGORIES, PROMO_CUSTOMER_DISCOUNT, BRAND_NAME, BRAND_LOGO, ORDER_STATUS_LABELS, ORDER_STATUS_COLORS } from '@/lib/constants';
+import type { Service, Profile, Offer, Order } from '@/types/database';
 
 type DiagnosisResult = {
   specialty: string;
@@ -41,6 +41,7 @@ export default function CustomerHome() {
   const [diagnosisImageUri, setDiagnosisImageUri] = useState<string | null>(null);
   const [diagnosisImageBase64, setDiagnosisImageBase64] = useState<string | null>(null);
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [activeOrder, setActiveOrder] = useState<Order | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -91,13 +92,26 @@ export default function CustomerHome() {
       } else {
         setTopTechnicians([]);
       }
+      if (profile?.id) {
+        const { data: active } = await supabase
+          .from('orders')
+          .select('id, status, created_at, service:services(name)')
+          .eq('customer_id', profile.id)
+          .not('status', 'in', '("completed","cancelled")')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        setActiveOrder((active as any) || null);
+      } else {
+        setActiveOrder(null);
+      }
     } catch (err) {
       console.error('Error loading home data:', err);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [profile?.id]);
 
   useEffect(() => {
     loadData();
@@ -263,6 +277,24 @@ export default function CustomerHome() {
           </View>
         )}
 
+
+        {/* شريط الطلب النشط */}
+        {activeOrder && (
+          <AppButton
+            style={[styles.activeOrderBanner, { backgroundColor: (ORDER_STATUS_COLORS[activeOrder.status] || colors.primary) + '22', borderColor: ORDER_STATUS_COLORS[activeOrder.status] || colors.primary }]}
+            onPress={() => router.push(`/order/${activeOrder.id}` as any)}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.activeOrderTitle, { color: colors.text }]}>طلب نشط — تابع حالته</Text>
+              <Text style={[styles.activeOrderSub, { color: colors.subtext }]}>
+                {ORDER_STATUS_LABELS[activeOrder.status] || activeOrder.status}
+                {(activeOrder as any).service?.name ? ` · ${(activeOrder as any).service.name}` : ''}
+              </Text>
+            </View>
+            <ChevronLeft color={colors.primary} size={20} />
+          </AppButton>
+        )}
+
         {/* AI Diagnosis Button */}
         <AppButton
           style={[styles.aiDiagnosisBtn, { backgroundColor: colors.primary }]}
@@ -401,6 +433,9 @@ export default function CustomerHome() {
           <View style={[styles.modalContent, { backgroundColor: colors.cardBg }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.text }]}>تشخيص العطل بالذكاء الاصطناعي</Text>
+              <Text style={{ fontFamily: 'Cairo-Regular', fontSize: 12, color: colors.subtext, textAlign: 'right', marginBottom: 8 }}>
+                للاستشارة فقط وغير ملزم — السعر النهائي يحدده الفني بعد المعاينة.
+              </Text>
               <AppButton
                 onPress={() => {
                   setDiagnosisModal(false);
@@ -488,6 +523,9 @@ const styles = StyleSheet.create({
   scrollView: { flex: 1 },
   body: { padding: 16, paddingBottom: 40 },
   promoBanner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, borderRadius: 16, padding: 14, marginBottom: 16, borderWidth: 1 },
+  activeOrderBanner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, borderRadius: 14, borderWidth: 1, padding: 14, marginBottom: 14 },
+  activeOrderTitle: { fontFamily: 'Cairo-Bold', fontSize: 14, textAlign: 'right' },
+  activeOrderSub: { fontFamily: 'Cairo-Regular', fontSize: 12, textAlign: 'right', marginTop: 2 },
   offerBannerCard: { borderRadius: 16, marginBottom: 14, borderWidth: 1, overflow: 'hidden' },
   offerBannerImage: { width: '100%', height: 140 },
   offerBannerContent: { padding: 14 },

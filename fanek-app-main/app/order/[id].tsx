@@ -560,7 +560,11 @@ export default function OrderDetailScreen() {
         {isTechnician && order.status === 'work_done' && !invoice && (
           <AppButton
             style={[styles.statusActionBtn, { backgroundColor: colors.accent }]}
-            onPress={() => setShowInvoiceForm(true)}
+            onPress={() => {
+              const proposed = (order as any).proposed_price;
+              if (proposed != null && Number(proposed) > 0) setLaborCost(String(proposed));
+              setShowInvoiceForm(true);
+            }}
           >
             <FileText color="#0A0E17" size={18} />
             <Text style={[styles.statusActionBtnText, { color: '#0A0E17' }]}>إصدار الفاتورة</Text>
