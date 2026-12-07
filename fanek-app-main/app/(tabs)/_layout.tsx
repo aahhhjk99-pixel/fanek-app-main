@@ -4,6 +4,7 @@ import { useTheme } from '@/lib/theme-context';
 import { ActivityIndicator, View, Platform } from 'react-native';
 import { Home, ClipboardList, User, Wallet, LayoutDashboard, LifeBuoy } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppTour } from '@/components/onboarding/AppTour';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
@@ -82,54 +83,57 @@ export default function TabLayout() {
   const calculatedHeight = 56 + bottomPadding;
 
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors?.primary || '#2563eb',
-        tabBarInactiveTintColor: colors?.subtext || '#6b7280',
-        tabBarLabelStyle: {
-          fontFamily: 'Cairo-Medium',
-          fontSize: 11,
-          paddingBottom: 2,
-        },
-        tabBarStyle: {
-          backgroundColor: colors?.tabBarBg || '#ffffff',
-          borderTopColor: colors?.tabBarBorder || '#e5e7eb',
-          borderTopWidth: 1,
-          paddingBottom: bottomPadding,
-          paddingTop: 6,
-          height: calculatedHeight,
-        },
-      }}
-    >
-      {ALL_TAB_NAMES.map((name) => {
-        const config = getTabConfig(name);
-        const IconComponent = config.icon;
+    <>
+      <AppTour />
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: colors?.primary || '#2563eb',
+          tabBarInactiveTintColor: colors?.subtext || '#6b7280',
+          tabBarLabelStyle: {
+            fontFamily: 'Cairo-Medium',
+            fontSize: 11,
+            paddingBottom: 2,
+          },
+          tabBarStyle: {
+            backgroundColor: colors?.tabBarBg || '#ffffff',
+            borderTopColor: colors?.tabBarBorder || '#e5e7eb',
+            borderTopWidth: 1,
+            paddingBottom: bottomPadding,
+            paddingTop: 6,
+            height: calculatedHeight,
+          },
+        }}
+      >
+        {ALL_TAB_NAMES.map((name) => {
+          const config = getTabConfig(name);
+          const IconComponent = config.icon;
 
-        // إخفاء الشاشات التي لا تنتمي لنوع الحساب الحالي
-        if (!config.show) {
+          // إخفاء الشاشات التي لا تنتمي لنوع الحساب الحالي
+          if (!config.show) {
+            return (
+              <Tabs.Screen
+                key={name}
+                name={name}
+                options={{ href: null }}
+              />
+            );
+          }
+
           return (
             <Tabs.Screen
               key={name}
               name={name}
-              options={{ href: null }}
+              options={{
+                title: config.title,
+                tabBarIcon: ({ color, size }: { color: string; size: number }) => (
+                  <IconComponent color={color} size={size} />
+                ),
+              }}
             />
           );
-        }
-
-        return (
-          <Tabs.Screen
-            key={name}
-            name={name}
-            options={{
-              title: config.title,
-              tabBarIcon: ({ color, size }: { color: string; size: number }) => (
-                <IconComponent color={color} size={size} />
-              ),
-            }}
-          />
-        );
-      })}
-    </Tabs>
+        })}
+      </Tabs>
+    </>
   );
 }
