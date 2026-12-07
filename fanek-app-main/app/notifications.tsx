@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import {
-  ActivityIndicator,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { Bell, ChevronLeft } from 'lucide-react-native';
+import { ChevronLeft } from 'lucide-react-native';
 import { AppButton } from '@/components/AppButton';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme-context';
+import { SkeletonOrderRow } from '@/components/ui/Skeleton';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Radii } from '@/lib/theme';
 
 type NotificationRow = {
   id: string;
@@ -76,15 +78,13 @@ export default function NotificationsScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       >
         {loading ? (
-          <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
-        ) : rows.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <Bell color={colors.subtext} size={40} />
-            <Text style={[styles.empty, { color: colors.subtext }]}>لا توجد إشعارات حالياً</Text>
-            <Text style={[styles.emptyHint, { color: colors.subtext }]}>
-              ستظهر هنا تنبيهات الطلبات والعروض والرسائل من الإدارة
-            </Text>
+          <View>
+            <SkeletonOrderRow />
+            <SkeletonOrderRow />
+            <SkeletonOrderRow />
           </View>
+        ) : rows.length === 0 ? (
+          <EmptyState variant="notifications" />
         ) : (
           rows.map((row) => {
             const unread = !row.read_at;
@@ -97,6 +97,7 @@ export default function NotificationsScreen() {
                     backgroundColor: colors.cardBg,
                     borderColor: unread ? colors.primary : colors.border,
                     borderWidth: unread ? 1.5 : 1,
+                    borderRadius: Radii.card,
                   },
                 ]}
               >
