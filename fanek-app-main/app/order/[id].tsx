@@ -1,8 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
-  View, Text, StyleSheet, ScrollView, Alert, Linking, TextInput, Modal,
+  View, Text, StyleSheet, Alert, Linking, TextInput, Modal,
 } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedScrollHandler,
+} from 'react-native-reanimated';
 import { AppButton } from '@/components/AppButton';
 import * as Location from 'expo-location';
 import {
@@ -18,6 +22,7 @@ import { formatCurrency, formatDateTime, timeAgo, calculateDistance } from '@/li
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, ORDER_STATUS_FLOW, WARRANTY_TEXT } from '@/lib/constants';
 import { submitReview } from '@/lib/reviews';
 import LiveTrackingMap from '@/components/LiveTrackingMap';
+import { CollapsibleHeader } from '@/components/ui/CollapsibleHeader';
 import type { Order, Invoice, Profile, OrderStatus } from '@/types/database';
 
 export default function OrderDetailScreen() {
@@ -405,18 +410,32 @@ export default function OrderDetailScreen() {
     ? calculateDistance(profile.location_lat, profile.location_lng!, techLocation.lat, techLocation.lng)
     : null;
 
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (e) => {
+      scrollY.value = e.contentOffset.y;
+    },
+  });
+
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <AppButton onPress={() => router.back()} style={styles.backBtn}>
-          <ChevronLeft color={colors.text} size={24} />
-        </AppButton>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>تفاصيل الطلب</Text>
-        <View style={{ width: 28 }} />
-      </View>
+      <CollapsibleHeader
+        title="تفاصيل الطلب"
+        subtitle={ORDER_STATUS_LABELS[order.status]}
+        scrollY={scrollY}
+      />
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-        <View style={[styles.statusCard, { backgroundColor: statusColor + '15', borderColor: statusColor + '40' }]}>
+      <Animated.ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.body}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
+        <View
+          style={[styles.statusCard, { backgroundColor: statusColor + '15', borderColor: statusColor + '40' }]}
+          accessibilityRole="summary"
+          accessibilityLabel={`حالة الطلب: ${ORDER_STATUS_LABELS[order.status]}`}
+        >
           <View style={[styles.statusBadge, { backgroundColor: statusColor }]}>
             <Text style={styles.statusBadgeText}>{ORDER_STATUS_LABELS[order.status]}</Text>
           </View>
@@ -621,7 +640,7 @@ export default function OrderDetailScreen() {
             <Text style={[styles.cancelBtnText, { color: colors.error }]}>إلغاء الطلب (تطبق رسوم المعاينة إن وجد)</Text>
           </AppButton>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* Modal تعديل السعر */}
       <Modal visible={showPriceModModal} animationType="slide" transparent>
