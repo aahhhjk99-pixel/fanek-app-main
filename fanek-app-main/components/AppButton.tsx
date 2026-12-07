@@ -7,7 +7,14 @@ import {
   TouchableOpacity,
   TouchableOpacityProps,
 } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+} from 'react-native-reanimated';
 import { useTheme } from '@/lib/theme-context';
+import { Radii, Motion } from '@/lib/theme';
+import { hapticLight, hapticMedium } from '@/hooks/useHaptics';
 
 export type AppButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger';
 
@@ -15,8 +22,12 @@ interface AppButtonProps extends Omit<TouchableOpacityProps, 'onPress'> {
   variant?: AppButtonVariant;
   loading?: boolean;
   accessibilityLabel?: string;
+  /** Haptic intensity: light (default) | medium | none */
+  haptic?: 'light' | 'medium' | 'none';
   onPress: (event: GestureResponderEvent) => void | Promise<void>;
 }
+
+const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
 function getAccessibleText(children: React.ReactNode): string {
   return React.Children.toArray(children)
@@ -38,17 +49,37 @@ export function AppButton({
   loading = false,
   disabled = false,
   accessibilityLabel,
+  haptic = 'light',
   onPress,
   style,
+  onPressIn,
+  onPressOut,
   ...props
 }: AppButtonProps) {
   const { colors } = useTheme();
   const inFlight = useRef(false);
   const [internalLoading, setInternalLoading] = useState(false);
   const isLoading = loading || internalLoading;
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePressIn = (e: any) => {
+    scale.value = withSpring(0.97, Motion.spring);
+    onPressIn?.(e);
+  };
+
+  const handlePressOut = (e: any) => {
+    scale.value = withSpring(1, Motion.spring);
+    onPressOut?.(e);
+  };
 
   const handlePress = async (event: GestureResponderEvent) => {
     if (disabled || isLoading || inFlight.current) return;
+    if (haptic === 'light') hapticLight();
+    else if (haptic === 'medium') hapticMedium();
     inFlight.current = true;
     setInternalLoading(true);
     try {
@@ -70,18 +101,31 @@ export function AppButton({
   const variantStyle = variant ? variantStyles[variant] : undefined;
 
   return (
-    <TouchableOpacity
+    <AnimatedTouchable
       {...props}
-      style={[styles.button, variantStyle, disabled && styles.disabled, style]}
+      style={[styles.button, variantStyle, disabled && styles.disabled, animatedStyle, style]}
       onPress={handlePress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
       disabled={disabled || isLoading}
       hitSlop={props.hitSlop ?? 8}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || getAccessibleText(children) || 'إجراء'}
       accessibilityState={{ disabled: disabled || isLoading, busy: isLoading }}
+      activeOpacity={0.9}
     >
-      {isLoading ? <ActivityIndicator color={variant === 'secondary' || variant === 'outline' || !variant ? colors.text : '#fff'} /> : children}
-    </TouchableOpacity>
+      {isLoading ? (
+        <ActivityIndicator
+          color={
+            variant === 'secondary' || variant === 'outline' || !variant
+              ? colors.text
+              : '#fff'
+          }
+        />
+      ) : (
+        children
+      )}
+    </AnimatedTouchable>
   );
 }
 
@@ -90,6 +134,8 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
     alignItems: 'center',
+    borderRadius: Radii.button,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   disabled: {
     opacity: 0.55,
