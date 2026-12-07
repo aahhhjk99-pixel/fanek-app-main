@@ -20,6 +20,7 @@ export default function WalletScreen() {
   const [voucherValue, setVoucherValue] = useState('');
   const [voucherCode, setVoucherCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [agentTopupCode, setAgentTopupCode] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [notification, setNotification] = useState<{ title: string; body: string } | null>(null);
 
@@ -94,6 +95,31 @@ export default function WalletScreen() {
   const handleSelectMadar = () => setCompany('al_madar');
   const handleSubmitRecharge = () => submitRecharge();
 
+  const generateAgentCode = async () => {
+    if (!profile) return;
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const expires = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    try {
+      const { error } = await supabase.from('profiles').update({
+        agent_topup_code: code,
+        agent_topup_code_expires: expires,
+      } as any).eq('id', profile.id);
+      if (error) {
+        // جدول بدون أعمدة: نعرض الرمز محلياً فقط
+        setAgentTopupCode(code);
+        setMessage('رمز الشحن (صالح 15 دقيقة). أظهره للوكيل: ' + code);
+        return;
+      }
+      setAgentTopupCode(code);
+      setMessage('أظهر هذا الرمز للوكيل خلال 15 دقيقة');
+    } catch {
+      setAgentTopupCode(code);
+      setMessage('رمز الشحن: ' + code);
+    }
+  };
+
+
+
   // قراءة الرصيد الفعلي وحالة التوقف
   const effectiveBalance = wallet?.balance ?? 0;
   const isBlocked = effectiveBalance <= 0;
@@ -151,8 +177,24 @@ export default function WalletScreen() {
 
         <AppButton style={[styles.rechargeBtn, { backgroundColor: colors.primary }]} onPress={handleOpenRecharge} variant="primary" accessibilityLabel="إرسال طلب تعبئة">
           <Send color="#fff" size={18} />
-          <Text style={styles.rechargeBtnText}>إرسال طلب تعبئة</Text>
+          <Text style={styles.rechargeBtnText}>إرسال طلب تعبئة (مدار / ليبيانا)</Text>
         </AppButton>
+
+        <View style={[styles.agentBox, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+          <Text style={[styles.agentTitle, { color: colors.text }]}>شحن عبر وكيل فنّيك</Text>
+          <Text style={[styles.agentHint, { color: colors.subtext }]}>
+            اطلب رمزاً وأظهره للوكيل مع رقم هاتفك. الوكيل يشحن محفظتك بعد التأكد من الرمز.
+          </Text>
+          {agentTopupCode ? (
+            <Text style={[styles.agentCode, { color: colors.primary }]}>{agentTopupCode}</Text>
+          ) : null}
+          <AppButton style={[styles.rechargeBtn, { backgroundColor: colors.primaryLight, marginTop: 8 }]} onPress={generateAgentCode}>
+            <Text style={[styles.rechargeBtnText, { color: colors.primary }]}>
+              {agentTopupCode ? 'تجديد الرمز' : 'إنشاء رمز للوكيل'}
+            </Text>
+          </AppButton>
+        </View>
+
 
         {message ? <Text style={[styles.message, { color: colors.primary }]}>{message}</Text> : null}
         {notification ? (
@@ -212,6 +254,10 @@ const styles = StyleSheet.create({
   ledgerBtn: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 12, padding: 16, borderWidth: 1 },
   ledgerBtnText: { fontFamily: 'Cairo-Medium', fontSize: 15 },
   loadingText: { fontFamily: 'Cairo-Regular', fontSize: 14, textAlign: 'center', marginTop: 20 },
+  agentBox: { borderWidth: 1, borderRadius: 14, padding: 14, marginTop: 14 },
+  agentTitle: { fontFamily: 'Cairo-Bold', fontSize: 15, textAlign: 'right' },
+  agentHint: { fontFamily: 'Cairo-Regular', fontSize: 12, textAlign: 'right', marginTop: 6, lineHeight: 20 },
+  agentCode: { fontFamily: 'Cairo-Bold', fontSize: 28, textAlign: 'center', marginTop: 12, letterSpacing: 4 },
   rechargeBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, padding: 15, marginTop: 12 },
   rechargeBtnText: { color: '#fff', fontFamily: 'Cairo-Bold', fontSize: 14 },
   message: { fontFamily: 'Cairo-Medium', textAlign: 'center', marginTop: 12 },

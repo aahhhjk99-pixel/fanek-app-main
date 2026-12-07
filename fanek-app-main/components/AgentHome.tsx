@@ -131,7 +131,27 @@ export default function AgentHome() {
     }
     setSubmitting(true);
     try {
-      // يُفضّل RPC محمي على السيرفر؛ هنا استدعاء مرن مع جدول العمليات إن وُجد
+      // التحقق من رمز الفني إن أُدخل
+      if (confirmCode.trim()) {
+        const { data: techProf } = await supabase
+          .from('profiles')
+          .select('agent_topup_code, agent_topup_code_expires')
+          .eq('id', foundTech.id)
+          .maybeSingle();
+        const code = (techProf as any)?.agent_topup_code;
+        const exp = (techProf as any)?.agent_topup_code_expires;
+        if (code && code !== confirmCode.trim()) {
+          Alert.alert('رمز غير صحيح', 'رمز التأكيد لا يطابق الرمز لدى الفني');
+          setSubmitting(false);
+          return;
+        }
+        if (exp && new Date(exp) < new Date()) {
+          Alert.alert('انتهت صلاحية الرمز', 'اطلب من الفني إنشاء رمز جديد');
+          setSubmitting(false);
+          return;
+        }
+      }
+
       const { data, error } = await supabase.rpc('agent_topup_technician', {
         p_agent_id: profile.id,
         p_technician_id: foundTech.id,

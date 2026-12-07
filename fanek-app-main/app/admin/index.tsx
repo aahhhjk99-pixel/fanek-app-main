@@ -26,6 +26,7 @@ import {
   Bell,
   CheckCircle2,
   XCircle,
+  Store,
 } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
@@ -309,6 +310,14 @@ export default function AdminDashboardScreen() {
           >
             <Bell color="#f59e0b" size={20} />
             <Text style={[styles.quickBtnText, { color: colors.text }]}>الإشعارات</Text>
+          </AppButton>
+
+          <AppButton
+            style={[styles.quickBtn, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+            onPress={() => router.push('/admin/agents' as any)}
+          >
+            <Store color={colors.primary} size={22} />
+            <Text style={[styles.quickBtnText, { color: colors.text }]}>الوكلاء والشحن</Text>
           </AppButton>
 
           <AppButton

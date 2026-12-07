@@ -841,3 +841,168 @@ CREATE TRIGGER trg_notify_order_party
 -- ملاحظة: لإرسال Expo Push من السيرفر عند إدراج notifications،
 -- انشر Edge Function: supabase/functions/send-push
 -- أو استخدم Database Webhook على جدول notifications.
+
+-- ---------------------------------------------------------------------------
+-- 17) وكلاء: إنشاء وتمويل + رموز شحن الفني
+-- ---------------------------------------------------------------------------
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS agent_topup_code text,
+  ADD COLUMN IF NOT EXISTS agent_topup_code_expires timestamptz;
+
+CREATE OR REPLACE FUNCTION public.admin_create_agent(
+  p_full_name text,
+  p_phone text,
+  p_password text,
+  p_shop_name text,
+  p_region text DEFAULT 'طرابلس',
+  p_commission_rate numeric DEFAULT 0,
+  p_daily_limit numeric DEFAULT 5000,
+  p_operation_limit numeric DEFAULT 500,
+  p_initial_balance numeric DEFAULT 0
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_role text;
+  v_email text;
+  v_new_id uuid;
+BEGIN
+  SELECT role INTO v_role FROM profiles WHERE id = v_uid;
+  IF v_role IS DISTINCT FROM 'admin' THEN
+    RETURN jsonb_build_object('success', false, 'message', 'صلاحية أدمن فقط');
+  END IF;
+
+  -- إنشاء المستخدم يتم عادة عبر Auth Admin API من Edge Function.
+  -- هذه الدالة تفترض أن auth.users أُنشئ مسبقاً أو تُستدعى من service role مع soft path.
+  RETURN jsonb_build_object(
+    'success', false,
+    'message', 'أنشئ الحساب من لوحة الأدمن في التطبيق (signUp + إدراج agents) أو عبر Edge Function بصلاحية service_role'
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_fund_agent(p_agent_id uuid, p_amount numeric)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_role text;
+  v_bal numeric;
+BEGIN
+  SELECT role INTO v_role FROM profiles WHERE id = v_uid;
+  IF v_role IS DISTINCT FROM 'admin' THEN
+    RETURN jsonb_build_object('success', false, 'message', 'صلاحية أدمن فقط');
+  END IF;
+
+  INSERT INTO agent_wallets (agent_id, balance, updated_at)
+  VALUES (p_agent_id, GREATEST(0, p_amount), now())
+  ON CONFLICT (agent_id) DO UPDATE
+    SET balance = agent_wallets.balance + p_amount,
+        updated_at = now()
+  RETURNING balance INTO v_bal;
+
+  INSERT INTO audit_log (actor_id, action, entity_type, entity_id, new_value)
+  VALUES (v_uid, 'admin_fund_agent', 'agent_wallet', p_agent_id::text,
+          jsonb_build_object('amount', p_amount, 'balance', v_bal));
+
+  RETURN jsonb_build_object('success', true, 'balance', v_bal);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.admin_fund_agent TO authenticated;
+
+-- تحسين agent_topup: حد يومي + التحقق من حالة الوكيل + مسح رمز الفني
+CREATE OR REPLACE FUNCTION public.agent_topup_technician(
+  p_agent_id uuid,
+  p_technician_id uuid,
+  p_amount numeric,
+  p_confirm_code text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_agent agents%ROWTYPE;
+  v_aw agent_wallets%ROWTYPE;
+  v_daily numeric;
+  v_op_id uuid;
+  v_tech_code text;
+  v_tech_exp timestamptz;
+BEGIN
+  IF v_uid IS NULL OR v_uid <> p_agent_id THEN
+    RETURN jsonb_build_object('success', false, 'message', 'غير مصرح');
+  END IF;
+  IF p_amount IS NULL OR p_amount <= 0 THEN
+    RETURN jsonb_build_object('success', false, 'message', 'مبلغ غير صالح');
+  END IF;
+
+  SELECT * INTO v_agent FROM agents WHERE id = p_agent_id;
+  IF NOT FOUND OR v_agent.status IS DISTINCT FROM 'active' THEN
+    RETURN jsonb_build_object('success', false, 'message', 'الوكيل غير نشط');
+  END IF;
+  IF p_amount > COALESCE(v_agent.operation_limit, 500) THEN
+    RETURN jsonb_build_object('success', false, 'message', 'تجاوز حد العملية الواحدة');
+  END IF;
+
+  SELECT COALESCE(SUM(amount), 0) INTO v_daily
+  FROM agent_operations
+  WHERE agent_id = p_agent_id
+    AND status = 'completed'
+    AND created_at::date = CURRENT_DATE;
+  IF v_daily + p_amount > COALESCE(v_agent.daily_limit, 5000) THEN
+    RETURN jsonb_build_object('success', false, 'message', 'تجاوز الحد اليومي للوكيل');
+  END IF;
+
+  IF p_confirm_code IS NOT NULL AND length(trim(p_confirm_code)) > 0 THEN
+    SELECT agent_topup_code, agent_topup_code_expires
+      INTO v_tech_code, v_tech_exp
+    FROM profiles WHERE id = p_technician_id;
+    IF v_tech_code IS NOT NULL AND v_tech_code IS DISTINCT FROM trim(p_confirm_code) THEN
+      RETURN jsonb_build_object('success', false, 'message', 'رمز التأكيد غير صحيح');
+    END IF;
+    IF v_tech_exp IS NOT NULL AND v_tech_exp < now() THEN
+      RETURN jsonb_build_object('success', false, 'message', 'انتهت صلاحية رمز التأكيد');
+    END IF;
+  END IF;
+
+  SELECT * INTO v_aw FROM agent_wallets WHERE agent_id = p_agent_id FOR UPDATE;
+  IF NOT FOUND OR v_aw.balance < p_amount THEN
+    RETURN jsonb_build_object('success', false, 'message', 'رصيد الوكيل غير كافٍ');
+  END IF;
+
+  UPDATE agent_wallets SET balance = balance - p_amount, updated_at = now() WHERE agent_id = p_agent_id;
+  INSERT INTO wallets (technician_id, balance, total_earnings, total_commission)
+  VALUES (p_technician_id, p_amount, 0, 0)
+  ON CONFLICT (technician_id) DO UPDATE
+    SET balance = wallets.balance + p_amount, updated_at = now();
+
+  -- مسح الرمز بعد الاستخدام
+  UPDATE profiles SET agent_topup_code = null, agent_topup_code_expires = null
+  WHERE id = p_technician_id;
+
+  INSERT INTO agent_operations (agent_id, technician_id, amount, status, note, processed_at)
+  VALUES (
+    p_agent_id, p_technician_id, p_amount, 'completed',
+    CASE WHEN p_confirm_code IS NOT NULL THEN 'رمز: ' || p_confirm_code ELSE 'شحن وكيل' END,
+    now()
+  ) RETURNING id INTO v_op_id;
+
+  INSERT INTO audit_log (actor_id, action, entity_type, entity_id, new_value)
+  VALUES (p_agent_id, 'agent_topup', 'wallet', p_technician_id::text,
+          jsonb_build_object('amount', p_amount, 'op_id', v_op_id));
+
+  RETURN jsonb_build_object('success', true, 'operation_id', v_op_id);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.agent_topup_technician TO authenticated;
