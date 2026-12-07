@@ -95,8 +95,7 @@ export default function CustomerSignupScreen() {
         location_lat: lat,
         location_lng: lng,
         location_address: address,
-        verification_status: 'approved',
-      });
+              });
 
       if (profileError) throw new Error(profileError.message);
 

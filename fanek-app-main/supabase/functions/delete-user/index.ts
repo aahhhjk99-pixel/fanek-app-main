@@ -1,93 +1,49 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
-};
-
-// Deleting an auth user requires the service_role key, which must never be
-// shipped to the client. This function verifies the caller (via their own
-// JWT) is either deleting their own account or is an admin, then performs
-// the deletion server-side. Deleting the auth user cascades to the
-// `profiles` row (ON DELETE CASCADE), so no separate profile cleanup is
-// needed.
-Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 200, headers: corsHeaders });
-  }
-
+serve(async (req) => {
   try {
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(
-        JSON.stringify({ error: "غير مصرح" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-    if (!supabaseUrl || !serviceRoleKey || !anonKey) throw new Error("إعدادات Supabase السرية غير مكتملة");
-
-    // Client scoped to the caller's own JWT, used only to identify who is calling.
-    const callerClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data: userData, error: userErr } = await callerClient.auth.getUser();
-    if (userErr || !userData?.user) {
-      return new Response(
-        JSON.stringify({ error: "غير مصرح" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-    const callerId = userData.user.id;
-
-    const payload = await req.json().catch(() => ({}));
-    const userId = typeof payload?.userId === "string" ? payload.userId : "";
-    if (!userId) {
-      return new Response(
-        JSON.stringify({ error: "userId مطلوب" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Admin client with elevated privileges for the actual lookups/deletion.
-    const adminClient = createClient(supabaseUrl, serviceRoleKey);
-
-    if (callerId !== userId) {
-      const { data: callerProfile } = await adminClient
-        .from("profiles")
-        .select("role")
-        .eq("id", callerId)
-        .maybeSingle();
-      if (callerProfile?.role !== "admin") {
-        return new Response(
-          JSON.stringify({ error: "غير مصرح لك بحذف هذا الحساب" }),
-          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-    }
-
-    const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);
-    if (deleteError) {
-      return new Response(
-        JSON.stringify({ error: deleteError.message }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    return new Response(
-      JSON.stringify({ success: true }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    const authHeader = req.headers.get("Authorization") || "";
+    const supabaseUser = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      { global: { headers: { Authorization: authHeader } } }
     );
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "خطأ داخلي";
-    return new Response(
-      JSON.stringify({ error: message }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    const { data: { user }, error: userErr } = await supabaseUser.auth.getUser();
+    if (userErr || !user) return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
+
+    const body = await req.json().catch(() => ({}));
+    const userId = body.userId || user.id;
+    if (userId !== user.id) {
+      return new Response(JSON.stringify({ error: "forbidden" }), { status: 403 });
+    }
+
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
+
+    // Anonymize profile — keep financial ledger
+    await admin.from("profiles").update({
+      full_name: "حساب محذوف",
+      phone: null,
+      location_address: null,
+      location_lat: null,
+      location_lng: null,
+      push_token: null,
+      account_status: "deleted",
+      agent_topup_code: null,
+      agent_topup_code_expires: null,
+    }).eq("id", userId);
+
+    await admin.from("agents").update({ status: "suspended" }).eq("id", userId);
+    // Disable login
+    try {
+      await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" });
+    } catch (_) {}
+
+    return new Response(JSON.stringify({ success: true, mode: "anonymize" }), { status: 200 });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: String(e) }), { status: 500 });
   }
 });

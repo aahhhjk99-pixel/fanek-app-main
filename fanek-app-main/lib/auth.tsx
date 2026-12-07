@@ -127,24 +127,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const deleteAccount = useCallback(async () => {
     if (!session?.user?.id) return;
     const token = session.access_token;
+    const userId = session.user.id;
     const supabaseUrl =
       process.env.EXPO_PUBLIC_SUPABASE_URL ||
       process.env.VITE_SUPABASE_URL ||
       process.env.SUPABASE_URL ||
       '';
 
-    const response = await fetch(`${supabaseUrl}/functions/v1/delete-user`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ userId: session.user.id }),
-    });
+    let done = false;
+    // 1) Edge Function (يفضّل anonymize لا مسح مالي)
+    try {
+      const response = await fetch(`${supabaseUrl}/functions/v1/delete-user`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ userId, mode: 'anonymize' }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.ok && !result?.error) done = true;
+    } catch {}
 
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || result?.error) {
-      throw new Error(result?.error || 'فشل حذف الحساب');
+    // 2) RPC anonymize_account
+    if (!done) {
+      const { data, error } = await supabase.rpc('anonymize_account');
+      if (!error && (data as any)?.success !== false) done = true;
+    }
+
+    // 3) مسار أخير: إخفاء محلي للحقول الحساسة (بدون حذف الدفتر)
+    if (!done) {
+      const { error } = await supabase.from('profiles').update({
+        full_name: 'حساب محذوف',
+        phone: null,
+        location_address: null,
+        location_lat: null,
+        location_lng: null,
+        push_token: null,
+        account_status: 'deleted',
+        agent_topup_code: null,
+        agent_topup_code_expires: null,
+      } as any).eq('id', userId);
+      if (error) throw new Error(error.message || 'فشل حذف الحساب');
     }
 
     try {

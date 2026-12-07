@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
-  View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Alert,
+  View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Alert, Platform,
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import { ChevronLeft, MapPin, ShieldCheck, Sparkles, Wrench, AlertCircle } from 'lucide-react-native';
@@ -12,6 +12,7 @@ import { useToast } from '@/lib/toast';
 import { getServiceIcon } from '@/components/ServiceIcon';
 import { CURRENCY, PROMO_CUSTOMER_DISCOUNT, BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
 import type { Service } from '@/types/database';
+import * as Location from 'expo-location';
 
 export default function CreateRequestScreen() {
   const { serviceId } = useLocalSearchParams<{ serviceId: string }>();
@@ -25,6 +26,12 @@ export default function CreateRequestScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [searchStatusText, setSearchStatusText] = useState('اطلب الآن');
   const [address, setAddress] = useState(profile?.location_address || '');
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
+    profile?.location_lat && profile?.location_lng
+      ? { lat: profile.location_lat, lng: profile.location_lng }
+      : null
+  );
+  const [locating, setLocating] = useState(false);
 
   useEffect(() => {
     const fetchService = async () => {
@@ -47,6 +54,40 @@ export default function CreateRequestScreen() {
     fetchService();
   }, [serviceId]);
 
+
+  const refreshGps = async () => {
+    setLocating(true);
+    try {
+      if (Platform.OS !== 'web') {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          show('يلزم السماح بالموقع لتحديد مكانك الحالي', 'error');
+          return;
+        }
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        try {
+          const places = await Location.reverseGeocodeAsync({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+          });
+          if (places?.[0]) {
+            const p = places[0];
+            const line = [p.street, p.district, p.city, p.region].filter(Boolean).join('، ');
+            if (line) setAddress(line);
+          }
+        } catch {}
+        show('تم تحديث موقعك الحالي', 'success');
+      } else {
+        show('على الويب استخدم العنوان النصي أو سجّل الموقع من الملف الشخصي', 'error');
+      }
+    } catch (e: any) {
+      show(e.message || 'تعذر الحصول على الموقع', 'error');
+    } finally {
+      setLocating(false);
+    }
+  };
+
   const handleOrderSubmit = async () => {
     if (!profile) {
       show('يرجى تسجيل الدخول أولاً', 'error');
@@ -61,8 +102,8 @@ export default function CreateRequestScreen() {
     setSearchStatusText('جارٍ البحث عن أقرب فني وتثبيت الطلب...');
 
     try {
-      const customerLat = profile.location_lat || 32.8872;
-      const customerLng = profile.location_lng || 13.1913;
+      const customerLat = coords?.lat ?? profile.location_lat ?? 32.8872;
+      const customerLng = coords?.lng ?? profile.location_lng ?? 13.1913;
       const orderAddress = address || profile.location_address || 'طرابلس، ليبيا';
       const orderDescription = description.trim() || `طلب خدمة: ${service.name}`;
 

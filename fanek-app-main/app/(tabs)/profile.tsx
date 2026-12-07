@@ -92,13 +92,13 @@ export default function ProfileScreen() {
     };
 
     if (Platform.OS === 'web') {
-      if (window.confirm('هل أنت متأكد من حذف حسابك نهائياً؟ لا يمكن التراجع عن هذا الإجراء وسيتم مسح جميع بياناتك.')) {
+      if (window.confirm('هل أنت متأكد من حذف حسابك نهائياً؟ لا يمكن التراجع عن هذا الإجراء وسيتم إخفاء بياناتك الشخصية مع الاحتفاظ بالسجلات المالية المجهّلة.')) {
         await doDelete();
       }
     } else {
       Alert.alert(
         'حذف الحساب نهائياً',
-        'هل أنت متأكد من حذف حسابك؟ لا يمكن التراجع عن هذا الإجراء وسيتم مسح جميع بياناتك.',
+        'هل أنت متأكد من حذف حسابك؟ لا يمكن التراجع عن هذا الإجراء وسيتم إخفاء بياناتك الشخصية مع الاحتفاظ بالسجلات المالية المجهّلة.',
         [
           { text: 'إلغاء', style: 'cancel' },
           { text: 'حذف نهائي', style: 'destructive', onPress: doDelete },
@@ -277,6 +277,14 @@ export default function ProfileScreen() {
           <Text style={[styles.signOutText, { color: colors.error }]}>تسجيل الخروج</Text>
         </AppButton>
 
+        <AppButton style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/privacy' as any)}>
+          <FileText color={colors.primary} size={20} />
+          <Text style={[styles.menuText, { color: colors.text }]}>سياسة الخصوصية</Text>
+        </AppButton>
+        <AppButton style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/terms' as any)}>
+          <FileText color={colors.primary} size={20} />
+          <Text style={[styles.menuText, { color: colors.text }]}>الشروط والأحكام</Text>
+        </AppButton>
         <AppButton style={[styles.deleteBtn, { backgroundColor: '#fef2f2', borderColor: '#fecaca' }]} onPress={handleDeleteAccount}>
           <Trash2 color="#ef4444" size={20} />
           <Text style={[styles.deleteText, { color: '#ef4444' }]}>حذف الحساب نهائياً</Text>

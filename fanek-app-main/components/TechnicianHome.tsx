@@ -123,12 +123,22 @@ export default function TechnicianHome() {
 
     setAcceptingOrderId(order.id);
     try {
-      const dist = profile.location_lat && order.location_lat
-        ? calculateDistance(profile.location_lat, profile.location_lng!, order.location_lat, order.location_lng!)
-        : null;
-      const { data: accepted, error } = await supabase.from('orders').update({
-        technician_id: profile.id, status: 'accepted', accepted_at: new Date().toISOString(), distance_km: dist,
-      }).eq('id', order.id).eq('status', 'new').select('id').maybeSingle();
+      // لا نكتب distance_km هنا إن كان خارج الأعمدة المسموحة في RLS
+      const { data: rpcRes, error: rpcErr } = await supabase.rpc('accept_order', { p_order_id: order.id });
+      let accepted = null as { id: string } | null;
+      let error = rpcErr;
+      if (!rpcErr && rpcRes && (rpcRes as any).success) {
+        accepted = { id: order.id };
+        error = null;
+      } else {
+        const res = await supabase.from('orders').update({
+          technician_id: profile.id,
+          status: 'accepted',
+          accepted_at: new Date().toISOString(),
+        }).eq('id', order.id).eq('status', 'new').select('id').maybeSingle();
+        accepted = res.data as any;
+        error = res.error;
+      }
 
       if (error) throw error;
       if (!accepted) {
