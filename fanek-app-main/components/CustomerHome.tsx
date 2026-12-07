@@ -332,19 +332,36 @@ export default function CustomerHome() {
 
         {/* شريط الطلب النشط */}
         {activeOrder && (
-          <AppButton
-            style={[styles.activeOrderBanner, { backgroundColor: (ORDER_STATUS_COLORS[activeOrder.status] || colors.primary) + '22', borderColor: ORDER_STATUS_COLORS[activeOrder.status] || colors.primary }]}
+          <PressableScale
             onPress={() => router.push(`/order/${activeOrder.id}` as any)}
+            accessibilityLabel={`طلب نشط: ${ORDER_STATUS_LABELS[activeOrder.status] || activeOrder.status}`}
           >
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.activeOrderTitle, { color: colors.text }]}>طلب نشط — تابع حالته</Text>
-              <Text style={[styles.activeOrderSub, { color: colors.subtext }]}>
-                {ORDER_STATUS_LABELS[activeOrder.status] || activeOrder.status}
-                {(activeOrder as any).service?.name ? ` · ${(activeOrder as any).service.name}` : ''}
-              </Text>
-            </View>
-            <ChevronLeft color={colors.primary} size={20} />
-          </AppButton>
+            <GlassView
+              radius={Radii.card}
+              style={[
+                styles.activeOrderBanner,
+                {
+                  backgroundColor:
+                    (ORDER_STATUS_COLORS[activeOrder.status] || colors.primary) + '22',
+                  borderColor:
+                    ORDER_STATUS_COLORS[activeOrder.status] || colors.primary,
+                },
+              ]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.activeOrderTitle, { color: colors.text }]}>
+                  طلب نشط — تابع حالته
+                </Text>
+                <Text style={[styles.activeOrderSub, { color: colors.subtext }]}>
+                  {ORDER_STATUS_LABELS[activeOrder.status] || activeOrder.status}
+                  {(activeOrder as any).service?.name
+                    ? ` · ${(activeOrder as any).service.name}`
+                    : ''}
+                </Text>
+              </View>
+              <ChevronLeft color={colors.primary} size={20} />
+            </GlassView>
+          </PressableScale>
         )}
 
         {/* AI Diagnosis Button */}
