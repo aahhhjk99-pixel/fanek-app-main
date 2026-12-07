@@ -238,11 +238,11 @@ export default function CustomerHome() {
           </AppButton>
         </View>
         {visibleOffers.map((offer) => (
-          <View key={offer.id} style={[styles.offerBannerCard, { backgroundColor: colors.cardBg, borderColor: '#D4AF37' }]}>
+          <View key={offer.id} style={[styles.offerBannerCard, { backgroundColor: colors.cardBg, borderColor: colors.accent }]}>
             {offer.image_url ? <Image source={{ uri: offer.image_url }} style={styles.offerBannerImage} resizeMode="cover" /> : null}
             <View style={styles.offerBannerContent}>
               <View style={styles.offerBannerTopRow}>
-                <Tag color="#D4AF37" size={18} />
+                <Tag color={colors.accent} size={18} />
                 <Text style={styles.offerBannerTitle}>{offer.title}</Text>
               </View>
               <Text style={[styles.promoDesc, { color: colors.subtext }]}>{offer.customer_description || offer.description}</Text>

@@ -129,8 +129,12 @@ export default function CreateRequestScreen() {
       if (orderErr) throw orderErr;
       if (!newOrder) throw new Error('فشل إنشاء الطلب');
 
-      // تحديث حالة الفني إلى مشغول
-      await supabase.from('profiles').update({ technician_status: 'busy' }).eq('id', assignedTechId);
+      // محاولة تحديث حالة الفني (قد تفشل بسبب RLS — الأفضل أن يتم داخل RPC لاحقاً)
+      try {
+        await supabase.from('profiles').update({ technician_status: 'busy' }).eq('id', assignedTechId);
+      } catch (_) {
+        // غير حرج: الطلب أُنشئ بالفعل
+      }
 
       show('تم العثور على فني وتثبيت الطلب بنجاح!', 'success');
       router.replace(`/order/${newOrder.id}` as any);

@@ -167,7 +167,22 @@ export default function TechnicianHome() {
         <View style={styles.headerTop}>
           <View>
             <Text style={[styles.greeting, { color: colors.subtext }]}>مرحباً،</Text>
-            <Text style={[styles.userName, { color: colors.text }]}>{profile?.full_name || 'فني'}</Text>
+            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }}>
+              <Text style={[styles.userName, { color: colors.text }]}>{profile?.full_name || 'فني'}</Text>
+              {!!(profile?.tech_badge || profile?.level_code) && (
+                <View style={[styles.levelBadge, {
+                  backgroundColor:
+                    (profile?.tech_badge || profile?.level_code) === 'gold' ? colors.accent :
+                    (profile?.tech_badge || profile?.level_code) === 'silver' ? '#C0C0C0' :
+                    '#CD7F32',
+                }]}>
+                  <Text style={styles.levelBadgeText}>
+                    {(profile?.tech_badge || profile?.level_code) === 'gold' ? 'ذهبي' :
+                     (profile?.tech_badge || profile?.level_code) === 'silver' ? 'فضي' : 'برونزي'}
+                  </Text>
+                </View>
+              )}
+            </View>
           </View>
           <View style={styles.headerRight}>
             <NotificationBell />
@@ -204,11 +219,11 @@ export default function TechnicianHome() {
           </AppButton>
         </View>
         {visibleOffers.map((offer) => (
-          <View key={offer.id} style={[styles.offerBannerCard, { backgroundColor: colors.cardBg, borderColor: '#D4AF37' }]}>
+          <View key={offer.id} style={[styles.offerBannerCard, { backgroundColor: colors.cardBg, borderColor: colors.accent }]}>
             {offer.image_url ? <Image source={{ uri: offer.image_url }} style={styles.offerBannerImage} resizeMode="cover" /> : null}
             <View style={styles.offerBannerContent}>
               <View style={styles.offerBannerTopRow}>
-                <Tag color="#D4AF37" size={18} />
+                <Tag color={colors.accent} size={18} />
                 <Text style={styles.offerBannerTitle}>{offer.title}</Text>
               </View>
               <Text style={[styles.offerDescription, { color: colors.subtext }]}>
@@ -377,6 +392,8 @@ const styles = StyleSheet.create({
   pendingText: { flex: 1, fontFamily: 'Cairo-Regular', fontSize: 13, lineHeight: 20, textAlign: 'right' },
   rejectedBanner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, borderRadius: 12, padding: 16, marginBottom: 16, borderWidth: 1 },
   rejectedText: { flex: 1, fontFamily: 'Cairo-Regular', fontSize: 13, lineHeight: 20, textAlign: 'right' },
+  levelBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
+  levelBadgeText: { fontFamily: 'Cairo-Bold', fontSize: 11, color: '#0A0E17' },
   walletMiniCard: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', borderRadius: 20, padding: 20, marginBottom: 16 },
   walletInfo: { alignItems: 'flex-end' },
   walletLabel: { fontFamily: 'Cairo-Regular', fontSize: 13, marginBottom: 4, textAlign: 'right' },

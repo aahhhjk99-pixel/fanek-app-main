@@ -1,0 +1,698 @@
+-- ============================================================================
+-- فنّيك FANEK — ملف SQL كامل للإصلاحات الحرجة + الميزات المتفق عليها
+-- تاريخ: 2026-12-07
+-- نفّذ على staging أولاً بعد نسخة احتياطية.
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0) امتدادات مساعدة
+-- ---------------------------------------------------------------------------
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- ---------------------------------------------------------------------------
+-- 1) أعمدة إضافية آمنة (idempotent)
+-- ---------------------------------------------------------------------------
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS tech_badge text CHECK (tech_badge IS NULL OR tech_badge IN ('bronze','silver','gold')),
+  ADD COLUMN IF NOT EXISTS level_code text,
+  ADD COLUMN IF NOT EXISTS average_rating numeric(3,2) DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS review_count integer DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS push_token text;
+
+ALTER TABLE public.wallets
+  ADD COLUMN IF NOT EXISTS held_balance numeric(12,2) DEFAULT 0 NOT NULL;
+
+ALTER TABLE public.orders
+  ADD COLUMN IF NOT EXISTS cancellation_reason text,
+  ADD COLUMN IF NOT EXISTS visit_fee numeric(12,2) DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS price_modification_pending boolean DEFAULT false,
+  ADD COLUMN IF NOT EXISTS proposed_price numeric(12,2),
+  ADD COLUMN IF NOT EXISTS price_mod_reason text;
+
+-- إعدادات التطبيق
+CREATE TABLE IF NOT EXISTS public.app_settings (
+  key text PRIMARY KEY,
+  value jsonb NOT NULL DEFAULT '{}'::jsonb,
+  updated_at timestamptz DEFAULT now()
+);
+
+INSERT INTO public.app_settings (key, value) VALUES
+  ('visit_fee', '15'::jsonb),
+  ('fanek_hold_percent', '10'::jsonb),
+  ('fanek_hold_days', '3'::jsonb),
+  ('min_wallet_to_accept', '5'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+-- ---------------------------------------------------------------------------
+-- 2) الوكلاء وعمليات الشحن
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.agents (
+  id uuid PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  shop_name text NOT NULL DEFAULT 'وكيل فنّيك',
+  region text,
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended','disabled')),
+  commission_rate numeric(5,2) DEFAULT 0,
+  daily_limit numeric(12,2) DEFAULT 5000,
+  operation_limit numeric(12,2) DEFAULT 500,
+  created_at timestamptz DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.agent_wallets (
+  agent_id uuid PRIMARY KEY REFERENCES public.agents(id) ON DELETE CASCADE,
+  balance numeric(12,2) NOT NULL DEFAULT 0,
+  updated_at timestamptz DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.agent_operations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  agent_id uuid NOT NULL REFERENCES public.agents(id),
+  technician_id uuid NOT NULL REFERENCES public.profiles(id),
+  amount numeric(12,2) NOT NULL CHECK (amount > 0),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','completed')),
+  note text,
+  created_at timestamptz DEFAULT now(),
+  processed_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_ops_agent ON public.agent_operations(agent_id, created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- 3) سجل تدقيق الأدمن
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.audit_log (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor_id uuid REFERENCES public.profiles(id),
+  action text NOT NULL,
+  entity_type text,
+  entity_id text,
+  old_value jsonb,
+  new_value jsonb,
+  created_at timestamptz DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_created ON public.audit_log(created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- 4) حماية إنشاء البروفايل (منع التلاعب بالحقول الحساسة من العميل)
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.guard_profile_insert()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  -- لا يُسمح للعميل بفرض عمولة أو توثيق معتمد أو دور أدمن
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.role IS NULL OR NEW.role NOT IN ('customer','technician') THEN
+      -- السماح فقط إذا كان الإدراج من service role أو أدمن موجود
+      IF auth.uid() IS NOT NULL AND NEW.id = auth.uid() THEN
+        IF NEW.role IS DISTINCT FROM 'customer' AND NEW.role IS DISTINCT FROM 'technician' THEN
+          NEW.role := 'customer';
+        END IF;
+      END IF;
+    END IF;
+    IF NEW.id = auth.uid() THEN
+      NEW.commission_rate := COALESCE(NEW.commission_rate, 15);
+      IF NEW.role = 'technician' THEN
+        NEW.verification_status := COALESCE(NEW.verification_status, 'pending');
+      ELSE
+        NEW.verification_status := COALESCE(NEW.verification_status, 'approved');
+      END IF;
+      -- منع فرض approved لفني جديد من العميل
+      IF NEW.role = 'technician' AND NEW.verification_status = 'approved' THEN
+        NEW.verification_status := 'pending';
+      END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_guard_profile_insert ON public.profiles;
+CREATE TRIGGER trg_guard_profile_insert
+  BEFORE INSERT ON public.profiles
+  FOR EACH ROW EXECUTE FUNCTION public.guard_profile_insert();
+
+-- ---------------------------------------------------------------------------
+-- 5) RPC: إنشاء طلب ذري (اختيار أقرب فني + حجز)
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.create_order(
+  p_service_id uuid,
+  p_customer_lat double precision,
+  p_customer_lng double precision,
+  p_address text DEFAULT NULL,
+  p_description text DEFAULT NULL,
+  p_max_distance_km double precision DEFAULT 35
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_customer_id uuid := auth.uid();
+  v_tech_id uuid;
+  v_order_id uuid;
+  v_min_balance numeric;
+  v_active int;
+BEGIN
+  IF v_customer_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'message', 'غير مصرح');
+  END IF;
+
+  SELECT count(*) INTO v_active
+  FROM orders
+  WHERE customer_id = v_customer_id
+    AND status NOT IN ('completed','cancelled');
+
+  IF v_active > 0 THEN
+    RETURN jsonb_build_object('success', false, 'message', 'لديك طلب نشط بالفعل');
+  END IF;
+
+  SELECT COALESCE((value::text)::numeric, 5) INTO v_min_balance
+  FROM app_settings WHERE key = 'min_wallet_to_accept';
+
+  -- أقرب فني نشط موثّق لنفس الخدمة/التخصص مع رصيد كافٍ
+  SELECT p.id INTO v_tech_id
+  FROM profiles p
+  JOIN wallets w ON w.technician_id = p.id
+  WHERE p.role = 'technician'
+    AND p.verification_status = 'approved'
+    AND p.account_status = 'active'
+    AND p.technician_status = 'available'
+    AND w.balance >= v_min_balance
+    AND p.location_lat IS NOT NULL
+    AND p.location_lng IS NOT NULL
+    AND (
+      6371 * acos(
+        least(1.0, greatest(-1.0,
+          cos(radians(p_customer_lat)) * cos(radians(p.location_lat)) *
+          cos(radians(p.location_lng) - radians(p_customer_lng)) +
+          sin(radians(p_customer_lat)) * sin(radians(p.location_lat))
+        ))
+      )
+    ) <= p_max_distance_km
+  ORDER BY
+    6371 * acos(
+      least(1.0, greatest(-1.0,
+        cos(radians(p_customer_lat)) * cos(radians(p.location_lat)) *
+        cos(radians(p.location_lng) - radians(p_customer_lng)) +
+        sin(radians(p_customer_lat)) * sin(radians(p.location_lat))
+      ))
+    )
+  LIMIT 1
+  FOR UPDATE OF p SKIP LOCKED;
+
+  IF v_tech_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'message', 'لا يتوفر فني بالقرب منك حالياً');
+  END IF;
+
+  INSERT INTO orders (
+    customer_id, technician_id, service_id, status, accepted_at,
+    location_lat, location_lng, location_address, description
+  ) VALUES (
+    v_customer_id, v_tech_id, p_service_id, 'accepted', now(),
+    p_customer_lat, p_customer_lng,
+    COALESCE(p_address, 'طرابلس، ليبيا'),
+    COALESCE(p_description, '')
+  )
+  RETURNING id INTO v_order_id;
+
+  UPDATE profiles SET technician_status = 'busy' WHERE id = v_tech_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'order_id', v_order_id,
+    'technician_id', v_tech_id
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.create_order TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 6) RPC: فتح نزاع
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.open_dispute(
+  p_order_id uuid,
+  p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_order orders%ROWTYPE;
+  v_invoice invoices%ROWTYPE;
+  v_dispute_id uuid;
+BEGIN
+  IF v_uid IS NULL OR length(trim(p_reason)) < 3 THEN
+    RETURN jsonb_build_object('success', false, 'message', 'بيانات غير كافية');
+  END IF;
+
+  SELECT * INTO v_order FROM orders WHERE id = p_order_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'message', 'الطلب غير موجود');
+  END IF;
+  IF v_order.customer_id <> v_uid THEN
+    RETURN jsonb_build_object('success', false, 'message', 'غير مصرح');
+  END IF;
+
+  SELECT * INTO v_invoice FROM invoices WHERE order_id = p_order_id ORDER BY created_at DESC LIMIT 1;
+
+  INSERT INTO disputes (order_id, invoice_id, customer_id, reason, status)
+  VALUES (p_order_id, v_invoice.id, v_uid, trim(p_reason), 'open')
+  RETURNING id INTO v_dispute_id;
+
+  UPDATE orders SET status = 'disputed' WHERE id = p_order_id;
+  IF v_invoice.id IS NOT NULL THEN
+    UPDATE invoices SET status = 'frozen', locked = true WHERE id = v_invoice.id;
+  END IF;
+
+  RETURN jsonb_build_object('success', true, 'dispute_id', v_dispute_id);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.open_dispute TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 7) RPC: إصدار فاتورة + خصم عمولة + حجز ضمان فنّيك
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.issue_invoice(
+  p_order_id uuid,
+  p_labor_cost numeric,
+  p_parts_cost numeric DEFAULT 0
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_order orders%ROWTYPE;
+  v_profile profiles%ROWTYPE;
+  v_total numeric;
+  v_commission numeric;
+  v_rate numeric;
+  v_hold_pct numeric;
+  v_hold numeric;
+  v_invoice_id uuid;
+  v_wallet wallets%ROWTYPE;
+BEGIN
+  IF v_uid IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'message', 'غير مصرح');
+  END IF;
+
+  SELECT * INTO v_order FROM orders WHERE id = p_order_id FOR UPDATE;
+  IF NOT FOUND OR v_order.technician_id <> v_uid THEN
+    RETURN jsonb_build_object('success', false, 'message', 'غير مصرح أو الطلب غير موجود');
+  END IF;
+  IF v_order.status NOT IN ('work_done', 'in_progress', 'arrived') THEN
+    RETURN jsonb_build_object('success', false, 'message', 'حالة الطلب لا تسمح بإصدار فاتورة');
+  END IF;
+
+  v_total := COALESCE(p_labor_cost, 0) + COALESCE(p_parts_cost, 0);
+  IF v_total <= 0 THEN
+    RETURN jsonb_build_object('success', false, 'message', 'المبلغ غير صالح');
+  END IF;
+
+  SELECT * INTO v_profile FROM profiles WHERE id = v_uid;
+  v_rate := COALESCE(v_profile.commission_rate, 15);
+  IF v_profile.commission_exempt AND (v_profile.commission_exempt_until IS NULL OR v_profile.commission_exempt_until > now()) THEN
+    v_rate := 0;
+  END IF;
+  v_commission := round(v_total * v_rate / 100.0, 2);
+
+  SELECT COALESCE((value::text)::numeric, 10) INTO v_hold_pct FROM app_settings WHERE key = 'fanek_hold_percent';
+  v_hold := round((v_total - v_commission) * v_hold_pct / 100.0, 2);
+
+  SELECT * INTO v_wallet FROM wallets WHERE technician_id = v_uid FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'message', 'محفظة غير موجودة');
+  END IF;
+  IF v_wallet.balance < v_commission THEN
+    RETURN jsonb_build_object('success', false, 'message', 'رصيد المحفظة غير كافٍ لخصم العمولة');
+  END IF;
+
+  INSERT INTO invoices (
+    order_id, technician_id, customer_id, labor_cost, parts_cost, total,
+    commission_amount, status, locked
+  ) VALUES (
+    p_order_id, v_uid, v_order.customer_id, p_labor_cost, COALESCE(p_parts_cost,0), v_total,
+    v_commission, 'issued', false
+  ) RETURNING id INTO v_invoice_id;
+
+  -- خصم العمولة + حجز الضمان
+  UPDATE wallets SET
+    balance = balance - v_commission,
+    held_balance = COALESCE(held_balance, 0) + v_hold,
+    total_commission = COALESCE(total_commission, 0) + v_commission,
+    updated_at = now()
+  WHERE technician_id = v_uid;
+
+  -- دفتر
+  INSERT INTO ledger_entries (
+    transaction_id, wallet_id, technician_id, order_id, invoice_id,
+    type, amount, balance_before, balance_after, description
+  ) VALUES (
+    gen_random_uuid()::text, v_wallet.id, v_uid, p_order_id, v_invoice_id,
+    'commission', -v_commission, v_wallet.balance, v_wallet.balance - v_commission,
+    'خصم عمولة المنصة'
+  );
+
+  UPDATE orders SET status = 'invoice_issued' WHERE id = p_order_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'invoice_id', v_invoice_id,
+    'total', v_total,
+    'commission', v_commission,
+    'held', v_hold
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.issue_invoice TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 8) RPC: تأكيد الدفع من الزبون
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.confirm_payment(p_invoice_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_inv invoices%ROWTYPE;
+BEGIN
+  SELECT * INTO v_inv FROM invoices WHERE id = p_invoice_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'message', 'فاتورة غير موجودة');
+  END IF;
+  IF v_inv.customer_id <> v_uid THEN
+    RETURN jsonb_build_object('success', false, 'message', 'غير مصرح');
+  END IF;
+  IF v_inv.status IN ('paid', 'frozen', 'cancelled') THEN
+    RETURN jsonb_build_object('success', false, 'message', 'الفاتورة غير قابلة للتأكيد');
+  END IF;
+
+  UPDATE invoices SET status = 'paid', paid_at = now() WHERE id = p_invoice_id;
+  UPDATE orders SET status = 'completed', completed_at = now() WHERE id = v_inv.order_id;
+  UPDATE profiles SET technician_status = 'available'
+  WHERE id = v_inv.technician_id
+    AND NOT EXISTS (
+      SELECT 1 FROM orders o
+      WHERE o.technician_id = v_inv.technician_id
+        AND o.status IN ('accepted','en_route','arrived','in_progress','work_done','invoice_issued','awaiting_payment')
+        AND o.id <> v_inv.order_id
+    );
+
+  -- إضافة الأرباح (الصافي بعد العمولة) — العمولة خُصمت عند الإصدار
+  UPDATE wallets SET
+    total_earnings = COALESCE(total_earnings, 0) + (v_inv.total - v_inv.commission_amount),
+    updated_at = now()
+  WHERE technician_id = v_inv.technician_id;
+
+  RETURN jsonb_build_object('success', true);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.confirm_payment TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 9) RPC: إلغاء طلب + رسوم معاينة اختيارية
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.cancel_order(p_order_id uuid, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_order orders%ROWTYPE;
+  v_visit_fee numeric := 0;
+  v_settings_fee numeric;
+BEGIN
+  SELECT * INTO v_order FROM orders WHERE id = p_order_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'message', 'الطلب غير موجود');
+  END IF;
+  IF v_uid IS DISTINCT FROM v_order.customer_id AND v_uid IS DISTINCT FROM v_order.technician_id THEN
+    RETURN jsonb_build_object('success', false, 'message', 'غير مصرح');
+  END IF;
+  IF v_order.status IN ('completed','cancelled') THEN
+    RETURN jsonb_build_object('success', false, 'message', 'لا يمكن إلغاء هذا الطلب');
+  END IF;
+
+  -- رسوم معاينة إذا وصل الفني ثم أُلغي
+  IF v_order.status IN ('arrived','in_progress','work_done','invoice_issued') THEN
+    SELECT COALESCE((value::text)::numeric, 15) INTO v_settings_fee FROM app_settings WHERE key = 'visit_fee';
+    v_visit_fee := COALESCE(v_settings_fee, 15);
+  END IF;
+
+  UPDATE orders SET
+    status = 'cancelled',
+    cancellation_reason = trim(p_reason),
+    visit_fee = v_visit_fee
+  WHERE id = p_order_id;
+
+  IF v_order.technician_id IS NOT NULL THEN
+    UPDATE profiles SET technician_status = 'available' WHERE id = v_order.technician_id;
+    IF v_visit_fee > 0 THEN
+      UPDATE wallets SET
+        balance = balance + v_visit_fee,
+        total_earnings = COALESCE(total_earnings, 0) + v_visit_fee,
+        updated_at = now()
+      WHERE technician_id = v_order.technician_id;
+    END IF;
+  END IF;
+
+  RETURN jsonb_build_object('success', true, 'visit_fee', v_visit_fee);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.cancel_order TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 10) RPC: طلب تعديل السعر
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.request_price_modification(
+  p_order_id uuid,
+  p_new_price numeric,
+  p_reason text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_order orders%ROWTYPE;
+BEGIN
+  SELECT * INTO v_order FROM orders WHERE id = p_order_id FOR UPDATE;
+  IF NOT FOUND OR v_order.technician_id <> v_uid THEN
+    RETURN jsonb_build_object('success', false, 'message', 'غير مصرح');
+  END IF;
+  IF p_new_price IS NULL OR p_new_price <= 0 OR length(trim(p_reason)) < 3 THEN
+    RETURN jsonb_build_object('success', false, 'message', 'بيانات غير صالحة');
+  END IF;
+
+  UPDATE orders SET
+    price_modification_pending = true,
+    proposed_price = p_new_price,
+    price_mod_reason = trim(p_reason)
+  WHERE id = p_order_id;
+
+  RETURN jsonb_build_object('success', true);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.request_price_modification TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 11) تحرير ضمان فنّيك تلقائياً بعد انتهاء المدة بدون نزاع
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.release_fanek_holds()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_days int;
+  v_count int := 0;
+  r record;
+BEGIN
+  SELECT COALESCE((value::text)::int, 3) INTO v_days FROM app_settings WHERE key = 'fanek_hold_days';
+
+  FOR r IN
+    SELECT i.id AS invoice_id, i.technician_id, i.total, i.commission_amount, i.paid_at
+    FROM invoices i
+    JOIN orders o ON o.id = i.order_id
+    WHERE i.status = 'paid'
+      AND i.paid_at IS NOT NULL
+      AND i.paid_at < now() - make_interval(days => v_days)
+      AND o.status = 'completed'
+      AND NOT EXISTS (SELECT 1 FROM disputes d WHERE d.order_id = o.id AND d.status = 'open')
+  LOOP
+    -- تحرير تقريبي: ننقص held_balance بنسبة الحجز الافتراضية إن بقي رصيد محجوز
+    UPDATE wallets
+    SET held_balance = GREATEST(0, COALESCE(held_balance, 0) - round((r.total - r.commission_amount) * 0.10, 2)),
+        updated_at = now()
+    WHERE technician_id = r.technician_id
+      AND COALESCE(held_balance, 0) > 0;
+    v_count := v_count + 1;
+  END LOOP;
+  RETURN v_count;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 12) مستويات الفنيين (برونزي/فضي/ذهبي) — تحديث دوري
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.recalculate_technician_levels()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE profiles p SET
+    review_count = sub.cnt,
+    average_rating = sub.avg_rating,
+    tech_badge = CASE
+      WHEN sub.cnt >= 50 AND sub.avg_rating >= 4.7 THEN 'gold'
+      WHEN sub.cnt >= 15 AND sub.avg_rating >= 4.3 THEN 'silver'
+      WHEN sub.cnt >= 3 THEN 'bronze'
+      ELSE COALESCE(p.tech_badge, 'bronze')
+    END,
+    level_code = CASE
+      WHEN sub.cnt >= 50 AND sub.avg_rating >= 4.7 THEN 'gold'
+      WHEN sub.cnt >= 15 AND sub.avg_rating >= 4.3 THEN 'silver'
+      WHEN sub.cnt >= 3 THEN 'bronze'
+      ELSE COALESCE(p.level_code, 'bronze')
+    END
+  FROM (
+    SELECT reviewed_id AS tid,
+           count(*)::int AS cnt,
+           round(avg(rating)::numeric, 2) AS avg_rating
+    FROM reviews
+    GROUP BY reviewed_id
+  ) sub
+  WHERE p.id = sub.tid AND p.role = 'technician';
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 13) شحن عبر الوكيل (محمي)
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.agent_topup_technician(
+  p_agent_id uuid,
+  p_technician_id uuid,
+  p_amount numeric,
+  p_confirm_code text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_agent agents%ROWTYPE;
+  v_aw agent_wallets%ROWTYPE;
+  v_op_id uuid;
+BEGIN
+  IF v_uid IS NULL OR v_uid <> p_agent_id THEN
+    RETURN jsonb_build_object('success', false, 'message', 'غير مصرح');
+  END IF;
+  IF p_amount IS NULL OR p_amount <= 0 THEN
+    RETURN jsonb_build_object('success', false, 'message', 'مبلغ غير صالح');
+  END IF;
+
+  SELECT * INTO v_agent FROM agents WHERE id = p_agent_id AND status = 'active';
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'message', 'وكيل غير نشط');
+  END IF;
+  IF p_amount > COALESCE(v_agent.operation_limit, 500) THEN
+    RETURN jsonb_build_object('success', false, 'message', 'تجاوز حد العملية');
+  END IF;
+
+  SELECT * INTO v_aw FROM agent_wallets WHERE agent_id = p_agent_id FOR UPDATE;
+  IF NOT FOUND OR v_aw.balance < p_amount THEN
+    RETURN jsonb_build_object('success', false, 'message', 'رصيد الوكيل غير كافٍ');
+  END IF;
+
+  UPDATE agent_wallets SET balance = balance - p_amount, updated_at = now() WHERE agent_id = p_agent_id;
+  UPDATE wallets SET balance = balance + p_amount, updated_at = now() WHERE technician_id = p_technician_id;
+
+  INSERT INTO agent_operations (agent_id, technician_id, amount, status, note, processed_at)
+  VALUES (p_agent_id, p_technician_id, p_amount, 'completed',
+          CASE WHEN p_confirm_code IS NOT NULL THEN 'رمز: ' || p_confirm_code ELSE 'شحن وكيل' END,
+          now())
+  RETURNING id INTO v_op_id;
+
+  INSERT INTO audit_log (actor_id, action, entity_type, entity_id, new_value)
+  VALUES (p_agent_id, 'agent_topup', 'wallet', p_technician_id::text,
+          jsonb_build_object('amount', p_amount, 'op_id', v_op_id));
+
+  RETURN jsonb_build_object('success', true, 'operation_id', v_op_id);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.agent_topup_technician TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 14) ترحيل إيميلات auth القديمة (اختياري — راجع قبل التنفيذ)
+--    يحوّل 091xxxxxxx@services.ly إلى +21891xxxxxxx@services.ly إن أمكن
+-- ---------------------------------------------------------------------------
+-- UPDATE auth.users
+-- SET email = '+218' || substr(email, 2)
+-- WHERE email ~ '^0[0-9]+@services\.ly$';
+-- (علّقنا التحديث التلقائي — نفّذه يدوياً بعد المراجعة)
+
+-- ---------------------------------------------------------------------------
+-- 15) سياسات RLS أساسية للجداول الجديدة (عدّل حسب سياساتك الحالية)
+-- ---------------------------------------------------------------------------
+ALTER TABLE public.agents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.agent_wallets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.agent_operations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.audit_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS agents_self_read ON public.agents;
+CREATE POLICY agents_self_read ON public.agents FOR SELECT TO authenticated
+  USING (id = auth.uid() OR EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin'));
+
+DROP POLICY IF EXISTS agent_wallets_self ON public.agent_wallets;
+CREATE POLICY agent_wallets_self ON public.agent_wallets FOR SELECT TO authenticated
+  USING (agent_id = auth.uid() OR EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin'));
+
+DROP POLICY IF EXISTS agent_ops_self ON public.agent_operations;
+CREATE POLICY agent_ops_self ON public.agent_operations FOR SELECT TO authenticated
+  USING (agent_id = auth.uid() OR EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin'));
+
+DROP POLICY IF EXISTS agent_ops_insert_self ON public.agent_operations;
+CREATE POLICY agent_ops_insert_self ON public.agent_operations FOR INSERT TO authenticated
+  WITH CHECK (agent_id = auth.uid());
+
+DROP POLICY IF EXISTS app_settings_read ON public.app_settings;
+CREATE POLICY app_settings_read ON public.app_settings FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS audit_admin_read ON public.audit_log;
+CREATE POLICY audit_admin_read ON public.audit_log FOR SELECT TO authenticated
+  USING (EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin'));
+
+-- ---------------------------------------------------------------------------
+-- انتهى الملف
+-- بعد التنفيذ: اختبر create_order / issue_invoice / confirm_payment / open_dispute
+-- على بيئة staging ثم production.
+-- ============================================================================

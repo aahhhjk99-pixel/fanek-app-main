@@ -290,6 +290,32 @@ export default function OrderDetailScreen() {
     setSubmittingPayment(false);
   };
 
+  const handleOpenDispute = async () => {
+    if (!order || !disputeReason.trim()) {
+      show('اكتب سبب الاعتراض بوضوح', 'error');
+      return;
+    }
+    setSubmittingDispute(true);
+    try {
+      const { data, error } = await supabase.rpc('open_dispute', {
+        p_order_id: order.id,
+        p_reason: disputeReason.trim(),
+      });
+      if (error) throw error;
+      if (!(data as { success?: boolean } | null)?.success) {
+        throw new Error((data as { message?: string } | null)?.message || 'فشل فتح النزاع');
+      }
+      show('تم فتح النزاع وسيراجعه فريق الدعم', 'success');
+      setShowDisputeModal(false);
+      setDisputeReason('');
+      loadOrder();
+    } catch (err: any) {
+      show(err.message || 'فشل فتح النزاع', 'error');
+    } finally {
+      setSubmittingDispute(false);
+    }
+  };
+
   const submitRating = async () => {
     if (!order || !profile?.id || !order.technician_id) return;
     setSubmittingRating(true);
@@ -422,6 +448,76 @@ export default function OrderDetailScreen() {
           </View>
         )}
 
+        {/* ===== أزرار تقدم الحالة للفني ===== */}
+        {isTechnician && order.status === 'accepted' && (
+          <AppButton
+            style={[styles.statusActionBtn, { backgroundColor: colors.primary }]}
+            onPress={() => updateStatus('en_route')}
+          >
+            <Navigation color="#fff" size={18} />
+            <Text style={styles.statusActionBtnText}>أنا في الطريق</Text>
+          </AppButton>
+        )}
+        {isTechnician && order.status === 'en_route' && (
+          <AppButton
+            style={[styles.statusActionBtn, { backgroundColor: colors.primary }]}
+            onPress={() => updateStatus('arrived')}
+          >
+            <MapPin color="#fff" size={18} />
+            <Text style={styles.statusActionBtnText}>وصلت إلى الموقع</Text>
+          </AppButton>
+        )}
+        {isTechnician && order.status === 'arrived' && (
+          <AppButton
+            style={[styles.statusActionBtn, { backgroundColor: colors.primary }]}
+            onPress={() => updateStatus('in_progress')}
+          >
+            <Wrench color="#fff" size={18} />
+            <Text style={styles.statusActionBtnText}>بدأت العمل</Text>
+          </AppButton>
+        )}
+        {isTechnician && order.status === 'in_progress' && (
+          <AppButton
+            style={[styles.statusActionBtn, { backgroundColor: colors.success }]}
+            onPress={() => updateStatus('work_done')}
+          >
+            <CheckCircle color="#fff" size={18} />
+            <Text style={styles.statusActionBtnText}>انتهى العمل</Text>
+          </AppButton>
+        )}
+        {isTechnician && order.status === 'work_done' && !invoice && (
+          <AppButton
+            style={[styles.statusActionBtn, { backgroundColor: colors.accent }]}
+            onPress={() => setShowInvoiceForm(true)}
+          >
+            <FileText color="#0A0E17" size={18} />
+            <Text style={[styles.statusActionBtnText, { color: '#0A0E17' }]}>إصدار الفاتورة</Text>
+          </AppButton>
+        )}
+
+        {/* ===== أزرار الزبون بعد إصدار الفاتورة ===== */}
+        {isCustomer && invoice && ['invoice_issued', 'awaiting_payment', 'work_done'].includes(order.status) && (
+          <View style={{ gap: 10, marginBottom: 12 }}>
+            <AppButton
+              style={[styles.statusActionBtn, { backgroundColor: colors.success }, submittingPayment && { opacity: 0.6 }]}
+              onPress={confirmPayment}
+              disabled={submittingPayment}
+            >
+              <CheckCircle color="#fff" size={18} />
+              <Text style={styles.statusActionBtnText}>
+                {submittingPayment ? 'جاري التأكيد...' : 'تأكيد الدفع نقداً'}
+              </Text>
+            </AppButton>
+            <AppButton
+              style={[styles.statusActionBtn, { backgroundColor: colors.error + '15', borderWidth: 1, borderColor: colors.error }]}
+              onPress={() => setShowDisputeModal(true)}
+            >
+              <AlertTriangle color={colors.error} size={18} />
+              <Text style={[styles.statusActionBtnText, { color: colors.error }]}>اعتراض على الفاتورة</Text>
+            </AppButton>
+          </View>
+        )}
+
         <View style={styles.actionsContainer}>
           {order.technician_id && (
             <AppButton style={[styles.chatBtn, { backgroundColor: colors.primaryLight }]} onPress={() => router.push(`/chat/${order.id}` as any)}>
@@ -518,6 +614,117 @@ export default function OrderDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Modal إصدار الفاتورة (للفني) */}
+      <Modal visible={showInvoiceForm} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.cardBg }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>إصدار الفاتورة</Text>
+              <AppButton onPress={() => setShowInvoiceForm(false)}>
+                <Text style={[styles.modalClose, { color: colors.subtext }]}>إغلاق</Text>
+              </AppButton>
+            </View>
+            <Text style={[styles.modalLabel, { color: colors.subtext }]}>أجرة العمل (د.ل)</Text>
+            <TextInput
+              style={[styles.textInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder, marginBottom: 12 }]}
+              value={laborCost}
+              onChangeText={setLaborCost}
+              placeholder="0.00"
+              keyboardType="numeric"
+            />
+            <Text style={[styles.modalLabel, { color: colors.subtext }]}>قطع الغيار (د.ل)</Text>
+            <TextInput
+              style={[styles.textInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder, marginBottom: 16 }]}
+              value={partsCost}
+              onChangeText={setPartsCost}
+              placeholder="0.00"
+              keyboardType="numeric"
+            />
+            <AppButton
+              style={[styles.submitDisputeBtn, { backgroundColor: colors.primary }]}
+              onPress={issueInvoice}
+            >
+              <Text style={styles.submitDisputeBtnText}>إصدار الفاتورة وخصم العمولة</Text>
+            </AppButton>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal الاعتراض / النزاع */}
+      <Modal visible={showDisputeModal} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.cardBg }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>اعتراض على الفاتورة</Text>
+              <AppButton onPress={() => setShowDisputeModal(false)}>
+                <Text style={[styles.modalClose, { color: colors.subtext }]}>إغلاق</Text>
+              </AppButton>
+            </View>
+            <Text style={[styles.modalLabel, { color: colors.subtext }]}>سبب الاعتراض (مطلوب)</Text>
+            <TextInput
+              style={[styles.disputeInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
+              value={disputeReason}
+              onChangeText={setDisputeReason}
+              placeholder="اشرح سبب اعتراضك بوضوح (الصور تدعم موقفك لاحقاً)..."
+              multiline
+              textAlignVertical="top"
+            />
+            <AppButton
+              style={[styles.submitDisputeBtn, { backgroundColor: colors.error }, submittingDispute && { opacity: 0.6 }]}
+              onPress={handleOpenDispute}
+              disabled={submittingDispute}
+            >
+              <Text style={styles.submitDisputeBtnText}>
+                {submittingDispute ? 'جاري الإرسال...' : 'فتح نزاع'}
+              </Text>
+            </AppButton>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal التقييم */}
+      <Modal visible={showRatingModal && !hasSubmittedReview} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.cardBg }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>قيّم الخدمة</Text>
+              <AppButton onPress={() => setShowRatingModal(false)}>
+                <Text style={[styles.modalClose, { color: colors.subtext }]}>لاحقاً</Text>
+              </AppButton>
+            </View>
+            <View style={{ flexDirection: 'row-reverse', justifyContent: 'center', gap: 8, marginVertical: 16 }}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <AppButton key={star} onPress={() => setRating(star)}>
+                  <Star
+                    size={36}
+                    color={star <= rating ? colors.accent : colors.border}
+                    fill={star <= rating ? colors.accent : 'transparent'}
+                  />
+                </AppButton>
+              ))}
+            </View>
+            <Text style={[styles.modalLabel, { color: colors.subtext }]}>تعليق (اختياري)</Text>
+            <TextInput
+              style={[styles.disputeInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
+              value={reviewComment}
+              onChangeText={setReviewComment}
+              placeholder="مثال: وصل في الوقت، نظيف، سعر عادل..."
+              multiline
+              textAlignVertical="top"
+            />
+            <AppButton
+              style={[styles.submitDisputeBtn, { backgroundColor: colors.primary }, submittingRating && { opacity: 0.6 }]}
+              onPress={submitRating}
+              disabled={submittingRating}
+            >
+              <Text style={styles.submitDisputeBtnText}>
+                {submittingRating ? 'جاري الإرسال...' : 'إرسال التقييم'}
+              </Text>
+            </AppButton>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -543,6 +750,8 @@ const styles = StyleSheet.create({
   warrantyText: { fontFamily: 'Cairo-Medium', fontSize: 12 },
   priceModBtn: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, paddingVertical: 14, marginBottom: 16, borderWidth: 1 },
   priceModBtnText: { fontFamily: 'Cairo-Bold', fontSize: 14 },
+  statusActionBtn: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, paddingVertical: 16, marginBottom: 12 },
+  statusActionBtnText: { fontFamily: 'Cairo-Bold', fontSize: 16, color: '#fff' },
   invoiceRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 },
   invoiceLabel: { fontFamily: 'Cairo-Regular', fontSize: 13 },
   invoiceValue: { fontFamily: 'Cairo-Medium', fontSize: 13 },

@@ -115,6 +115,11 @@ export default function WalletScreen() {
             <Text style={styles.balanceLabel}>الرصيد الحالي</Text>
           </View>
           <Text style={[styles.balanceAmount, { color: colors.walletCardText }]}>{formatCurrency(effectiveBalance)}</Text>
+          {(wallet as any)?.held_balance > 0 && (
+            <Text style={{ color: 'rgba(255,255,255,0.75)', fontFamily: 'Cairo-Regular', fontSize: 12, marginBottom: 8, textAlign: 'right' }}>
+              محجوز لضمان فنّيك: {formatCurrency((wallet as any).held_balance)}
+            </Text>
+          )}
           <View style={styles.statsRow}>
             <View style={styles.statItem}>
               <TrendingUp color="rgba(255,255,255,0.7)" size={16} />

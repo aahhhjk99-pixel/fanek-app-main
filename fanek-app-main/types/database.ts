@@ -124,6 +124,7 @@ export interface Wallet {
   balance: number;
   total_earnings: number;
   total_commission: number;
+  held_balance?: number;
   created_at: string;
   updated_at: string;
 }

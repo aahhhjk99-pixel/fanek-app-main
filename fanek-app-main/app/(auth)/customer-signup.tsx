@@ -86,8 +86,8 @@ export default function CustomerSignupScreen() {
 
       const user = authData.user;
 
-      // 2. تحديث الملف الشخصي عبر upsert لتجنب التعارض
-      const { error: profileError } = await supabase.from('profiles').upsert({
+      // 2. إنشاء الملف الشخصي بـ insert فقط (لا upsert) حتى لا يُمنح العميل صلاحية تحديث حقول حساسة
+      const { error: profileError } = await supabase.from('profiles').insert({
         id: user.id,
         full_name: fullName.trim(),
         phone: normalizedPhone,

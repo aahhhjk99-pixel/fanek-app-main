@@ -22,6 +22,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@/lib/theme-context';
 import { useToast } from '@/lib/toast';
 import { BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
+import { getAuthEmailForPhone, isValidLibyaPhone } from '@/lib/phone';
 
 const REMEMBERED_PHONE_KEY = 'fanek.remembered_phone';
 
@@ -70,15 +71,29 @@ export default function LoginScreen() {
 
     try {
       const cleanPhone = phone.trim().replace(/\s+/g, '');
-      const email = `${cleanPhone}@services.ly`;
+      if (!isValidLibyaPhone(cleanPhone)) {
+        throw new Error('الرجاء إدخال رقم هاتف ليبي صحيح (مثل 091xxxxxxx)');
+      }
+      const email = getAuthEmailForPhone(cleanPhone);
 
-      // 1. تسجيل الدخول
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+      // 1. تسجيل الدخول بالصيغة الموحدة +218...@services.ly
+      let { data, error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
 
-      if (signInError || !data.session) {
+      // محاولة ثانية للحسابات القديمة المسجلة بالصيغة الخام
+      if (signInError || !data?.session) {
+        const legacyEmail = `${cleanPhone}@services.ly`;
+        const legacy = await supabase.auth.signInWithPassword({
+          email: legacyEmail,
+          password,
+        });
+        data = legacy.data;
+        signInError = legacy.error;
+      }
+
+      if (signInError || !data?.session) {
         throw new Error('رقم الهاتف أو كلمة المرور غير صحيحة');
       }
 

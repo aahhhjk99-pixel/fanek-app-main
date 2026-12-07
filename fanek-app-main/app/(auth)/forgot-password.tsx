@@ -20,12 +20,17 @@ export default function ForgotPasswordScreen() {
       return;
     }
     setLoading(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(`${cleanPhone}@services.ly`);
-    setLoading(false);
-    if (error) {
-      show('تعذر إرسال رابط الاستعادة. تحقق من الرقم وحاول مرة أخرى.', 'error');
+    if (!isValidLibyaPhone(cleanPhone)) {
+      show('الرجاء إدخال رقم هاتف ليبي صحيح', 'error');
+      setLoading(false);
       return;
     }
+    const email = getAuthEmailForPhone(cleanPhone);
+    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    if (error) {
+      await supabase.auth.resetPasswordForEmail(`${cleanPhone}@services.ly`);
+    }
+    setLoading(false);
     show('إذا كان الحساب موجودًا، سيتم إرسال تعليمات الاستعادة إلى وسيلة الاتصال المسجلة.', 'success');
   };
 

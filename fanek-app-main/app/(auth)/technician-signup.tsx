@@ -90,7 +90,7 @@ export default function TechnicianSignupScreen() {
 
       const user = authData.user;
 
-      const { error: profileError } = await supabase.from('profiles').upsert({
+      const { error: profileError } = await supabase.from('profiles').insert({
         id: user.id,
         full_name: fullName.trim(),
         phone: normalizedPhone,
