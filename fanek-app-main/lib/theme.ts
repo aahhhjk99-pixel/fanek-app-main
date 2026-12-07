@@ -92,12 +92,17 @@ export const FontSizes = {
 };
 
 export const Radii = {
+  xs: 6,
   sm: 8,
   md: 12,
   lg: 16,
   xl: 20,
   xxl: 24,
+  card: 16,
+  button: 12,
+  chip: 999,
   pill: 999,
+  sheet: 24,
 };
 
 export const Shadows = {
@@ -121,5 +126,35 @@ export const Shadows = {
     shadowOpacity: 0.12,
     shadowRadius: 12,
     elevation: 8,
+  },
+};
+
+/** Liquid Glass design tokens — used when glass mode is enabled */
+export const Glass = {
+  blurIntensity: 28,
+  blurIntensityLight: 18,
+  borderWidth: 0.5,
+  light: {
+    bg: 'rgba(255, 255, 255, 0.55)',
+    border: 'rgba(255, 255, 255, 0.35)',
+    highlight: 'rgba(255, 255, 255, 0.65)',
+    tint: 'rgba(37, 99, 235, 0.08)',
+  },
+  dark: {
+    bg: 'rgba(19, 27, 46, 0.65)',
+    border: 'rgba(255, 255, 255, 0.12)',
+    highlight: 'rgba(255, 255, 255, 0.08)',
+    tint: 'rgba(37, 99, 235, 0.15)',
+  },
+};
+
+/** Motion tokens — keep animations consistent app-wide */
+export const Motion = {
+  fast: 160,
+  normal: 240,
+  slow: 360,
+  spring: {
+    damping: 18,
+    stiffness: 220,
   },
 };
