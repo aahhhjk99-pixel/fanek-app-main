@@ -97,6 +97,11 @@ export interface Order {
   created_at: string;
   accepted_at: string | null;
   completed_at: string | null;
+  cancellation_reason?: string | null;
+  visit_fee?: number | null;
+  price_modification_pending?: boolean | null;
+  proposed_price?: number | null;
+  price_mod_reason?: string | null;
   service?: Service;
   customer?: Profile;
   technician?: Profile;

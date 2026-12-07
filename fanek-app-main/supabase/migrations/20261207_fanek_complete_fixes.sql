@@ -517,6 +517,54 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.request_price_modification TO authenticated;
 
+
+-- ---------------------------------------------------------------------------
+-- 10b) RPC: رد الزبون على طلب تعديل السعر
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.respond_price_modification(
+  p_order_id uuid,
+  p_accept boolean
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_order orders%ROWTYPE;
+BEGIN
+  SELECT * INTO v_order FROM orders WHERE id = p_order_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'message', 'الطلب غير موجود');
+  END IF;
+  IF v_order.customer_id <> v_uid THEN
+    RETURN jsonb_build_object('success', false, 'message', 'غير مصرح');
+  END IF;
+  IF COALESCE(v_order.price_modification_pending, false) IS NOT TRUE THEN
+    RETURN jsonb_build_object('success', false, 'message', 'لا يوجد طلب تعديل معلّق');
+  END IF;
+
+  IF p_accept THEN
+    -- الإبقاء على proposed_price كمرجع؛ يُستخدم عند إصدار الفاتورة إن رغبت
+    UPDATE orders SET
+      price_modification_pending = false,
+      price_mod_reason = COALESCE(price_mod_reason, '') || ' [مقبول]'
+    WHERE id = p_order_id;
+  ELSE
+    UPDATE orders SET
+      price_modification_pending = false,
+      proposed_price = null,
+      price_mod_reason = null
+    WHERE id = p_order_id;
+  END IF;
+
+  RETURN jsonb_build_object('success', true, 'accepted', p_accept);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.respond_price_modification TO authenticated;
+
 -- ---------------------------------------------------------------------------
 -- 11) تحرير ضمان فنّيك تلقائياً بعد انتهاء المدة بدون نزاع
 -- ---------------------------------------------------------------------------

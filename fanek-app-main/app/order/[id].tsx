@@ -53,6 +53,7 @@ export default function OrderDetailScreen() {
   const [submittingRating, setSubmittingRating] = useState(false);
   const [hasSubmittedReview, setHasSubmittedReview] = useState(false);
   const [submittingPayment, setSubmittingPayment] = useState(false);
+  const [respondingPriceMod, setRespondingPriceMod] = useState(false);
 
   const loadOrder = useCallback(async () => {
     if (!id) return;
@@ -316,6 +317,47 @@ export default function OrderDetailScreen() {
     }
   };
 
+
+  const respondToPriceModification = async (accept: boolean) => {
+    if (!order) return;
+    setRespondingPriceMod(true);
+    try {
+      const { data, error } = await supabase.rpc('respond_price_modification', {
+        p_order_id: order.id,
+        p_accept: accept,
+      });
+      if (error) {
+        // مسار احتياطي بدون RPC
+        if (accept) {
+          const { error: upErr } = await supabase.from('orders').update({
+            price_modification_pending: false,
+            proposed_price: null,
+            price_mod_reason: null,
+          }).eq('id', order.id);
+          if (upErr) throw upErr;
+          show('تم قبول تعديل السعر', 'success');
+        } else {
+          const { error: upErr } = await supabase.from('orders').update({
+            price_modification_pending: false,
+            proposed_price: null,
+            price_mod_reason: null,
+          }).eq('id', order.id);
+          if (upErr) throw upErr;
+          show('تم رفض تعديل السعر', 'success');
+        }
+      } else if ((data as { success?: boolean } | null)?.success === false) {
+        throw new Error((data as { message?: string } | null)?.message || 'فشل الرد على التعديل');
+      } else {
+        show(accept ? 'تم قبول تعديل السعر' : 'تم رفض تعديل السعر', 'success');
+      }
+      loadOrder();
+    } catch (err: any) {
+      show(err.message || 'فشل الرد على طلب التعديل', 'error');
+    } finally {
+      setRespondingPriceMod(false);
+    }
+  };
+
   const submitRating = async () => {
     if (!order || !profile?.id || !order.technician_id) return;
     setSubmittingRating(true);
@@ -444,6 +486,36 @@ export default function OrderDetailScreen() {
             <View style={[styles.invoiceTotalRow, { borderTopColor: colors.border }]}>
               <Text style={[styles.invoiceTotalLabel, { color: colors.text }]}>الإجمالي:</Text>
               <Text style={[styles.invoiceTotalValue, { color: colors.primary }]}>{formatCurrency(invoice.total)}</Text>
+            </View>
+          </View>
+        )}
+
+
+        {/* موافقة الزبون على تعديل السعر */}
+        {isCustomer && (order as any).price_modification_pending && (order as any).proposed_price != null && (
+          <View style={[styles.section, { backgroundColor: colors.cardBg, borderColor: colors.accent, borderWidth: 1.5, marginBottom: 12 }]}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>طلب تعديل السعر</Text>
+            <Text style={[styles.description, { color: colors.subtext }]}>
+              السعر المقترح: {formatCurrency(Number((order as any).proposed_price))}
+            </Text>
+            {(order as any).price_mod_reason ? (
+              <Text style={[styles.description, { color: colors.subtext }]}>السبب: {(order as any).price_mod_reason}</Text>
+            ) : null}
+            <View style={{ flexDirection: 'row-reverse', gap: 10, marginTop: 12 }}>
+              <AppButton
+                style={[styles.statusActionBtn, { flex: 1, backgroundColor: colors.success }, respondingPriceMod && { opacity: 0.6 }]}
+                onPress={() => respondToPriceModification(true)}
+                disabled={respondingPriceMod}
+              >
+                <Text style={styles.statusActionBtnText}>موافقة</Text>
+              </AppButton>
+              <AppButton
+                style={[styles.statusActionBtn, { flex: 1, backgroundColor: colors.error }, respondingPriceMod && { opacity: 0.6 }]}
+                onPress={() => respondToPriceModification(false)}
+                disabled={respondingPriceMod}
+              >
+                <Text style={styles.statusActionBtnText}>رفض</Text>
+              </AppButton>
             </View>
           </View>
         )}
