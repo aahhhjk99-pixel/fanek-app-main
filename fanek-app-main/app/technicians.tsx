@@ -7,9 +7,49 @@ import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
 import { calculateDistance } from '@/lib/format';
+import { cacheFetch, CacheTTL, cacheInvalidate } from '@/lib/cache';
+import { SkeletonList } from '@/components/ui/Skeleton';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { Radii } from '@/lib/theme';
 import type { Profile } from '@/types/database';
 
 type TechnicianRow = Profile & { average_rating: number; review_count: number };
+
+async function fetchTechniciansFromApi(): Promise<TechnicianRow[]> {
+  const { data, error } = await supabase
+    .from('technician_public_profiles')
+    .select('*')
+    .eq('technician_status', 'available')
+    .limit(50);
+  if (error) throw error;
+  const rows = (data as Profile[]) || [];
+  if (!rows.length) return [];
+
+  const { data: reviews } = await supabase
+    .from('reviews')
+    .select('reviewed_id, rating')
+    .in(
+      'reviewed_id',
+      rows.map((row) => row.id)
+    );
+  const ratings = new Map<string, number[]>();
+  (reviews || []).forEach((review) => {
+    const values = ratings.get(review.reviewed_id) || [];
+    values.push(Number(review.rating));
+    ratings.set(review.reviewed_id, values);
+  });
+  return rows.map((row) => {
+    const values = ratings.get(row.id) || [];
+    return {
+      ...row,
+      average_rating: values.length
+        ? values.reduce((sum, value) => sum + value, 0) / values.length
+        : 0,
+      review_count: values.length,
+    };
+  });
+}
 
 export default function TechniciansScreen() {
   const { profile } = useAuth();
@@ -19,38 +59,16 @@ export default function TechniciansScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const loadTechnicians = useCallback(async () => {
+  const loadTechnicians = useCallback(async (force = false) => {
     try {
-      const { data, error } = await supabase
-        .from('technician_public_profiles')
-        .select('*')
-        .eq('technician_status', 'available')
-        .limit(50);
-      if (error) throw error;
-      const rows = (data as Profile[]) || [];
-      if (!rows.length) {
-        setTechnicians([]);
-        return;
-      }
-
-      const { data: reviews } = await supabase
-        .from('reviews')
-        .select('reviewed_id, rating')
-        .in('reviewed_id', rows.map((row) => row.id));
-      const ratings = new Map<string, number[]>();
-      (reviews || []).forEach((review) => {
-        const values = ratings.get(review.reviewed_id) || [];
-        values.push(Number(review.rating));
-        ratings.set(review.reviewed_id, values);
+      if (force) await cacheInvalidate('technicians:available');
+      const { data } = await cacheFetch<TechnicianRow[]>({
+        key: 'technicians:available',
+        ttlMs: CacheTTL.technicians,
+        fetcher: fetchTechniciansFromApi,
+        staleWhileRevalidate: !force,
       });
-      setTechnicians(rows.map((row) => {
-        const values = ratings.get(row.id) || [];
-        return {
-          ...row,
-          average_rating: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0,
-          review_count: values.length,
-        };
-      }));
+      setTechnicians(data || []);
     } catch (error) {
       console.error('Technicians loading error:', error);
     } finally {
@@ -88,30 +106,86 @@ export default function TechniciansScreen() {
       </View>
       <ScrollView
         contentContainerStyle={styles.body}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadTechnicians(); }} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              loadTechnicians(true);
+            }}
+          />
+        }
       >
         <Text style={[styles.helper, { color: colors.subtext }]}>قارن التقييم والمسافة قبل إنشاء طلب الخدمة.</Text>
-        {loading ? <Text style={[styles.empty, { color: colors.subtext }]}>جاري تحميل الفنيين...</Text> : null}
-        {!loading && visibleTechnicians.length === 0 ? <Text style={[styles.empty, { color: colors.subtext }]}>لا يوجد فنيون متاحون حاليًا</Text> : null}
+        {loading ? <SkeletonList count={5} /> : null}
+        {!loading && visibleTechnicians.length === 0 ? (
+          <EmptyState
+            variant={search.trim() ? 'search' : 'technicians'}
+            actionLabel="تحديث"
+            onAction={() => {
+              setRefreshing(true);
+              loadTechnicians(true);
+            }}
+          />
+        ) : null}
         {visibleTechnicians.map((technician) => {
-          const distance = profile?.location_lat && technician.location_lat && profile.location_lng && technician.location_lng
-            ? calculateDistance(profile.location_lat, profile.location_lng, technician.location_lat, technician.location_lng)
-            : null;
+          const distance =
+            profile?.location_lat &&
+            technician.location_lat &&
+            profile.location_lng &&
+            technician.location_lng
+              ? calculateDistance(
+                  profile.location_lat,
+                  profile.location_lng,
+                  technician.location_lat,
+                  technician.location_lng
+                )
+              : null;
           return (
-            <View key={technician.id} style={[styles.card, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
-              <View style={[styles.avatar, { backgroundColor: colors.iconBg }]}>
-                <Text style={[styles.avatarText, { color: colors.primary }]}>{technician.full_name?.charAt(0) || 'ف'}</Text>
-              </View>
-              <View style={styles.info}>
-                <Text style={[styles.name, { color: colors.text }]}>{technician.full_name || 'فني'}</Text>
-                <Text style={[styles.specialty, { color: colors.subtext }]}>{technician.specialty || 'فني صيانة منزلية'}</Text>
-                <View style={styles.metaRow}>
-                  <View style={styles.metaItem}><Star color={colors.accent} size={15} fill={colors.accent} /><Text style={[styles.meta, { color: colors.accent }]}>{technician.review_count ? `${technician.average_rating.toFixed(1)} (${technician.review_count})` : 'جديد'}</Text></View>
-                  {distance !== null ? <View style={styles.metaItem}><MapPin color={colors.subtext} size={15} /><Text style={[styles.meta, { color: colors.subtext }]}>{distance} كم</Text></View> : null}
+            <PressableScale key={technician.id} haptic style={{ marginBottom: 12 }}>
+              <View
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor: colors.cardBg,
+                    borderColor: colors.border,
+                    borderRadius: Radii.card,
+                    marginBottom: 0,
+                  },
+                ]}
+              >
+                <View style={[styles.avatar, { backgroundColor: colors.iconBg }]}>
+                  <Text style={[styles.avatarText, { color: colors.primary }]}>
+                    {technician.full_name?.charAt(0) || 'ف'}
+                  </Text>
                 </View>
+                <View style={styles.info}>
+                  <Text style={[styles.name, { color: colors.text }]}>
+                    {technician.full_name || 'فني'}
+                  </Text>
+                  <Text style={[styles.specialty, { color: colors.subtext }]}>
+                    {technician.specialty || 'فني صيانة منزلية'}
+                  </Text>
+                  <View style={styles.metaRow}>
+                    <View style={styles.metaItem}>
+                      <Star color={colors.accent} size={15} fill={colors.accent} />
+                      <Text style={[styles.meta, { color: colors.accent }]}>
+                        {technician.review_count
+                          ? `${technician.average_rating.toFixed(1)} (${technician.review_count})`
+                          : 'جديد'}
+                      </Text>
+                    </View>
+                    {distance !== null ? (
+                      <View style={styles.metaItem}>
+                        <MapPin color={colors.subtext} size={15} />
+                        <Text style={[styles.meta, { color: colors.subtext }]}>{distance} كم</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+                <View style={[styles.availableDot, { backgroundColor: colors.success }]} />
               </View>
-              <View style={[styles.availableDot, { backgroundColor: colors.success }]} />
-            </View>
+            </PressableScale>
           );
         })}
       </ScrollView>
