@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { router } from 'expo-router';
 import {
   View, Text, StyleSheet, ScrollView, Alert, TextInput, Platform,
@@ -17,6 +17,10 @@ import { BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
 import { GlassView } from '@/components/ui/GlassView';
 import { Radii } from '@/lib/theme';
 import { AppTour, resetAppTour } from '@/components/onboarding/AppTour';
+import {
+  loadHapticsPreference,
+  setHapticsEnabled,
+} from '@/hooks/useHaptics';
 
 export default function ProfileScreen() {
   const { profile, signOut, refreshProfile, deleteAccount } = useAuth();
@@ -29,6 +33,11 @@ export default function ProfileScreen() {
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
   const [showTour, setShowTour] = useState(false);
+  const [hapticsOn, setHapticsOn] = useState(true);
+
+  useEffect(() => {
+    loadHapticsPreference().then(setHapticsOn).catch(() => {});
+  }, []);
 
   const handleSave = async () => {
     if (!fullName.trim()) {
@@ -247,6 +256,23 @@ export default function ProfileScreen() {
           <Text style={[styles.menuText, { color: colors.text }]}>وضع الزجاج السائل</Text>
           <View style={[styles.toggleIndicator, { backgroundColor: glassMode ? colors.primary : colors.inputBg }]}>
             <View style={[styles.toggleDot, { alignSelf: glassMode ? 'flex-end' : 'flex-start', backgroundColor: colors.cardBg }]} />
+          </View>
+        </AppButton>
+
+        <AppButton
+          style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+          haptic="none"
+          onPress={async () => {
+            const next = !hapticsOn;
+            setHapticsOn(next);
+            await setHapticsEnabled(next);
+          }}
+          accessibilityLabel={hapticsOn ? 'تعطيل الاهتزاز اللمسي' : 'تفعيل الاهتزاز اللمسي'}
+        >
+          <Settings color={hapticsOn ? colors.primary : colors.subtext} size={22} />
+          <Text style={[styles.menuText, { color: colors.text }]}>الاهتزاز اللمسي</Text>
+          <View style={[styles.toggleIndicator, { backgroundColor: hapticsOn ? colors.primary : colors.inputBg }]}>
+            <View style={[styles.toggleDot, { alignSelf: hapticsOn ? 'flex-end' : 'flex-start', backgroundColor: colors.cardBg }]} />
           </View>
         </AppButton>
 
