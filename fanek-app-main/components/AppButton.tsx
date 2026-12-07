@@ -57,6 +57,7 @@ export function AppButton({
   ...props
 }: AppButtonProps) {
   const { colors } = useTheme();
+  const reduceMotion = useReduceMotion();
   const inFlight = useRef(false);
   const [internalLoading, setInternalLoading] = useState(false);
   const isLoading = loading || internalLoading;
@@ -67,12 +68,12 @@ export function AppButton({
   }));
 
   const handlePressIn = (e: any) => {
-    scale.value = withSpring(0.97, Motion.spring);
+    if (!reduceMotion) scale.value = withSpring(0.97, Motion.spring);
     onPressIn?.(e);
   };
 
   const handlePressOut = (e: any) => {
-    scale.value = withSpring(1, Motion.spring);
+    if (!reduceMotion) scale.value = withSpring(1, Motion.spring);
     onPressOut?.(e);
   };
 
