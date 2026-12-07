@@ -1,13 +1,13 @@
 import React from 'react';
-import { StyleProp, ViewStyle } from 'react-native';
+import { StyleProp, ViewStyle, Pressable } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
 } from 'react-native-reanimated';
-import { Pressable } from 'react-native';
 import { Motion } from '@/lib/theme';
 import { hapticLight } from '@/hooks/useHaptics';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 
 type Props = {
   children: React.ReactNode;
@@ -22,6 +22,7 @@ type Props = {
 
 /**
  * Subtle press scale for cards and list rows.
+ * Skips scale animation when Reduce Motion is enabled.
  */
 export function PressableScale({
   children,
@@ -33,6 +34,7 @@ export function PressableScale({
   accessibilityLabel,
   accessibilityRole = 'button',
 }: Props) {
+  const reduceMotion = useReduceMotion();
   const scale = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -42,10 +44,14 @@ export function PressableScale({
     <Pressable
       disabled={disabled}
       onPressIn={() => {
-        scale.value = withSpring(scaleTo, Motion.spring);
+        if (!reduceMotion) {
+          scale.value = withSpring(scaleTo, Motion.spring);
+        }
       }}
       onPressOut={() => {
-        scale.value = withSpring(1, Motion.spring);
+        if (!reduceMotion) {
+          scale.value = withSpring(1, Motion.spring);
+        }
       }}
       onPress={() => {
         if (haptic) hapticLight();
