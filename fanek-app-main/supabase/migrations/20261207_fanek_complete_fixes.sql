@@ -1006,3 +1006,178 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.agent_topup_technician TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 18) حذف الحساب anonymize + حراسة البروفايل والطلب + accept_order
+-- ---------------------------------------------------------------------------
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS account_status text DEFAULT 'active';
+
+-- توسيع حالات الحساب إن وُجد CHECK — يُدار يدوياً إن فشل
+DO $$ BEGIN
+  UPDATE profiles SET account_status = 'active' WHERE account_status IS NULL;
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.anonymize_account()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+BEGIN
+  IF v_uid IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'message', 'غير مسجّل');
+  END IF;
+
+  UPDATE profiles SET
+    full_name = 'حساب محذوف',
+    phone = null,
+    location_address = null,
+    location_lat = null,
+    location_lng = null,
+    push_token = null,
+    account_status = 'deleted',
+    agent_topup_code = null,
+    agent_topup_code_expires = null,
+    technician_status = 'offline'
+  WHERE id = v_uid;
+
+  UPDATE agents SET status = 'suspended' WHERE id = v_uid;
+
+  -- لا نحذف ledger / invoices / orders — تبقى للمحاسبة
+  INSERT INTO audit_log (actor_id, action, entity_type, entity_id, new_value)
+  VALUES (v_uid, 'anonymize_account', 'profile', v_uid::text, jsonb_build_object('at', now()));
+
+  RETURN jsonb_build_object('success', true);
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.anonymize_account TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.guard_profile_insert()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  -- فرض القيم الآمنة من السيرفر
+  IF NEW.role IS NULL OR NEW.role NOT IN ('customer', 'technician') THEN
+    -- الوكيل والأدمن لا يُنشآن من التسجيل العام
+    NEW.role := COALESCE(NEW.role, 'customer');
+    IF NEW.role NOT IN ('customer', 'technician') THEN
+      NEW.role := 'customer';
+    END IF;
+  END IF;
+  IF NEW.role = 'customer' THEN
+    NEW.verification_status := 'approved';
+    NEW.commission_rate := null;
+  ELSIF NEW.role = 'technician' THEN
+    NEW.verification_status := 'pending';
+    IF NEW.commission_rate IS NULL THEN
+      NEW.commission_rate := 15;
+    END IF;
+  END IF;
+  NEW.account_status := COALESCE(NEW.account_status, 'active');
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_guard_profile_insert ON public.profiles;
+CREATE TRIGGER trg_guard_profile_insert
+  BEFORE INSERT ON public.profiles
+  FOR EACH ROW EXECUTE FUNCTION public.guard_profile_insert();
+
+CREATE OR REPLACE FUNCTION public.guard_order_update()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_role text;
+BEGIN
+  SELECT role INTO v_role FROM profiles WHERE id = v_uid;
+
+  -- الأدمن يتجاوز
+  IF v_role = 'admin' THEN
+    RETURN NEW;
+  END IF;
+
+  IF OLD.status IS DISTINCT FROM NEW.status THEN
+    -- تسلسل مسموح للفني
+    IF v_role = 'technician' AND NEW.technician_id = v_uid THEN
+      IF NOT (
+        (OLD.status = 'accepted' AND NEW.status = 'en_route') OR
+        (OLD.status = 'en_route' AND NEW.status = 'arrived') OR
+        (OLD.status = 'arrived' AND NEW.status = 'in_progress') OR
+        (OLD.status = 'in_progress' AND NEW.status = 'work_done') OR
+        (OLD.status = 'new' AND NEW.status = 'accepted') OR
+        (OLD.status IN ('new', 'accepted') AND NEW.status = 'cancelled')
+      ) THEN
+        RAISE EXCEPTION 'انتقال حالة غير مسموح: % → %', OLD.status, NEW.status;
+      END IF;
+    ELSIF v_role = 'customer' AND NEW.customer_id = v_uid THEN
+      IF NOT (
+        (OLD.status IN ('new', 'accepted') AND NEW.status = 'cancelled') OR
+        (OLD.status IN ('invoice_issued', 'awaiting_payment') AND NEW.status IN ('completed', 'disputed'))
+      ) THEN
+        -- تغييرات أخرى عبر RPC فقط
+        IF current_setting('request.jwt.claim.role', true) IS DISTINCT FROM 'service_role' THEN
+          RAISE EXCEPTION 'تغيير الحالة يتم عبر إجراءات النظام فقط';
+        END IF;
+      END IF;
+    ELSE
+      IF v_role IS DISTINCT FROM 'service_role' THEN
+        RAISE EXCEPTION 'غير مصرح بتغيير حالة الطلب';
+      END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_guard_order_update ON public.orders;
+CREATE TRIGGER trg_guard_order_update
+  BEFORE UPDATE ON public.orders
+  FOR EACH ROW EXECUTE FUNCTION public.guard_order_update();
+
+CREATE OR REPLACE FUNCTION public.accept_order(p_order_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_order orders%ROWTYPE;
+BEGIN
+  SELECT * INTO v_order FROM orders WHERE id = p_order_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'message', 'الطلب غير موجود');
+  END IF;
+  IF v_order.status IS DISTINCT FROM 'new' THEN
+    RETURN jsonb_build_object('success', false, 'message', 'الطلب لم يعد متاحاً');
+  END IF;
+
+  UPDATE orders SET
+    technician_id = v_uid,
+    status = 'accepted',
+    accepted_at = now()
+  WHERE id = p_order_id AND status = 'new';
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'message', 'تعذر القبول');
+  END IF;
+
+  UPDATE profiles SET technician_status = 'busy' WHERE id = v_uid;
+  RETURN jsonb_build_object('success', true, 'order_id', p_order_id);
+END;
+$$;
+GRANT EXECUTE ON FUNCTION public.accept_order TO authenticated;
+
+-- ملاحظة: سياسات RLS للخصوصية (profiles_select_scoped) تُراجع على staging حسب الجداول الحالية.
+-- توصية: إخفاء phone/commission من technician_public_profiles view.
