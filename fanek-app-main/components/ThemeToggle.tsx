@@ -2,13 +2,19 @@ import { View, Text, StyleSheet } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import { Sun, Moon } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme-context';
+import { Radii } from '@/lib/theme';
 
 export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const { mode, toggle, colors } = useTheme();
 
   if (compact) {
     return (
-      <AppButton onPress={toggle} style={[styles.compactBtn, { backgroundColor: colors.inputBg }]}>
+      <AppButton
+        onPress={toggle}
+        haptic="none"
+        style={[styles.compactBtn, { backgroundColor: colors.inputBg }]}
+        accessibilityLabel={mode === 'light' ? 'تفعيل الوضع الداكن' : 'تفعيل الوضع الفاتح'}
+      >
         {mode === 'light' ? <Moon color={colors.text} size={18} /> : <Sun color={colors.text} size={18} />}
       </AppButton>
     );
@@ -17,7 +23,9 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   return (
     <AppButton
       onPress={toggle}
+      haptic="none"
       style={[styles.toggle, { backgroundColor: colors.inputBg, borderColor: colors.border }]}
+      accessibilityLabel={mode === 'light' ? 'الوضع الحالي: فاتح. اضغط للداكن' : 'الوضع الحالي: داكن. اضغط للفاتح'}
     >
       <View style={[styles.option, mode === 'light' && { backgroundColor: colors.cardBg }]}>
         <Sun color={mode === 'light' ? colors.accent : colors.subtext} size={16} />
@@ -35,13 +43,13 @@ const styles = StyleSheet.create({
   compactBtn: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: Radii.pill,
     justifyContent: 'center',
     alignItems: 'center',
   },
   toggle: {
     flexDirection: 'row',
-    borderRadius: 12,
+    borderRadius: Radii.md,
     padding: 4,
     borderWidth: 1,
     gap: 4,
@@ -50,7 +58,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    borderRadius: 10,
+    borderRadius: Radii.sm,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
