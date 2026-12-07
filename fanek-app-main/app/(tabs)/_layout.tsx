@@ -16,6 +16,8 @@ export default function TabLayout() {
   const profile = auth?.profile;
   const loading = auth?.loading;
   const colors = theme?.colors;
+  const glassMode = theme?.glassMode;
+  const mode = theme?.mode;
 
   // 1. أثناء التحميل الأولي
   if (loading) {
@@ -96,13 +98,42 @@ export default function TabLayout() {
             paddingBottom: 2,
           },
           tabBarStyle: {
-            backgroundColor: colors?.tabBarBg || '#ffffff',
-            borderTopColor: colors?.tabBarBorder || '#e5e7eb',
+            backgroundColor: glassMode
+              ? mode === 'dark'
+                ? 'rgba(19, 27, 46, 0.72)'
+                : 'rgba(255, 255, 255, 0.72)'
+              : colors?.tabBarBg || '#ffffff',
+            borderTopColor: glassMode
+              ? mode === 'dark'
+                ? 'rgba(255,255,255,0.12)'
+                : 'rgba(255,255,255,0.35)'
+              : colors?.tabBarBorder || '#e5e7eb',
             borderTopWidth: 1,
             paddingBottom: bottomPadding,
             paddingTop: 6,
             height: calculatedHeight,
+            // @ts-expect-error web backdrop
+            backdropFilter: glassMode ? 'blur(20px)' : undefined,
+            // @ts-expect-error web backdrop
+            WebkitBackdropFilter: glassMode ? 'blur(20px)' : undefined,
+            ...(glassMode
+              ? { position: 'absolute' as const, left: 0, right: 0, bottom: 0, elevation: 0 }
+              : {}),
           },
+          tabBarBackground: glassMode
+            ? () => (
+                <View
+                  pointerEvents="none"
+                  style={{
+                    flex: 1,
+                    backgroundColor:
+                      mode === 'dark'
+                        ? 'rgba(19, 27, 46, 0.55)'
+                        : 'rgba(255, 255, 255, 0.55)',
+                  }}
+                />
+              )
+            : undefined,
         }}
       >
         {ALL_TAB_NAMES.map((name) => {
