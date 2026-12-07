@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { F } from '@/lib/fanek-theme';
+import { hapticSelection } from '@/hooks/useHaptics';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -116,24 +117,39 @@ interface ThemeContextType {
   mode: ThemeMode;
   colors: ThemeColors;
   toggle: () => void;
+  /** Liquid Glass visual mode */
+  glassMode: boolean;
+  setGlassMode: (on: boolean) => void;
+  toggleGlass: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextType>({
   mode: 'light',
   colors: lightColors,
   toggle: () => {},
+  glassMode: false,
+  setGlassMode: () => {},
+  toggleGlass: () => {},
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mode, setMode] = useState<ThemeMode>('light');
+  const [glassMode, setGlassModeState] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem('fanek-theme').then((saved) => {
-      if (saved === 'light' || saved === 'dark') setMode(saved);
-    }).catch(() => {});
+    Promise.all([
+      AsyncStorage.getItem('fanek-theme'),
+      AsyncStorage.getItem('fanek-glass-mode'),
+    ])
+      .then(([savedTheme, savedGlass]) => {
+        if (savedTheme === 'light' || savedTheme === 'dark') setMode(savedTheme);
+        if (savedGlass === '1') setGlassModeState(true);
+      })
+      .catch(() => {});
   }, []);
 
   const toggle = useCallback(() => {
+    hapticSelection();
     setMode((prev) => {
       const next = prev === 'light' ? 'dark' : 'light';
       AsyncStorage.setItem('fanek-theme', next).catch(() => {});
@@ -141,10 +157,26 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const setGlassMode = useCallback((on: boolean) => {
+    setGlassModeState(on);
+    AsyncStorage.setItem('fanek-glass-mode', on ? '1' : '0').catch(() => {});
+  }, []);
+
+  const toggleGlass = useCallback(() => {
+    hapticSelection();
+    setGlassModeState((prev) => {
+      const next = !prev;
+      AsyncStorage.setItem('fanek-glass-mode', next ? '1' : '0').catch(() => {});
+      return next;
+    });
+  }, []);
+
   const colors = mode === 'light' ? lightColors : darkColors;
 
   return (
-    <ThemeContext.Provider value={{ mode, colors, toggle }}>
+    <ThemeContext.Provider
+      value={{ mode, colors, toggle, glassMode, setGlassMode, toggleGlass }}
+    >
       {children}
     </ThemeContext.Provider>
   );
