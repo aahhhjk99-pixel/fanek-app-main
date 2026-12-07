@@ -33,10 +33,28 @@ export default function NotificationBell() {
     return () => { active = false; if (channel) void supabase.removeChannel(channel); };
   }, [refreshUnread]);
 
+  const label =
+    unreadCount > 0
+      ? `الإشعارات، ${unreadCount > 99 ? 'أكثر من 99' : unreadCount} غير مقروء`
+      : 'الإشعارات، لا يوجد جديد';
+
   return (
-    <AppButton accessibilityLabel="فتح الإشعارات" onPress={() => router.push('/notifications' as any)} style={styles.button}>
+    <AppButton
+      accessibilityLabel={label}
+      onPress={() => router.push('/notifications' as any)}
+      style={styles.button}
+      haptic="light"
+    >
       <Bell color={colors.text} size={21} />
-      {unreadCount > 0 && <View style={[styles.badge, { backgroundColor: colors.error }]}><Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text></View>}
+      {unreadCount > 0 ? (
+        <View
+          style={[styles.badge, { backgroundColor: colors.error }]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
+        </View>
+      ) : null}
     </AppButton>
   );
 }
