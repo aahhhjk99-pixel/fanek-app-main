@@ -10,6 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
+import { uploadImageAsync, chatImagePath } from '@/lib/storage';
 import type { ChatMessage, Order, Profile } from '@/types/database';
 
 export default function ChatScreen() {
@@ -168,8 +169,18 @@ export default function ChatScreen() {
     });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
-    const uri = asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri;
-    await sendImage(uri);
+    const uri = asset.uri;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user || !orderId) return;
+    try {
+      const path = chatImagePath(String(orderId), user.id);
+      const { publicUrl } = await uploadImageAsync({ bucket: 'chat', path, uri });
+      await sendImage(publicUrl);
+    } catch (e: any) {
+      // مسار احتياطي base64 إن فشل الـ bucket
+      const fallback = asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : uri;
+      await sendImage(fallback);
+    }
   };
 
   const handleCall = () => {

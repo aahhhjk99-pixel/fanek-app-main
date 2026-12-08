@@ -110,7 +110,7 @@ export default function TechnicianSignupScreen() {
       const { error: walletError } = await supabase.rpc('initialize_technician_wallet');
       if (walletError) throw new Error(walletError.message);
 
-      router.replace('/(tabs)');
+      router.replace('/identity-verify' as any);
     } catch (err: any) {
       setError(err.message || 'حدث خطأ أثناء إنشاء الحساب');
     } finally {

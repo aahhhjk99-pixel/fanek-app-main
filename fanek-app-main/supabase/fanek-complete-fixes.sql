@@ -1181,3 +1181,78 @@ GRANT EXECUTE ON FUNCTION public.accept_order TO authenticated;
 
 -- ملاحظة: سياسات RLS للخصوصية (profiles_select_scoped) تُراجع على staging حسب الجداول الحالية.
 -- توصية: إخفاء phone/commission من technician_public_profiles view.
+
+-- ---------------------------------------------------------------------------
+-- 19) توثيق الهوية، إعدادات، Storage، رسوم معاينة
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.technician_identity_docs (
+  technician_id uuid PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  id_card_url text,
+  selfie_url text,
+  status text DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  rejection_reason text,
+  submitted_at timestamptz DEFAULT now(),
+  reviewed_at timestamptz,
+  reviewed_by uuid
+);
+
+CREATE TABLE IF NOT EXISTS public.app_settings (
+  key text PRIMARY KEY,
+  value text NOT NULL,
+  updated_at timestamptz DEFAULT now()
+);
+
+INSERT INTO public.app_settings (key, value) VALUES
+  ('commission_rate', '15'),
+  ('visit_fee', '15'),
+  ('promo_customer_discount', '10'),
+  ('warranty_days', '3'),
+  ('min_technician_balance', '20'),
+  ('held_balance_percent', '10')
+ON CONFLICT (key) DO NOTHING;
+
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS id_card_url text,
+  ADD COLUMN IF NOT EXISTS selfie_url text,
+  ADD COLUMN IF NOT EXISTS referral_code text,
+  ADD COLUMN IF NOT EXISTS referred_by uuid;
+
+-- buckets تُنشأ من لوحة Supabase Storage:
+-- certificates (خاص أو عام محدود), chat, identity, disputes
+-- مثال سياسات (نفّذ بعد إنشاء الـ buckets):
+-- storage.objects: authenticated يمكنه upload لمساره user_id/...
+
+CREATE OR REPLACE FUNCTION public.apply_visit_fee_on_cancel()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_fee numeric;
+BEGIN
+  IF NEW.status = 'cancelled' AND OLD.status IN ('arrived', 'in_progress') AND NEW.technician_id IS NOT NULL THEN
+    SELECT COALESCE(value::numeric, 15) INTO v_fee FROM app_settings WHERE key = 'visit_fee';
+    -- تسجيل في الدفتر لصالح الفني (إن وُجد جدول ledger)
+    BEGIN
+      INSERT INTO ledger_entries (technician_id, order_id, entry_type, amount, note)
+      VALUES (NEW.technician_id, NEW.id, 'visit_fee', v_fee, 'رسوم معاينة بعد الوصول ثم الإلغاء');
+    EXCEPTION WHEN undefined_table OR undefined_column THEN
+      NULL;
+    END;
+    NEW.visit_fee := v_fee;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_visit_fee_on_cancel ON public.orders;
+-- يُفعّل فقط إن وُجد عمود visit_fee
+DO $$ BEGIN
+  ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS visit_fee numeric;
+  CREATE TRIGGER trg_visit_fee_on_cancel
+    BEFORE UPDATE ON public.orders
+    FOR EACH ROW EXECUTE FUNCTION public.apply_visit_fee_on_cancel();
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'visit_fee trigger skipped: %', SQLERRM;
+END $$;
