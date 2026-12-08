@@ -1,277 +1,237 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, FlatList, TextInput, Modal, ScrollView, Switch, Alert, ActivityIndicator,
-} from 'react-native';
+  AlertTriangle,
+  ArrowLeft,
+  Bell,
+  ClipboardList,
+  DollarSign,
+  Gift,
+  ListChecks,
+  Settings,
+  ShieldCheck,
+  Store,
+  Tag,
+  TrendingUp,
+  Users,
+  Wrench,
+} from 'lucide-react-native';
 import { AppButton } from '@/components/AppButton';
-import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
+import { supabase } from '@/lib/supabase';
+import { formatCurrency } from '@/lib/format';
+import { BRAND_NAME } from '@/lib/constants';
 import { reportNativeScroll } from '@/lib/tab-bar-scroll';
-import { Tag, Plus, Check, X, Calendar, Image as ImageIcon } from 'lucide-react-native';
 
-interface OfferRule {
-  id: string;
-  type: string;
-  value: number;
-  max_total_uses: number;
-  max_uses_per_user: number;
-  compensation_mode: string;
-  compensation_fixed_amount: number;
-  exempt_wallet_balance_requirement: boolean;
+interface DashboardStats {
+  customers: number;
+  technicians: number;
+  agents: number;
+  orders: number;
+  activeOrders: number;
+  disputes: number;
+  pendingTechnicians: number;
+  commission: number;
 }
 
-interface Offer {
-  id: string;
-  title: string;
-  starts_at: string;
-  ends_at: string;
-  service_categories: string[];
-  customer_description: string;
-  technician_description: string;
-  image_url?: string;
-  is_active: boolean;
-  rule_id: string;
-  rule?: OfferRule;
-}
+const initialStats: DashboardStats = {
+  customers: 0,
+  technicians: 0,
+  agents: 0,
+  orders: 0,
+  activeOrders: 0,
+  disputes: 0,
+  pendingTechnicians: 0,
+  commission: 0,
+};
 
-export default function AdminOffers() {
+export default function AdminHome() {
+  const { profile } = useAuth();
   const { colors } = useTheme();
-  const [offers, setOffers] = useState<Offer[]>([]);
+  const [stats, setStats] = useState(initialStats);
   const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  // حقول نموذج إنشاء عرض جديد
-  const [title, setTitle] = useState('');
-  const [startsAt, setStartsAt] = useState(new Date().toISOString().split('T')[0]);
-  const [endsAt, setEndsAt] = useState(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
-  const [selectedCategories, setSelectedCategories] = useState<string[]>(['all']);
-  const [customerDesc, setCustomerDesc] = useState('');
-  const [techDesc, setTechDesc] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
+  const loadDashboard = useCallback(async () => {
+    try {
+      const [customers, technicians, agents, orders, activeOrders, disputes, pendingTechnicians, invoices] = await Promise.all([
+        supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'customer'),
+        supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'technician'),
+        supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'agent'),
+        supabase.from('orders').select('*', { count: 'exact', head: true }),
+        supabase.from('orders').select('*', { count: 'exact', head: true }).not('status', 'in', '("completed","cancelled")'),
+        supabase.from('disputes').select('*', { count: 'exact', head: true }).eq('status', 'open'),
+        supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'technician').eq('verification_status', 'pending'),
+        supabase.from('invoices').select('commission_amount, status').eq('status', 'paid').limit(500),
+      ]);
 
-  // حقول القاعدة
-  const [ruleType, setRuleType] = useState('free_inspection');
-  const [ruleValue, setRuleValue] = useState('0');
-  const [maxTotalUses, setMaxTotalUses] = useState('1000');
-  const [maxPerUser, setMaxPerUser] = useState('1');
-  const [compensationMode, setCompensationMode] = useState('commission_based');
-  const [fixedCompAmount, setFixedCompAmount] = useState('30');
-  const [exemptWallet, setExemptWallet] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-
-  const fetchOffers = useCallback(async () => {
-    setLoading(true);
-    const { data, error } = await supabase
-      .from('offers')
-      .select('*, rule:offer_rules(*)')
-      .order('created_at', { ascending: false });
-
-    if (!error && data) {
-      setOffers(data as Offer[]);
+      const commission = (invoices.data || []).reduce((sum, invoice) => sum + Number(invoice.commission_amount || 0), 0);
+      setStats({
+        customers: customers.count || 0,
+        technicians: technicians.count || 0,
+        agents: agents.count || 0,
+        orders: orders.count || 0,
+        activeOrders: activeOrders.count || 0,
+        disputes: disputes.count || 0,
+        pendingTechnicians: pendingTechnicians.count || 0,
+        commission,
+      });
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
-    fetchOffers();
-  }, [fetchOffers]);
+    loadDashboard();
+  }, [loadDashboard]);
 
-  const handleCreateOffer = async () => {
-    if (!title.trim() || !customerDesc.trim()) {
-      Alert.alert('خطأ', 'يرجى إدخال عنوان العرض ووصف الزبون على الأقل');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const { data: ruleData, error: ruleErr } = await supabase
-        .from('offer_rules')
-        .insert({
-          type: ruleType,
-          value: parseFloat(ruleValue) || 0,
-          max_total_uses: parseInt(maxTotalUses) || 1000,
-          max_uses_per_user: parseInt(maxPerUser) || 1,
-          compensation_mode: compensationMode,
-          compensation_fixed_amount: parseFloat(fixedCompAmount) || 0,
-          exempt_wallet_balance_requirement: exemptWallet,
-        })
-        .select('id')
-        .single();
-
-      if (ruleErr) throw ruleErr;
-
-      const { error: offerErr } = await supabase.from('offers').insert({
-        title: title.trim(),
-        starts_at: new Date(startsAt).toISOString(),
-        ends_at: new Date(endsAt).toISOString(),
-        service_categories: selectedCategories,
-        customer_description: customerDesc.trim(),
-        technician_description: techDesc.trim() || customerDesc.trim(),
-        image_url: imageUrl.trim() || null,
-        is_active: true,
-        rule_id: ruleData.id,
-      });
-
-      if (offerErr) throw offerErr;
-
-      Alert.alert('تم بنجاح', 'تم إنشاء العرض وتفعيل الصورة والقاعدة البرمجية بنجاح');
-      setShowModal(false);
-      resetForm();
-      fetchOffers();
-    } catch (err: any) {
-      Alert.alert('خطأ', err.message || 'فشل إنشاء العرض');
-    } finally {
-      setSubmitting(false);
-    }
+  const refresh = async () => {
+    setRefreshing(true);
+    await loadDashboard();
   };
 
-  const toggleOfferStatus = async (id: string, currentStatus: boolean) => {
-    const { error } = await supabase.from('offers').update({ is_active: !currentStatus }).eq('id', id);
-    if (!error) {
-      fetchOffers();
-    }
-  };
-
-  const resetForm = () => {
-    setTitle('');
-    setCustomerDesc('');
-    setTechDesc('');
-    setImageUrl('');
-    setRuleValue('0');
-  };
+  const go = (path: string) => router.push(path as never);
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#D4AF37" />
+      <View style={[styles.center, { backgroundColor: colors.bg }]}>
+        <ActivityIndicator size="large" color={colors.accent} />
+        <Text style={[styles.loadingText, { color: colors.subtext }]}>جاري تجهيز لوحة التحكم...</Text>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>إدارة العروض والخصومات</Text>
-        <AppButton style={styles.addBtn} onPress={() => setShowModal(true)}>
-          <Plus size={18} color="#0D0D0D" />
-          <Text style={styles.addBtnText}>إنشاء عرض جديد</Text>
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.bg }]}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
+      onScroll={(event) => reportNativeScroll(event.nativeEvent.contentOffset.y)}
+      scrollEventThrottle={16}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.topBar}>
+        <View>
+          <Text style={[styles.eyebrow, { color: colors.accent }]}>لوحة الإدارة</Text>
+          <Text style={[styles.greeting, { color: colors.text }]}>مرحبًا، {profile?.full_name || 'مدير النظام'}</Text>
+          <Text style={[styles.subtitle, { color: colors.subtext }]}>إدارة وتشغيل {BRAND_NAME} من مكان واحد</Text>
+        </View>
+        <AppButton style={[styles.bellButton, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => go('/admin/notifications')}>
+          <Bell color={colors.accent} size={21} />
+          {stats.disputes > 0 ? <View style={[styles.notificationDot, { backgroundColor: colors.error }]} /> : null}
         </AppButton>
       </View>
 
-      <FlatList
-        data={offers}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <View style={styles.card}>
-            <View style={styles.cardTop}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle}>{item.title}</Text>
-                <Text style={styles.cardDesc} numberOfLines={2}>{item.customer_description}</Text>
-              </View>
-              <Switch
-                value={item.is_active}
-                onValueChange={() => toggleOfferStatus(item.id, item.is_active)}
-                trackColor={{ false: '#333', true: '#D4AF37' }}
-              />
-            </View>
-            <View style={styles.cardFooter}>
-              <Text style={styles.cardDate}>من: {item.starts_at.split('T')[0]} إلى: {item.ends_at.split('T')[0]}</Text>
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{item.rule?.type === 'free_inspection' ? 'فحص مجاني' : 'خصم خاص'}</Text>
-              </View>
-            </View>
+      <View style={[styles.heroCard, { backgroundColor: colors.primary, borderColor: colors.primaryDark }]}>
+        <View style={styles.heroCopy}>
+          <View style={styles.heroLabelRow}>
+            <ShieldCheck color={colors.accent} size={17} />
+            <Text style={[styles.heroLabel, { color: colors.accent }]}>مركز القيادة</Text>
           </View>
-        )}
-        ListEmptyComponent={<Text style={styles.emptyText}>لا توجد عروض حالياً</Text>}
-      />
-
-      <Modal visible={showModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>إنشاء عرض توجيهي وصوري جديد</Text>
-              <AppButton onPress={() => setShowModal(false)}>
-                <X size={22} color="#fff" />
-              </AppButton>
-            </View>
-
-            <ScrollView
-              contentContainerStyle={{ paddingBottom: 30 }}
-              scrollEventThrottle={16}
-              onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)}
-            >
-              <Text style={styles.sectionHeader}>القسم 1: معلومات العرض والصورة</Text>
-
-              <Text style={styles.label}>عنوان العرض</Text>
-              <TextInput
-                underlineColorAndroid="transparent" style={styles.input} value={title} onChangeText={setTitle} placeholder="مثال: عرض صيانة المكيفات الصيفي" placeholderTextColor="#666" />
-
-              <Text style={styles.label}>رابط صورة البانر (Image URL)</Text>
-              <TextInput
-                underlineColorAndroid="transparent" style={styles.input} value={imageUrl} onChangeText={setImageUrl} placeholder="https://example.com/banner.jpg" placeholderTextColor="#666" />
-
-              <Text style={styles.label}>وصف العرض للزبون</Text>
-              <TextInput
-                underlineColorAndroid="transparent" style={[styles.input, { height: 80 }]} value={customerDesc} onChangeText={setCustomerDesc} placeholder="وصف يظهر للزبون..." placeholderTextColor="#666" multiline maxLength={500} textAlignVertical="top" />
-
-              <Text style={styles.label}>وصف العرض للفني</Text>
-              <TextInput
-                underlineColorAndroid="transparent" style={[styles.input, { height: 80 }]} value={techDesc} onChangeText={setTechDesc} placeholder="تعليمات خاصة للفني..." placeholderTextColor="#666" multiline maxLength={500} textAlignVertical="top" />
-
-              <Text style={styles.sectionHeader}>القسم 2: قاعدة العرض (منطق السيرفر)</Text>
-              <Text style={styles.label}>نوع العرض</Text>
-              <View style={styles.row}>
-                {['free_inspection', 'percent_discount', 'fixed_discount'].map((type) => (
-                  <AppButton
-                    key={type}
-                    style={[styles.typeChip, ruleType === type && styles.typeChipActive]}
-                    onPress={() => setRuleType(type)}
-                  >
-                    <Text style={[styles.typeChipText, ruleType === type && { color: '#0D0D0D' }]}>
-                      {type === 'free_inspection' ? 'فحص مجاني' : type === 'percent_discount' ? 'نسبة خصم' : 'مبلغ ثابت'}
-                    </Text>
-                  </AppButton>
-                ))}
-              </View>
-
-              <AppButton style={styles.submitBtn} onPress={handleCreateOffer} disabled={submitting}>
-                {submitting ? <ActivityIndicator color="#0D0D0D" /> : <Text style={styles.submitBtnText}>حفظ وتفعيل العرض</Text>}
-              </AppButton>
-            </ScrollView>
-          </View>
+          <Text style={[styles.heroTitle, { color: '#FFFFFF' }]}>كل ما يهمك عن التطبيق أمامك</Text>
+          <Text style={[styles.heroText, { color: 'rgba(255,255,255,0.78)' }]}>تابع الطلبات، الحسابات، العروض والعمليات المالية بسرعة ووضوح.</Text>
         </View>
-      </Modal>
-    </View>
+        <View style={[styles.heroMark, { borderColor: 'rgba(255,255,255,0.45)' }]}><Text style={[styles.heroMarkText, { color: '#FFFFFF' }]}>F</Text></View>
+      </View>
+
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>نظرة سريعة</Text>
+        <Text style={[styles.sectionHint, { color: colors.subtext }]}>تحديث مباشر</Text>
+      </View>
+      <View style={styles.statsGrid}>
+        <StatCard icon={<Users color="#8AB4FF" size={20} />} value={stats.customers} label="الزبائن" colors={colors} onPress={() => go('/admin/users')} />
+        <StatCard icon={<Wrench color="#72D59B" size={20} />} value={stats.technicians} label="الفنيون" colors={colors} onPress={() => go('/admin/users')} />
+        <StatCard icon={<ClipboardList color="#B5A4FF" size={20} />} value={stats.orders} label="كل الطلبات" colors={colors} onPress={() => go('/(tabs)/orders')} />
+        <StatCard icon={<TrendingUp color={colors.accent} size={20} />} value={stats.activeOrders} label="طلبات نشطة" colors={colors} onPress={() => go('/(tabs)/orders')} />
+      </View>
+
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>الوصول السريع</Text>
+        <Text style={[styles.sectionHint, { color: colors.subtext }]}>إدارة كاملة</Text>
+      </View>
+      <View style={styles.actionsGrid}>
+        <ActionCard icon={<Users color={colors.accent} size={22} />} title="المستخدمون" hint="حسابات وصلاحيات" colors={colors} onPress={() => go('/admin/users')} />
+        <ActionCard icon={<Store color="#B5A4FF" size={22} />} title="الوكلاء" hint={`${stats.agents} حسابات`} colors={colors} onPress={() => go('/admin/agents')} />
+        <ActionCard icon={<Tag color="#72D59B" size={22} />} title="العروض" hint="خصومات وحملات" colors={colors} onPress={() => go('/admin/offers')} />
+        <ActionCard icon={<ListChecks color="#8AB4FF" size={22} />} title="الخدمات" hint="التصنيفات والأسعار" colors={colors} onPress={() => go('/admin/services')} />
+        <ActionCard icon={<DollarSign color={colors.accent} size={22} />} title="المالية" hint={formatCurrency(stats.commission)} colors={colors} onPress={() => go('/admin/financials')} />
+        <ActionCard icon={<Settings color="#A8B2C5" size={22} />} title="الإعدادات" hint="الضمان والمعاينة" colors={colors} onPress={() => go('/admin/support-config')} />
+      </View>
+
+      <View style={styles.alertsRow}>
+        <AppButton style={[styles.alertCard, { backgroundColor: colors.cardBg, borderColor: stats.disputes > 0 ? '#6B2A2A' : colors.border }]} onPress={() => go('/admin/disputes')}>
+          <View style={[styles.alertIcon, { backgroundColor: stats.disputes > 0 ? '#4A1D24' : '#252118' }]}><AlertTriangle color={stats.disputes > 0 ? colors.error : colors.accent} size={19} /></View>
+          <View style={styles.alertCopy}><Text style={[styles.alertValue, { color: colors.text }]}>{stats.disputes}</Text><Text style={[styles.alertLabel, { color: colors.subtext }]}>نزاعات مفتوحة</Text></View>
+          <ArrowLeft color={colors.subtext} size={18} />
+        </AppButton>
+        <AppButton style={[styles.alertCard, { backgroundColor: colors.cardBg, borderColor: stats.pendingTechnicians > 0 ? '#5A481C' : colors.border }]} onPress={() => go('/admin/users')}>
+          <View style={[styles.alertIcon, { backgroundColor: '#2D2818' }]}><Wrench color={colors.accent} size={19} /></View>
+          <View style={styles.alertCopy}><Text style={[styles.alertValue, { color: colors.text }]}>{stats.pendingTechnicians}</Text><Text style={[styles.alertLabel, { color: colors.subtext }]}>فنيون بانتظار التوثيق</Text></View>
+          <ArrowLeft color={colors.subtext} size={18} />
+        </AppButton>
+      </View>
+
+      <AppButton style={[styles.offerBanner, { backgroundColor: colors.primaryLight, borderColor: colors.border }]} onPress={() => go('/admin/offers')}>
+        <View style={[styles.offerIcon, { backgroundColor: colors.primary }]}><Gift color="#FFFFFF" size={22} /></View>
+        <View style={styles.offerCopy}><Text style={[styles.offerTitle, { color: colors.text }]}>أنشئ عرضًا جديدًا</Text><Text style={[styles.offerText, { color: colors.subtext }]}>وصل عروضك للزبائن والفنيين</Text></View>
+        <ArrowLeft color={colors.primary} size={22} />
+      </AppButton>
+    </ScrollView>
   );
 }
 
+function StatCard({ icon, value, label, colors, onPress }: { icon: React.ReactNode; value: number; label: string; colors: ReturnType<typeof useTheme>['colors']; onPress: () => void }) {
+  return <AppButton style={[styles.statCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={onPress}><View style={styles.statIcon}>{icon}</View><Text style={[styles.statValue, { color: colors.text }]}>{value}</Text><Text style={[styles.statLabel, { color: colors.subtext }]}>{label}</Text></AppButton>;
+}
+
+function ActionCard({ icon, title, hint, colors, onPress }: { icon: React.ReactNode; title: string; hint: string; colors: ReturnType<typeof useTheme>['colors']; onPress: () => void }) {
+  return <AppButton style={[styles.actionCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={onPress}><View style={styles.actionIcon}>{icon}</View><Text style={[styles.actionTitle, { color: colors.text }]}>{title}</Text><Text style={[styles.actionHint, { color: colors.subtext }]} numberOfLines={1}>{hint}</Text></AppButton>;
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, backgroundColor: '#0D0D0D' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0D0D0D' },
-  header: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  title: { fontSize: 18, fontFamily: 'Cairo-Bold', color: '#fff', textAlign: 'right' },
-  addBtn: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, backgroundColor: '#D4AF37', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
-  addBtnText: { color: '#0D0D0D', fontFamily: 'Cairo-Bold', fontSize: 13 },
-  card: { backgroundColor: '#1A1A1A', borderWidth: 1, borderColor: '#D4AF37', borderRadius: 14, padding: 14, marginBottom: 12 },
-  cardTop: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
-  cardTitle: { fontSize: 16, fontFamily: 'Cairo-Bold', color: '#fff', textAlign: 'right' },
-  cardDesc: { fontSize: 12, fontFamily: 'Cairo-Regular', color: '#aaa', textAlign: 'right', marginTop: 2 },
-  cardFooter: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#333', paddingTop: 8 },
-  cardDate: { fontSize: 11, fontFamily: 'Cairo-Regular', color: '#888', textAlign: 'right' },
-  badge: { backgroundColor: '#D4AF3720', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
-  badgeText: { color: '#D4AF37', fontSize: 11, fontFamily: 'Cairo-Bold' },
-  emptyText: { textAlign: 'center', color: '#888', marginTop: 40, fontFamily: 'Cairo-Regular' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: '#141414', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: '90%', borderWidth: 1, borderColor: '#D4AF37' },
-  modalHeader: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  modalTitle: { fontSize: 18, fontFamily: 'Cairo-Bold', color: '#fff', textAlign: 'right' },
-  sectionHeader: { fontSize: 14, fontFamily: 'Cairo-Bold', color: '#D4AF37', marginTop: 12, marginBottom: 8, textAlign: 'right' },
-  label: { fontSize: 12, fontFamily: 'Cairo-Medium', color: '#ccc', textAlign: 'right', marginBottom: 4, marginTop: 8 },
-  input: { backgroundColor: '#1F1F1F', borderWidth: 1, borderColor: '#333', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: '#fff', fontFamily: 'Cairo-Regular', fontSize: 13, textAlign: 'right' },
-  row: { flexDirection: 'row-reverse', gap: 8, marginVertical: 4 },
-  typeChip: { flex: 1, paddingVertical: 8, backgroundColor: '#1F1F1F', borderWidth: 1, borderColor: '#333', borderRadius: 8, alignItems: 'center' },
-  typeChipActive: { backgroundColor: '#D4AF37', borderColor: '#D4AF37' },
-  typeChipText: { fontFamily: 'Cairo-Medium', fontSize: 12, color: '#fff' },
-  submitBtn: { backgroundColor: '#D4AF37', borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 20 },
-  submitBtnText: { color: '#0D0D0D', fontFamily: 'Cairo-Bold', fontSize: 15 },
+  container: { flex: 1 },
+  content: { padding: 18, paddingTop: 24, paddingBottom: 42, gap: 16 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loadingText: { fontFamily: 'Cairo-Medium', marginTop: 12 },
+  topBar: { flexDirection: 'row-reverse', alignItems: 'flex-start', justifyContent: 'space-between' },
+  eyebrow: { fontFamily: 'Cairo-Bold', fontSize: 13, textAlign: 'right' },
+  greeting: { fontFamily: 'Cairo-Bold', fontSize: 24, textAlign: 'right', marginTop: 2 },
+  subtitle: { fontFamily: 'Cairo-Regular', fontSize: 12, textAlign: 'right', marginTop: 2 },
+  bellButton: { width: 46, height: 46, borderRadius: 15, borderWidth: 1, position: 'relative' },
+  notificationDot: { position: 'absolute', top: 9, right: 9, width: 7, height: 7, borderRadius: 4 },
+  heroCard: { minHeight: 145, borderRadius: 22, borderWidth: 1, padding: 20, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
+  heroCopy: { flex: 1, alignItems: 'flex-end' },
+  heroLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  heroLabel: { fontFamily: 'Cairo-Bold', fontSize: 12 },
+  heroTitle: { color: '#FFFFFF', fontFamily: 'Cairo-Bold', fontSize: 20, textAlign: 'right', marginTop: 8 },
+  heroText: { fontFamily: 'Cairo-Regular', fontSize: 12, lineHeight: 21, textAlign: 'right', marginTop: 4 },
+  heroMark: { width: 70, height: 70, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginRight: 14, transform: [{ rotate: '-8deg' }] },
+  heroMarkText: { fontFamily: 'Cairo-Bold', fontSize: 48 },
+  sectionHeader: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+  sectionTitle: { fontFamily: 'Cairo-Bold', fontSize: 17, textAlign: 'right' },
+  sectionHint: { fontFamily: 'Cairo-Regular', fontSize: 11 },
+  statsGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10 },
+  statCard: { width: '48%', minHeight: 112, borderRadius: 17, borderWidth: 1, padding: 13, alignItems: 'flex-end' },
+  statIcon: { alignSelf: 'flex-start', marginBottom: 6 },
+  statValue: { fontFamily: 'Cairo-Bold', fontSize: 23, textAlign: 'right' },
+  statLabel: { fontFamily: 'Cairo-Regular', fontSize: 12, textAlign: 'right' },
+  actionsGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10 },
+  actionCard: { width: '31.5%', minHeight: 112, borderRadius: 16, borderWidth: 1, padding: 11, alignItems: 'flex-end' },
+  actionIcon: { alignSelf: 'flex-start', marginBottom: 10 },
+  actionTitle: { fontFamily: 'Cairo-Bold', fontSize: 13, textAlign: 'right' },
+  actionHint: { fontFamily: 'Cairo-Regular', fontSize: 10, textAlign: 'right', marginTop: 2 },
+  alertsRow: { flexDirection: 'row-reverse', gap: 10 },
+  alertCard: { flex: 1, minHeight: 76, borderRadius: 16, borderWidth: 1, padding: 11, flexDirection: 'row-reverse', alignItems: 'center', gap: 9 },
+  alertIcon: { width: 35, height: 35, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  alertCopy: { flex: 1, alignItems: 'flex-end' },
+  alertValue: { fontFamily: 'Cairo-Bold', fontSize: 17 },
+  alertLabel: { fontFamily: 'Cairo-Regular', fontSize: 10, textAlign: 'right' },
+  offerBanner: { minHeight: 72, borderRadius: 18, borderWidth: 1, padding: 14, flexDirection: 'row-reverse', alignItems: 'center', gap: 11 },
+  offerIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  offerCopy: { flex: 1, alignItems: 'flex-end' },
+  offerTitle: { fontFamily: 'Cairo-Bold', fontSize: 15, textAlign: 'right' },
+  offerText: { fontFamily: 'Cairo-Regular', fontSize: 11, textAlign: 'right' },
 });
