@@ -1,170 +1,213 @@
+import { useMemo, useRef, useState } from 'react';
 import { Tabs, Redirect } from 'expo-router';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
-import { ActivityIndicator, View, Platform } from 'react-native';
+import {
+  ActivityIndicator,
+  View,
+  Platform,
+  StyleSheet,
+  Animated,
+  PanResponder,
+} from 'react-native';
 import { Home, ClipboardList, User, Wallet, LayoutDashboard, LifeBuoy } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppTour } from '@/components/onboarding/AppTour';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const TAB_HEIGHT_KEY = 'fanek.tab_bar_height';
+const MIN_H = 58;
+const MAX_H = 88;
+const DEFAULT_H = 68;
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const auth = useAuth();
   const theme = useTheme();
 
-  // قراءة آمنة للبيانات لتجنب الانهيار
   const session = auth?.session;
   const profile = auth?.profile;
   const loading = auth?.loading;
   const colors = theme?.colors;
-  const glassMode = theme?.glassMode;
-  const mode = theme?.mode;
 
-  // 1. أثناء التحميل الأولي
+  const [barHeight, setBarHeight] = useState(DEFAULT_H);
+  const heightRef = useRef(DEFAULT_H);
+  const startH = useRef(DEFAULT_H);
+
+  useMemo(() => {
+    AsyncStorage.getItem(TAB_HEIGHT_KEY)
+      .then((v) => {
+        const n = Number(v);
+        if (n >= MIN_H && n <= MAX_H) {
+          heightRef.current = n;
+          setBarHeight(n);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 4,
+      onPanResponderGrant: () => {
+        startH.current = heightRef.current;
+      },
+      onPanResponderMove: (_, g) => {
+        // سحب لأعلى يزيد الارتفاع
+        const next = Math.min(MAX_H, Math.max(MIN_H, startH.current - g.dy * 0.35));
+        heightRef.current = next;
+        setBarHeight(next);
+      },
+      onPanResponderRelease: () => {
+        AsyncStorage.setItem(TAB_HEIGHT_KEY, String(Math.round(heightRef.current))).catch(() => {});
+      },
+    })
+  ).current;
+
   if (loading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors?.bg || '#ffffff' }}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors?.bg || '#0A0E17' }}>
         <ActivityIndicator size="large" color={colors?.primary || '#2563eb'} />
       </View>
     );
   }
 
-  // 2. إذا لا توجد جلسة، التوجيه لصفحة الدخول
   if (!session) {
     return <Redirect href="/(auth)" />;
   }
 
-  // تحديد نوع الحساب بأمان
   const role = (profile?.role || 'customer').toLowerCase();
+  const ALL_TAB_NAMES = ['index', 'orders', 'wallet-tab', 'support-tab', 'profile'];
 
-  // قائمة جميع الصفحات الموجودة في مجلد (tabs)
-  const ALL_TAB_NAMES = [
-    'index', 
-    'orders',
-    'wallet-tab',
-    'support-tab',
-    'profile'
-  ];
-
-  // دالة تحديد خيارات كل شاشة بناءً على الدور
   const getTabConfig = (name: string) => {
     if (role === 'technician') {
       switch (name) {
-        case 'index': return { title: 'الرئيسية', icon: Home, show: true };
-        case 'orders': return { title: 'الطلبات', icon: ClipboardList, show: true };
-        case 'wallet-tab': return { title: 'المحفظة', icon: Wallet, show: true };
-        case 'support-tab': return { title: 'الدعم', icon: LifeBuoy, show: true };
-        case 'profile': return { title: 'حسابي', icon: User, show: true };
+        case 'index':
+          return { title: 'الرئيسية', icon: Home, show: true };
+        case 'orders':
+          return { title: 'الطلبات', icon: ClipboardList, show: true };
+        case 'wallet-tab':
+          return { title: 'المحفظة', icon: Wallet, show: true };
+        case 'support-tab':
+          return { title: 'الدعم', icon: LifeBuoy, show: true };
+        case 'profile':
+          return { title: 'حسابي', icon: User, show: true };
       }
     } else if (role === 'admin') {
       switch (name) {
-        case 'index': return { title: 'الرئيسية', icon: LayoutDashboard, show: true };
-        case 'orders': return { title: 'الطلبات', icon: ClipboardList, show: true };
-        case 'support-tab': return { title: 'الدعم', icon: LifeBuoy, show: true };
-        case 'profile': return { title: 'حسابي', icon: User, show: true };
+        case 'index':
+          return { title: 'لوحة التحكم', icon: LayoutDashboard, show: true };
+        case 'orders':
+          return { title: 'الطلبات', icon: ClipboardList, show: true };
+        case 'support-tab':
+          return { title: 'الدعم', icon: LifeBuoy, show: true };
+        case 'profile':
+          return { title: 'حسابي', icon: User, show: true };
       }
     } else if (role === 'agent') {
       switch (name) {
-        case 'index': return { title: 'الرئيسية', icon: Home, show: true };
-        case 'support-tab': return { title: 'الدعم', icon: LifeBuoy, show: true };
-        case 'profile': return { title: 'حسابي', icon: User, show: true };
+        case 'index':
+          return { title: 'الرئيسية', icon: Home, show: true };
+        case 'support-tab':
+          return { title: 'الدعم', icon: LifeBuoy, show: true };
+        case 'profile':
+          return { title: 'حسابي', icon: User, show: true };
       }
     } else {
-      // حساب الزبون الافتراضي
       switch (name) {
-        case 'index': return { title: 'الرئيسية', icon: Home, show: true };
-        case 'orders': return { title: 'طلباتي', icon: ClipboardList, show: true };
-        case 'support-tab': return { title: 'الدعم', icon: LifeBuoy, show: true };
-        case 'profile': return { title: 'حسابي', icon: User, show: true };
+        case 'index':
+          return { title: 'الرئيسية', icon: Home, show: true };
+        case 'orders':
+          return { title: 'طلباتي', icon: ClipboardList, show: true };
+        case 'support-tab':
+          return { title: 'الدعم', icon: LifeBuoy, show: true };
+        case 'profile':
+          return { title: 'حسابي', icon: User, show: true };
       }
     }
     return { title: '', icon: Home, show: false };
   };
 
-  // حساب المساحة السفلية الآمنة لمنع التداخل مع أزرار الهاتف
-  const bottomPadding = Math.max(insets.bottom, Platform.OS === 'android' ? 10 : 8);
-  const calculatedHeight = 56 + bottomPadding;
+  const bottomPad = Math.max(insets.bottom, 8);
+  const totalH = barHeight + bottomPad;
 
   return (
-    <>
-      <AppTour />
-      <Tabs
-        screenOptions={{
-          headerShown: false,
-          tabBarActiveTintColor: colors?.primary || '#2563eb',
-          tabBarInactiveTintColor: colors?.subtext || '#6b7280',
-          tabBarLabelStyle: {
-            fontFamily: 'Cairo-Medium',
-            fontSize: 11,
-            paddingBottom: 2,
-          },
-          tabBarStyle: {
-            backgroundColor: glassMode
-              ? mode === 'dark'
-                ? 'rgba(19, 27, 46, 0.72)'
-                : 'rgba(255, 255, 255, 0.72)'
-              : colors?.tabBarBg || '#ffffff',
-            borderTopColor: glassMode
-              ? mode === 'dark'
-                ? 'rgba(255,255,255,0.12)'
-                : 'rgba(255,255,255,0.35)'
-              : colors?.tabBarBorder || '#e5e7eb',
-            borderTopWidth: 1,
-            paddingBottom: bottomPadding,
-            paddingTop: 6,
-            height: calculatedHeight,
-            // @ts-expect-error web backdrop
-            backdropFilter: glassMode ? 'blur(20px)' : undefined,
-            // @ts-expect-error web backdrop
-            WebkitBackdropFilter: glassMode ? 'blur(20px)' : undefined,
-            ...(glassMode
-              ? { position: 'absolute' as const, left: 0, right: 0, bottom: 0, elevation: 0 }
-              : {}),
-          },
-          tabBarBackground: glassMode
-            ? () => (
-                <View
-                  pointerEvents="none"
-                  style={{
-                    flex: 1,
-                    backgroundColor:
-                      mode === 'dark'
-                        ? 'rgba(19, 27, 46, 0.55)'
-                        : 'rgba(255, 255, 255, 0.55)',
-                  }}
-                />
-              )
-            : undefined,
-        }}
-      >
-        {ALL_TAB_NAMES.map((name) => {
-          const config = getTabConfig(name);
-          const IconComponent = config.icon;
-
-          // إخفاء الشاشات التي لا تنتمي لنوع الحساب الحالي
-          if (!config.show) {
-            return (
-              <Tabs.Screen
-                key={name}
-                name={name}
-                options={{ href: null }}
-              />
-            );
-          }
-
-          return (
-            <Tabs.Screen
-              key={name}
-              name={name}
-              options={{
-                title: config.title,
-                tabBarIcon: ({ color, size }: { color: string; size: number }) => (
-                  <IconComponent color={color} size={size} />
-                ),
-              }}
-            />
-          );
-        })}
-      </Tabs>
-    </>
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors?.primary || '#2563eb',
+        tabBarInactiveTintColor: colors?.subtext || '#6b7280',
+        tabBarLabelStyle: {
+          fontFamily: 'Cairo-Medium',
+          fontSize: 11,
+          marginBottom: 2,
+        },
+        tabBarStyle: {
+          position: 'absolute',
+          left: 14,
+          right: 14,
+          bottom: Math.max(insets.bottom, 10),
+          height: barHeight,
+          borderRadius: 22,
+          backgroundColor: colors?.tabBarBg || '#131B2E',
+          borderTopWidth: 0,
+          borderWidth: 1,
+          borderColor: colors?.border || '#1E293B',
+          paddingBottom: 6,
+          paddingTop: 6,
+          elevation: 12,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.18,
+          shadowRadius: 12,
+        },
+        tabBarBackground: () => (
+          <View style={StyleSheet.absoluteFill} {...pan.panHandlers}>
+            {/* مقبض السحب لتعديل الارتفاع */}
+            <View style={styles.dragHandle}>
+              <View style={[styles.dragPill, { backgroundColor: colors?.border || '#64748b' }]} />
+            </View>
+          </View>
+        ),
+        sceneContainerStyle: {
+          paddingBottom: totalH + 12,
+        },
+      }}
+    >
+      {ALL_TAB_NAMES.map((name) => {
+        const config = getTabConfig(name);
+        const IconComponent = config.icon;
+        if (!config.show) {
+          return <Tabs.Screen key={name} name={name} options={{ href: null }} />;
+        }
+        return (
+          <Tabs.Screen
+            key={name}
+            name={name}
+            options={{
+              title: config.title,
+              tabBarIcon: ({ color, size }) => <IconComponent color={color} size={size} />,
+            }}
+          />
+        );
+      })}
+    </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  dragHandle: {
+    position: 'absolute',
+    top: 4,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  dragPill: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    opacity: 0.7,
+  },
+});

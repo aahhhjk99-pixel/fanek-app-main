@@ -28,6 +28,9 @@ export default function TechnicianHome() {
   const [offers, setOffers] = useState<Offer[]>([]);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [acceptingOrderId, setAcceptingOrderId] = useState<string | null>(null);
+  const [agentCode, setAgentCode] = useState<string | null>(null);
+  const [codeLoading, setCodeLoading] = useState(false);
+
 
   const effectiveBalance = wallet?.balance ?? 0;
   const isBlocked = effectiveBalance <= 0;
@@ -167,6 +170,30 @@ export default function TechnicianHome() {
   };
 
   const isAvailable = profile?.technician_status === 'available';
+
+  const requestAgentCode = async () => {
+    if (!profile?.id) return;
+    setCodeLoading(true);
+    try {
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      const expires = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          agent_topup_code: code,
+          agent_topup_code_expires: expires,
+        } as any)
+        .eq('id', profile.id);
+      if (error) throw error;
+      setAgentCode(code);
+      Alert.alert('رمز الشحن', `أعطِ هذا الرمز للوكيل خلال 15 دقيقة:\n${code}`);
+    } catch (e: any) {
+      Alert.alert('تعذر إنشاء الرمز', e.message || 'حاول لاحقاً');
+    } finally {
+      setCodeLoading(false);
+    }
+  };
+
   const visibleOffers = offers.filter((offer) => (
     !offer.service_categories?.length || !profile?.specialty || offer.service_categories.includes(profile.specialty)
   ));
@@ -204,22 +231,51 @@ export default function TechnicianHome() {
           </View>
         </View>
         <AppButton
-          style={[styles.statusToggle, isAvailable ? styles.statusAvailable : styles.statusOffline]}
           onPress={handleToggleStatus}
           loading={statusUpdating}
-          variant="secondary"
           accessibilityLabel={isAvailable ? 'تغيير الحالة إلى غير متصل' : 'تغيير الحالة إلى متاح'}
+          style={[
+            styles.statusToggleBtn,
+            {
+              backgroundColor: isAvailable ? '#16a34a' : '#475569',
+            },
+          ]}
         >
-          <View style={[styles.statusDot, { backgroundColor: isAvailable ? '#22c55e' : colors.statusDot }]} />
-          <Text style={[styles.statusText, { color: colors.text }]}>
-            {isAvailable ? '🟢 متاح' : '⚫ غير متصل'}
-          </Text>
+          <View style={styles.statusToggleInner}>
+            <View style={[styles.statusKnob, { alignSelf: isAvailable ? 'flex-start' : 'flex-end', backgroundColor: '#fff' }]} />
+            <Text style={styles.statusToggleLabel}>
+              {statusUpdating ? '...' : isAvailable ? 'متاح لاستقبال الطلبات' : 'غير متصل — اضغط للتفعيل'}
+            </Text>
+          </View>
         </AppButton>
       </View>
 
       <ScrollView
         contentContainerStyle={styles.body}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+
+        <View style={[styles.agentCodeCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+          <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 8 }]}>شحن عبر الوكيل</Text>
+          <Text style={{ fontFamily: 'Cairo-Regular', fontSize: 12, color: colors.subtext, textAlign: 'right', marginBottom: 10, lineHeight: 20 }}>
+            أنشئ رمزاً مؤقتاً وأعطِه للوكيل مع رقم هاتفك لإتمام شحن المحفظة.
+          </Text>
+          {agentCode ? (
+            <Text style={{ fontFamily: 'Cairo-Bold', fontSize: 22, color: colors.primary, textAlign: 'center', letterSpacing: 4, marginBottom: 10 }}>
+              {agentCode}
+            </Text>
+          ) : null}
+          <AppButton
+            variant="primary"
+            loading={codeLoading}
+            onPress={requestAgentCode}
+            style={{ borderRadius: 14, paddingVertical: 12, alignItems: 'center' }}
+          >
+            <Text style={{ color: '#fff', fontFamily: 'Cairo-Bold', fontSize: 14 }}>
+              {agentCode ? 'إنشاء رمز جديد' : 'إنشاء رمز شحن للوكيل'}
+            </Text>
+          </AppButton>
+        </View>
+}
       >
         {/* عروض والبانرات المتحركة والصورية الخاصة بالفنيين */}
         <View style={styles.sectionHeaderRow}>
@@ -381,6 +437,7 @@ export default function TechnicianHome() {
 }
 
 const styles = StyleSheet.create({
+  agentCodeCard: { borderRadius: 16, borderWidth: 1, padding: 14, marginBottom: 14 },
   container: { flex: 1 },
   header: { paddingTop: 50, paddingBottom: 16, paddingHorizontal: 16, borderBottomWidth: 1 },
   headerTop: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
@@ -389,6 +446,31 @@ const styles = StyleSheet.create({
   brandText: { fontFamily: 'Cairo-Bold', fontSize: 12 },
   greeting: { fontFamily: 'Cairo-Regular', fontSize: 14, textAlign: 'right' },
   userName: { fontFamily: 'Cairo-Bold', fontSize: 20, textAlign: 'right' },
+  statusToggleBtn: {
+    borderRadius: 28,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
+    minWidth: 220,
+    alignSelf: 'flex-start',
+  },
+  statusToggleInner: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  statusKnob: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+  },
+  statusToggleLabel: {
+    color: '#fff',
+    fontFamily: 'Cairo-Bold',
+    fontSize: 13,
+    flexShrink: 1,
+  },
   statusToggle: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, alignSelf: 'flex-start' },
   statusAvailable: { backgroundColor: '#dcfce7' },
   statusOffline: { backgroundColor: '#f3f4f6' },
