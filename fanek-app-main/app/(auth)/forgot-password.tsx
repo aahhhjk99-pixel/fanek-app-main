@@ -13,8 +13,9 @@ import { AppButton } from '@/components/AppButton';
 import { AppInput } from '@/components/AppInput';
 import { useTheme } from '@/lib/theme-context';
 import { useToast } from '@/lib/toast';
-import { isValidLibyaPhone, normalizeLibyaPhone } from '@/lib/phone';
+import { isValidLibyaPhone, normalizeLibyaPhone, getAuthEmailForPhone } from '@/lib/phone';
 import { WHATSAPP_NUMBER, BRAND_NAME } from '@/lib/constants';
+import { supabase } from '@/lib/supabase';
 
 export default function ForgotPasswordScreen() {
   const { colors } = useTheme();
@@ -28,6 +29,11 @@ export default function ForgotPasswordScreen() {
       return;
     }
     const normalized = normalizeLibyaPhone(clean);
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(getAuthEmailForPhone(normalized));
+    if (resetError) {
+      show('تعذر إرسال رابط الاستعادة. تحقق من الرقم أو تواصل مع الدعم عبر واتساب.', 'error');
+      return;
+    }
     const msg = encodeURIComponent(
       `السلام عليكم، أحتاج استعادة كلمة مرور حسابي في ${BRAND_NAME}.\nرقم الهاتف: ${normalized}`
     );
