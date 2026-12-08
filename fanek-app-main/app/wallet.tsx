@@ -222,8 +222,10 @@ export default function WalletScreen() {
                 </AppButton>
               ))}
             </View>
-            <TextInput style={[styles.rechargeInput, { color: colors.text, borderColor: colors.border }]} value={voucherValue} onChangeText={setVoucherValue} placeholder="قيمة الكرت" placeholderTextColor={colors.subtext} keyboardType="decimal-pad" />
-            <TextInput style={[styles.rechargeInput, { color: colors.text, borderColor: colors.border }]} value={voucherCode} onChangeText={setVoucherCode} placeholder="كود التعبئة" placeholderTextColor={colors.subtext} keyboardType="number-pad" />
+            <TextInput
+                underlineColorAndroid="transparent" style={[styles.rechargeInput, { color: colors.text, borderColor: colors.border }]} value={voucherValue} onChangeText={setVoucherValue} placeholder="قيمة الكرت" placeholderTextColor={colors.subtext} keyboardType="decimal-pad" />
+            <TextInput
+                underlineColorAndroid="transparent" style={[styles.rechargeInput, { color: colors.text, borderColor: colors.border }]} value={voucherCode} onChangeText={setVoucherCode} placeholder="كود التعبئة" placeholderTextColor={colors.subtext} keyboardType="number-pad" />
             <AppButton onPress={handleSubmitRecharge} loading={submitting} style={[styles.submitRecharge, { backgroundColor: colors.primary }, submitting && { opacity: 0.65 }]} variant="primary" accessibilityLabel="إرسال طلب التعبئة للمراجعة">
               <><Send color="#fff" size={17} /><Text style={styles.rechargeBtnText}>إرسال للمراجعة</Text></>
             </AppButton>

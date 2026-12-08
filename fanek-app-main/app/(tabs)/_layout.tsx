@@ -28,6 +28,7 @@ export default function TabLayout() {
   const profile = auth?.profile;
   const loading = auth?.loading;
   const colors = theme?.colors;
+  const liquidGlass = !!(theme as any)?.liquidGlass;
 
   const [barHeight, setBarHeight] = useState(DEFAULT_H);
   const heightRef = useRef(DEFAULT_H);
@@ -149,7 +150,7 @@ export default function TabLayout() {
           bottom: Math.max(insets.bottom, 10),
           height: barHeight,
           borderRadius: 22,
-          backgroundColor: colors?.tabBarBg || '#131B2E',
+          backgroundColor: liquidGlass ? 'rgba(19, 27, 46, 0.72)' : (colors?.tabBarBg || '#131B2E'),
           borderTopWidth: 0,
           borderWidth: 1,
           borderColor: colors?.border || '#1E293B',

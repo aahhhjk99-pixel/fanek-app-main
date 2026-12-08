@@ -268,6 +268,7 @@ export default function CreateRequestScreen() {
             <Text style={[styles.sectionTitle, { color: colors.text }]}>موقعك الحالي</Text>
           </View>
           <TextInput
+                underlineColorAndroid="transparent"
             style={[styles.addressInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
             value={address}
             onChangeText={setAddress}
@@ -281,6 +282,7 @@ export default function CreateRequestScreen() {
         <View style={[styles.section, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
           <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 8 }]}>وصف المشكلة أو العطل (اختياري)</Text>
           <TextInput
+                underlineColorAndroid="transparent"
             style={[styles.descInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
             value={description}
             onChangeText={setDescription}

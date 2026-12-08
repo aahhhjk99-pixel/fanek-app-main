@@ -255,6 +255,7 @@ export default function AdminUsersScreen() {
         <View style={[styles.searchBox, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
           <Search color={colors.subtext} size={18} />
           <TextInput
+                underlineColorAndroid="transparent"
             style={[styles.searchInput, { color: colors.text }]}
             placeholder="بحث بالاسم أو الهاتف..."
             placeholderTextColor={colors.subtext}

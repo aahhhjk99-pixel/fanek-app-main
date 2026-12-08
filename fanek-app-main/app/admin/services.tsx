@@ -302,6 +302,7 @@ export default function AdminServicesScreen() {
             </View>
 
             <TextInput
+                underlineColorAndroid="transparent"
               value={form.name}
               onChangeText={(value) => updateForm('name', value)}
               placeholder="اسم الخدمة *"
@@ -309,6 +310,7 @@ export default function AdminServicesScreen() {
               style={[styles.input, { color: colors.text, borderColor: colors.border }]}
             />
             <TextInput
+                underlineColorAndroid="transparent"
               value={form.category}
               onChangeText={(value) => updateForm('category', value)}
               placeholder="التصنيف *"
@@ -316,6 +318,7 @@ export default function AdminServicesScreen() {
               style={[styles.input, { color: colors.text, borderColor: colors.border }]}
             />
             <TextInput
+                underlineColorAndroid="transparent"
               value={form.name_en}
               onChangeText={(value) => updateForm('name_en', value)}
               placeholder="الاسم التقني / بالإنجليزية"
@@ -323,6 +326,7 @@ export default function AdminServicesScreen() {
               style={[styles.input, { color: colors.text, borderColor: colors.border }]}
             />
             <TextInput
+                underlineColorAndroid="transparent"
               value={form.icon}
               onChangeText={(value) => updateForm('icon', value)}
               placeholder="اسم الأيقونة (مثل wrench)"
@@ -332,6 +336,7 @@ export default function AdminServicesScreen() {
 
             <View style={styles.priceRow}>
               <TextInput
+                underlineColorAndroid="transparent"
                 value={form.price_min}
                 onChangeText={(value) => updateForm('price_min', value)}
                 placeholder="السعر الأدنى"
@@ -340,6 +345,7 @@ export default function AdminServicesScreen() {
                 style={[styles.input, styles.priceInput, { color: colors.text, borderColor: colors.border }]}
               />
               <TextInput
+                underlineColorAndroid="transparent"
                 value={form.price_max}
                 onChangeText={(value) => updateForm('price_max', value)}
                 placeholder="السعر الأعلى"
@@ -350,6 +356,7 @@ export default function AdminServicesScreen() {
             </View>
 
             <TextInput
+                underlineColorAndroid="transparent"
               value={form.description}
               onChangeText={(value) => updateForm('description', value)}
               placeholder="وصف الخدمة"

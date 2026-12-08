@@ -1,41 +1,51 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ChevronRight, Mail, Send } from 'lucide-react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  Linking,
+} from 'react-native';
+import { ChevronRight, MessageCircle } from 'lucide-react-native';
 import { AppButton } from '@/components/AppButton';
-import { supabase } from '@/lib/supabase';
+import { AppInput } from '@/components/AppInput';
 import { useTheme } from '@/lib/theme-context';
 import { useToast } from '@/lib/toast';
+import { isValidLibyaPhone, normalizeLibyaPhone } from '@/lib/phone';
+import { WHATSAPP_NUMBER, BRAND_NAME } from '@/lib/constants';
 
 export default function ForgotPasswordScreen() {
   const { colors } = useTheme();
   const { show } = useToast();
   const [phone, setPhone] = useState('');
-  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async () => {
-    const cleanPhone = phone.trim().replace(/\s+/g, '');
-    if (!cleanPhone) {
-      show('أدخل رقم الهاتف أولاً', 'error');
+  const openWhatsApp = async () => {
+    const clean = phone.trim().replace(/\s+/g, '');
+    if (!clean || !isValidLibyaPhone(clean)) {
+      show('أدخل رقم هاتف ليبي صحيح مرتبط بحسابك', 'error');
       return;
     }
-    setLoading(true);
-    if (!isValidLibyaPhone(cleanPhone)) {
-      show('الرجاء إدخال رقم هاتف ليبي صحيح', 'error');
-      setLoading(false);
-      return;
+    const normalized = normalizeLibyaPhone(clean);
+    const msg = encodeURIComponent(
+      `السلام عليكم، أحتاج استعادة كلمة مرور حسابي في ${BRAND_NAME}.\nرقم الهاتف: ${normalized}`
+    );
+    const wa = WHATSAPP_NUMBER.replace(/[^\d]/g, '') || '218930656956';
+    const url = `https://wa.me/${wa}?text=${msg}`;
+    try {
+      await Linking.openURL(url);
+      show('سيتم فتح واتساب لإكمال الاستعادة مع الدعم', 'success');
+    } catch {
+      show('تعذر فتح واتساب. تأكد أنه مثبت على الجهاز', 'error');
     }
-    const email = getAuthEmailForPhone(cleanPhone);
-    const { error } = await supabase.auth.resetPasswordForEmail(email);
-    if (error) {
-      await supabase.auth.resetPasswordForEmail(`${cleanPhone}@services.ly`);
-    }
-    setLoading(false);
-    show('إذا كان الحساب موجودًا، سيتم إرسال تعليمات الاستعادة إلى وسيلة الاتصال المسجلة.', 'success');
   };
 
   return (
-    <KeyboardAvoidingView style={[styles.container, { backgroundColor: colors.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: colors.bg }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
         <AppButton onPress={() => router.back()} style={styles.backButton} accessibilityLabel="العودة">
           <ChevronRight color={colors.text} size={24} />
@@ -43,17 +53,30 @@ export default function ForgotPasswordScreen() {
         <Text style={[styles.title, { color: colors.text }]}>استعادة كلمة المرور</Text>
         <View style={styles.headerSpacer} />
       </View>
+
       <View style={styles.body}>
-        <View style={[styles.icon, { backgroundColor: colors.primaryLight }]}><Mail color={colors.primary} size={30} /></View>
-        <Text style={[styles.heading, { color: colors.text }]}>هل نسيت كلمة المرور؟</Text>
-        <Text style={[styles.description, { color: colors.subtext }]}>أدخل رقم الهاتف المرتبط بحسابك وسنرسل تعليمات الاستعادة عبر Supabase Auth.</Text>
-        <Text style={[styles.label, { color: colors.text }]}>رقم الهاتف</Text>
-        <View style={[styles.inputWrap, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-          <TextInput value={phone} onChangeText={setPhone} placeholder="091XXXXXXX" placeholderTextColor={colors.subtext} keyboardType="phone-pad" style={[styles.input, { color: colors.text }]} autoCapitalize="none" />
+        <View style={[styles.card, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+          <View style={[styles.icon, { backgroundColor: colors.primaryLight }]}>
+            <MessageCircle color={colors.primary} size={28} />
+          </View>
+          <Text style={[styles.heading, { color: colors.text }]}>الاستعادة عبر واتساب</Text>
+          <Text style={[styles.hint, { color: colors.subtext }]}>
+            أدخل رقم هاتفك المسجّل في الحساب. سنفتح واتساب مع رسالة جاهزة لفريق الدعم لإعادة تعيين كلمة المرور بعد التحقق من هويتك.
+          </Text>
+
+          <Text style={[styles.label, { color: colors.subtext }]}>رقم الهاتف</Text>
+          <AppInput
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="09xxxxxxxx"
+            keyboardType="phone-pad"
+            autoCapitalize="none"
+          />
+
+          <AppButton variant="primary" onPress={openWhatsApp} style={styles.submit}>
+            <Text style={styles.submitText}>فتح واتساب للاستعادة</Text>
+          </AppButton>
         </View>
-        <AppButton onPress={handleSubmit} disabled={loading} style={[styles.submit, { backgroundColor: colors.primary }]}>
-          {loading ? <ActivityIndicator color="#fff" /> : <><Send color="#fff" size={18} /><Text style={styles.submitText}>إرسال تعليمات الاستعادة</Text></>}
-        </AppButton>
       </View>
     </KeyboardAvoidingView>
   );
@@ -61,17 +84,37 @@ export default function ForgotPasswordScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingTop: 50, paddingBottom: 16, paddingHorizontal: 16, borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  header: {
+    paddingTop: 50,
+    paddingBottom: 14,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   backButton: { padding: 4 },
-  headerSpacer: { width: 32 },
-  title: { fontFamily: 'Cairo-Bold', fontSize: 19 },
-  body: { padding: 24, alignItems: 'stretch' },
-  icon: { alignSelf: 'center', width: 68, height: 68, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
-  heading: { fontFamily: 'Cairo-Bold', fontSize: 21, textAlign: 'center' },
-  description: { fontFamily: 'Cairo-Regular', fontSize: 14, lineHeight: 24, textAlign: 'center', marginTop: 8, marginBottom: 28 },
-  label: { fontFamily: 'Cairo-Medium', fontSize: 14, marginBottom: 8, textAlign: 'right' },
-  inputWrap: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14 },
-  input: { fontFamily: 'Cairo-Regular', fontSize: 16, paddingVertical: 13, textAlign: 'left' },
-  submit: { minHeight: 52, borderRadius: 13, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, marginTop: 22 },
-  submitText: { color: '#fff', fontFamily: 'Cairo-Bold', fontSize: 14 },
+  title: { fontFamily: 'Cairo-Bold', fontSize: 18 },
+  headerSpacer: { width: 28 },
+  body: { padding: 20 },
+  card: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 20,
+    alignItems: 'stretch',
+  },
+  icon: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  heading: { fontFamily: 'Cairo-Bold', fontSize: 18, textAlign: 'center', marginBottom: 8 },
+  hint: { fontFamily: 'Cairo-Regular', fontSize: 13, textAlign: 'center', lineHeight: 22, marginBottom: 18 },
+  label: { fontFamily: 'Cairo-Medium', fontSize: 13, textAlign: 'right', marginBottom: 6 },
+  submit: { borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 4 },
+  submitText: { color: '#fff', fontFamily: 'Cairo-Bold', fontSize: 15 },
 });

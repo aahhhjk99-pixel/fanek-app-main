@@ -196,6 +196,7 @@ export default function CertificatesScreen() {
             <View style={styles.inputGroup}>
               <Text style={[styles.label, { color: colors.text }]}>اسم أو عنوان الشهادة</Text>
               <TextInput
+                underlineColorAndroid="transparent"
                 style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.text }]}
                 placeholder="مثال: شهادة صيانة التكييف المعتمدة"
                 placeholderTextColor={colors.subtext}

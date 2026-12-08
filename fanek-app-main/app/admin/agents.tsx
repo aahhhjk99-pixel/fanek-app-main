@@ -280,6 +280,7 @@ export default function AdminAgentsScreen() {
               <View key={f.label} style={{ marginBottom: 10 }}>
                 <Text style={[styles.label, { color: colors.subtext }]}>{f.label}</Text>
                 <TextInput
+                underlineColorAndroid="transparent"
                   style={[styles.input, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
                   value={f.value}
                   onChangeText={f.set}
@@ -346,6 +347,7 @@ export default function AdminAgentsScreen() {
               {fundAgentId === agent.id ? (
                 <View style={{ marginTop: 10, gap: 8 }}>
                   <TextInput
+                underlineColorAndroid="transparent"
                     style={[styles.input, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
                     value={fundAmount}
                     onChangeText={setFundAmount}

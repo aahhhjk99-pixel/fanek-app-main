@@ -323,6 +323,7 @@ export default function WalletTabScreen() {
 
             <Text style={[styles.modalLabel, { color: colors.text }]}>كود التعبئة</Text>
             <TextInput
+                underlineColorAndroid="transparent"
               style={[styles.codeInput, { backgroundColor: colors.bg, color: colors.text, borderColor: colors.border }]}
               value={voucherCode}
               onChangeText={setVoucherCode}

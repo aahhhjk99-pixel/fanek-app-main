@@ -88,6 +88,7 @@ export default function SupportTabScreen() {
           </Text>
 
           <TextInput
+                underlineColorAndroid="transparent"
             style={[styles.aiInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]}
             placeholder="مثال: عندي تسريب مياه تحت حوض المطبخ..."
             placeholderTextColor={colors.subtext}

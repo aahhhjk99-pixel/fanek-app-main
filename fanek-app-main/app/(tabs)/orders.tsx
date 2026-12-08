@@ -11,9 +11,6 @@ import { supabase } from '@/lib/supabase';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS } from '@/lib/constants';
 import { timeAgo } from '@/lib/format';
 import { getServiceIcon } from '@/components/ServiceIcon';
-import { SkeletonOrderRow } from '@/components/ui/Skeleton';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { hapticSelection } from '@/hooks/useHaptics';
 import type { Order } from '@/types/database';
 
 export default function OrdersScreen() {
@@ -153,11 +150,7 @@ export default function OrdersScreen() {
                 { backgroundColor: colors.chipBg, borderColor: colors.border },
                 filter === f.id && { backgroundColor: colors.primary, borderColor: colors.primary }
               ]}
-              onPress={() => {
-                hapticSelection();
-                setFilter(f.id);
-              }}
-              haptic="none"
+              onPress={() => setFilter(f.id)}
               activeOpacity={0.7}
             >
               <Text style={[styles.filterText, { color: colors.chipText }, filter === f.id && { color: colors.chipActiveText }]}>
@@ -173,18 +166,11 @@ export default function OrdersScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadOrders} />}
       >
         {loading ? (
-          <View style={{ paddingTop: 8 }}>
-            <SkeletonOrderRow />
-            <SkeletonOrderRow />
-            <SkeletonOrderRow />
-            <SkeletonOrderRow />
-          </View>
+          <Text style={[styles.emptyText, { color: colors.subtext }]}>جاري التحميل...</Text>
         ) : filteredOrders.length === 0 ? (
-          <EmptyState
-            variant="orders"
-            actionLabel={profile?.role === 'customer' ? 'إنشاء طلب جديد' : undefined}
-            onAction={profile?.role === 'customer' ? () => router.push('/create-request' as any) : undefined}
-          />
+          <View style={styles.emptyBox}>
+            <Text style={[styles.emptyText, { color: colors.subtext }]}>لا توجد طلبات</Text>
+          </View>
         ) : (
           filteredOrders.map((order) => {
             const Icon = getServiceIcon(order.service?.icon || 'wrench');

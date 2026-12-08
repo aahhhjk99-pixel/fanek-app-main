@@ -270,6 +270,7 @@ export default function ChatScreen() {
           <Camera color={sendingImage ? colors.primary : colors.subtext} size={22} />
         </AppButton>
         <TextInput
+                underlineColorAndroid="transparent"
           style={[styles.input, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
           value={input}
           onChangeText={setInput}

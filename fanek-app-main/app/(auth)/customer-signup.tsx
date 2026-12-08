@@ -156,6 +156,7 @@ export default function CustomerSignupScreen() {
         <View style={styles.inputGroup}>
           <Text style={styles.label}>الاسم الكامل</Text>
           <TextInput
+                underlineColorAndroid="transparent"
             style={styles.input}
             value={fullName}
             onChangeText={setFullName}
@@ -169,6 +170,7 @@ export default function CustomerSignupScreen() {
           <View style={styles.phoneInput}>
             <Phone color="#D4AF37" size={20} style={{ marginLeft: 8 }} />
             <TextInput
+                underlineColorAndroid="transparent"
               style={styles.phoneField}
               value={phone}
               onChangeText={setPhone}
@@ -182,6 +184,7 @@ export default function CustomerSignupScreen() {
         <View style={styles.inputGroup}>
           <Text style={styles.label}>كلمة المرور</Text>
           <TextInput
+                underlineColorAndroid="transparent"
             style={styles.input}
             value={password}
             onChangeText={setPassword}

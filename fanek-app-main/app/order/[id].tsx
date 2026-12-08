@@ -636,6 +636,7 @@ export default function OrderDetailScreen() {
             </View>
             <Text style={[styles.modalLabel, { color: colors.subtext }]}>السعر المقترح الجديد (د.ل)</Text>
             <TextInput
+                underlineColorAndroid="transparent"
               style={[styles.textInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder, marginBottom: 12 }]}
               value={newPriceInput}
               onChangeText={setNewPriceInput}
@@ -644,6 +645,7 @@ export default function OrderDetailScreen() {
             />
             <Text style={[styles.modalLabel, { color: colors.subtext }]}>سبب التعديل (إلزامي)</Text>
             <TextInput
+                underlineColorAndroid="transparent"
               style={[styles.disputeInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
               value={priceModReason}
               onChangeText={setPriceModReason}
@@ -674,6 +676,7 @@ export default function OrderDetailScreen() {
             </View>
             <Text style={[styles.modalLabel, { color: colors.subtext }]}>سبب الإلغاء (مطلوب)</Text>
             <TextInput
+                underlineColorAndroid="transparent"
               style={[styles.disputeInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
               value={cancelReason}
               onChangeText={setCancelReason}
@@ -704,6 +707,7 @@ export default function OrderDetailScreen() {
             </View>
             <Text style={[styles.modalLabel, { color: colors.subtext }]}>أجرة العمل (د.ل)</Text>
             <TextInput
+                underlineColorAndroid="transparent"
               style={[styles.textInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder, marginBottom: 12 }]}
               value={laborCost}
               onChangeText={setLaborCost}
@@ -712,6 +716,7 @@ export default function OrderDetailScreen() {
             />
             <Text style={[styles.modalLabel, { color: colors.subtext }]}>قطع الغيار (د.ل)</Text>
             <TextInput
+                underlineColorAndroid="transparent"
               style={[styles.textInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder, marginBottom: 16 }]}
               value={partsCost}
               onChangeText={setPartsCost}
@@ -740,6 +745,7 @@ export default function OrderDetailScreen() {
             </View>
             <Text style={[styles.modalLabel, { color: colors.subtext }]}>سبب الاعتراض (مطلوب)</Text>
             <TextInput
+                underlineColorAndroid="transparent"
               style={[styles.disputeInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
               value={disputeReason}
               onChangeText={setDisputeReason}
@@ -783,6 +789,7 @@ export default function OrderDetailScreen() {
             </View>
             <Text style={[styles.modalLabel, { color: colors.subtext }]}>تعليق (اختياري)</Text>
             <TextInput
+                underlineColorAndroid="transparent"
               style={[styles.disputeInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
               value={reviewComment}
               onChangeText={setReviewComment}

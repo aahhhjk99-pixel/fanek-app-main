@@ -18,7 +18,6 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import { supabase } from '@/lib/supabase';
 import { registerForPushNotificationsAsync } from '@/lib/notifications';
-import { OfflineBanner } from '@/components/ui/OfflineBanner';
 
 // تفعيل اتجاه اللغة العربية
 try {
@@ -158,8 +157,12 @@ export default function RootLayout() {
               <link rel="icon" href="./assets/images/favicon.png" />
             </Head>
           )}
-          <OfflineBanner />
-          <Stack screenOptions={{ headerShown: false }}>
+          <Stack screenOptions={{
+              headerShown: false,
+              animation: 'fade',
+              animationDuration: 280,
+              contentStyle: { backgroundColor: '#0A0E17' },
+            }}>
             <Stack.Screen name="(auth)" />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="support" />

@@ -151,15 +151,23 @@ export default function AdminOffersScreen() {
       <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
         <View style={styles.overlay}><View style={[styles.modal, { backgroundColor: colors.cardBg }]}>
           <View style={styles.modalHeader}><Text style={[styles.modalTitle, { color: colors.text }]}>إنشاء عرض</Text><AppButton onPress={() => setModalVisible(false)}><X color={colors.text} size={22} /></AppButton></View>
-          <TextInput value={title} onChangeText={setTitle} placeholder="عنوان العرض" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-            <TextInput value={description} onChangeText={setDescription} placeholder="وصف العرض" placeholderTextColor={colors.subtext} multiline style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-          <TextInput value={customerDescription} onChangeText={setCustomerDescription} placeholder="وصف مخصص للزبائن (اختياري)" placeholderTextColor={colors.subtext} multiline style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-          <TextInput value={technicianDescription} onChangeText={setTechnicianDescription} placeholder="وصف مخصص للفنيين (اختياري)" placeholderTextColor={colors.subtext} multiline style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-          <TextInput value={serviceCategories} onChangeText={setServiceCategories} placeholder="تصنيفات الخدمات مفصولة بفواصل (اختياري)" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-          <TextInput value={imageUrl} onChangeText={setImageUrl} placeholder="رابط صورة العرض (اختياري)" placeholderTextColor={colors.subtext} autoCapitalize="none" keyboardType="url" style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-          <TextInput value={discount} onChangeText={setDiscount} placeholder="قيمة الخصم بالدينار" placeholderTextColor={colors.subtext} keyboardType="decimal-pad" style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
+          <TextInput
+                underlineColorAndroid="transparent" value={title} onChangeText={setTitle} placeholder="عنوان العرض" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
+            <TextInput
+                underlineColorAndroid="transparent" value={description} onChangeText={setDescription} placeholder="وصف العرض" placeholderTextColor={colors.subtext} multiline style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
+          <TextInput
+                underlineColorAndroid="transparent" value={customerDescription} onChangeText={setCustomerDescription} placeholder="وصف مخصص للزبائن (اختياري)" placeholderTextColor={colors.subtext} multiline style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
+          <TextInput
+                underlineColorAndroid="transparent" value={technicianDescription} onChangeText={setTechnicianDescription} placeholder="وصف مخصص للفنيين (اختياري)" placeholderTextColor={colors.subtext} multiline style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
+          <TextInput
+                underlineColorAndroid="transparent" value={serviceCategories} onChangeText={setServiceCategories} placeholder="تصنيفات الخدمات مفصولة بفواصل (اختياري)" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
+          <TextInput
+                underlineColorAndroid="transparent" value={imageUrl} onChangeText={setImageUrl} placeholder="رابط صورة العرض (اختياري)" placeholderTextColor={colors.subtext} autoCapitalize="none" keyboardType="url" style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
+          <TextInput
+                underlineColorAndroid="transparent" value={discount} onChangeText={setDiscount} placeholder="قيمة الخصم بالدينار" placeholderTextColor={colors.subtext} keyboardType="decimal-pad" style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
           <View style={styles.targetRow}>{(['customers', 'technicians'] as TargetType[]).map((target) => <AppButton key={target} onPress={() => setTargetType(target)} style={[styles.targetButton, { borderColor: colors.border }, targetType === target && { backgroundColor: colors.primary, borderColor: colors.primary }]}><Text style={{ color: targetType === target ? '#fff' : colors.text, fontFamily: 'Cairo-Medium' }}>{target === 'customers' ? 'الزبائن' : 'الفنيون'}</Text></AppButton>)}</View>
-          <TextInput value={endsAt} onChangeText={setEndsAt} placeholder="تاريخ الانتهاء ISO اختياري" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
+          <TextInput
+                underlineColorAndroid="transparent" value={endsAt} onChangeText={setEndsAt} placeholder="تاريخ الانتهاء ISO اختياري" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
           <AppButton onPress={createOffer} disabled={saving} style={[styles.saveButton, { backgroundColor: colors.primary }]}><Text style={styles.saveText}>{saving ? 'جاري الحفظ...' : 'حفظ العرض'}</Text></AppButton>
         </View></View>
       </Modal>

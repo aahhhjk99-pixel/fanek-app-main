@@ -141,11 +141,13 @@ export default function ProfileScreen() {
           ) : (
             <View style={{ flex: 1 }}>
               <TextInput
+                underlineColorAndroid="transparent"
                 style={[styles.editInput, { color: colors.text, borderBottomColor: colors.primary }]}
                 value={fullName}
                 onChangeText={setFullName}
               />
               <TextInput
+                underlineColorAndroid="transparent"
                 style={[styles.editInput, { color: colors.text, borderBottomColor: colors.primary }]}
                 value={password}
                 onChangeText={setPassword}
@@ -185,6 +187,7 @@ export default function ProfileScreen() {
               <Text style={[styles.infoValue, { color: colors.text }]}>{profile.phone || 'غير محدد'}</Text>
             ) : (
               <TextInput
+                underlineColorAndroid="transparent"
                 style={[styles.editInputSmall, { color: colors.text, borderBottomColor: colors.primary }]}
                 value={phone}
                 onChangeText={setPhone}
@@ -201,6 +204,7 @@ export default function ProfileScreen() {
               <Text style={[styles.infoValue, { color: colors.text }]} numberOfLines={1}>{profile.location_address || 'غير محدد'}</Text>
             ) : (
               <TextInput
+                underlineColorAndroid="transparent"
                 style={[styles.editInputSmall, { color: colors.text, borderBottomColor: colors.primary }]}
                 value={address}
                 onChangeText={setAddress}

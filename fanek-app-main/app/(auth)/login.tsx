@@ -16,6 +16,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
+import { AppInput } from '@/components/AppInput';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Phone, Eye, EyeOff, Wrench } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -192,7 +193,7 @@ export default function LoginScreen() {
             >
               <Phone color={colors.primary} size={18} style={styles.inputIconStart} />
               <TextInput
-                style={[styles.input, { color: colors.text }]}
+                style={[styles.input, { color: colors.text }, Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWidth: 0 } as any) : null]}
                 value={phone}
                 onChangeText={setPhone}
                 placeholder="09xxxxxxxx"
@@ -200,6 +201,8 @@ export default function LoginScreen() {
                 keyboardType="phone-pad"
                 textAlign="right"
                 autoCapitalize="none"
+                underlineColorAndroid="transparent"
+                selectionColor={colors.primary}
               />
             </View>
 
@@ -226,13 +229,15 @@ export default function LoginScreen() {
                 )}
               </AppButton>
               <TextInput
-                style={[styles.input, styles.inputWithEye, { color: colors.text }]}
+                style={[styles.input, styles.inputWithEye, { color: colors.text }, Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWidth: 0 } as any) : null]}
                 value={password}
                 onChangeText={setPassword}
                 placeholder="••••••••"
                 placeholderTextColor={colors.subtext}
                 secureTextEntry={!passwordVisible}
                 textAlign="right"
+                underlineColorAndroid="transparent"
+                selectionColor={colors.primary}
               />
             </View>
 

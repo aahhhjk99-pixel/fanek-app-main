@@ -11,7 +11,7 @@ export const PROMO_CUSTOMER_DISCOUNT = 10;
 export const PROMO_TECHNICIAN_BONUS = 20;
 export const PROMO_FIRST_TECHNICIANS_COUNT = 15;
 export const PROMO_EXEMPTION_DAYS = 30;
-export const WHATSAPP_NUMBER = '218910000000';
+export const WHATSAPP_NUMBER = '218930656956';
 export const WARRANTY_DAYS = 3;
 export const WARRANTY_TEXT = 'ضمان مجاني لمدة 3 أيام على الصيانة';
 

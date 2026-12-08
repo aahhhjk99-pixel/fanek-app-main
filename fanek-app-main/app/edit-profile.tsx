@@ -128,6 +128,7 @@ export default function EditProfileScreen() {
           <View style={[styles.inputBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
             <User color={colors.subtext} size={20} />
             <TextInput
+                underlineColorAndroid="transparent"
               style={[styles.input, { color: colors.text }]}
               value={fullName}
               onChangeText={setFullName}
@@ -143,6 +144,7 @@ export default function EditProfileScreen() {
           <View style={[styles.inputBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
             <Phone color={colors.subtext} size={20} />
             <TextInput
+                underlineColorAndroid="transparent"
               style={[styles.input, { color: colors.text }]}
               value={phone}
               onChangeText={setPhone}
@@ -159,6 +161,7 @@ export default function EditProfileScreen() {
           <View style={[styles.inputBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
             <MapPin color={colors.subtext} size={20} />
             <TextInput
+                underlineColorAndroid="transparent"
               style={[styles.input, { color: colors.text }]}
               value={address}
               onChangeText={setAddress}
@@ -174,6 +177,7 @@ export default function EditProfileScreen() {
           <View style={[styles.inputBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
             <Lock color={colors.subtext} size={20} />
             <TextInput
+                underlineColorAndroid="transparent"
               style={[styles.input, { color: colors.text }]}
               value={newPassword}
               onChangeText={setNewPassword}

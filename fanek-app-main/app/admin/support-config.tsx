@@ -96,6 +96,7 @@ export default function AdminSupportConfigScreen() {
                 هذا الرقم يظهر للزبائن والفنيين في صفحة الدعم للاتصال المباشر
               </Text>
               <TextInput
+                underlineColorAndroid="transparent"
                 style={[styles.input, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
                 value={phone}
                 onChangeText={setPhone}
@@ -114,6 +115,7 @@ export default function AdminSupportConfigScreen() {
                 هذا الرقم يظهر للزبائن والفنيين للتواصل عبر واتساب مباشرة
               </Text>
               <TextInput
+                underlineColorAndroid="transparent"
                 style={[styles.input, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
                 value={whatsapp}
                 onChangeText={setWhatsapp}

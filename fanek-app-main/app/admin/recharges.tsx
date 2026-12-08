@@ -207,6 +207,7 @@ export default function AdminRechargesScreen() {
           <View style={[styles.rejectModal, { backgroundColor: colors.cardBg }]}> 
             <Text style={[styles.modalTitle, { color: colors.text }]}>رفض طلب التعبئة</Text>
             <TextInput
+                underlineColorAndroid="transparent"
               value={rejectReason}
               onChangeText={setRejectReason}
               placeholder="سبب الرفض (اختياري)"

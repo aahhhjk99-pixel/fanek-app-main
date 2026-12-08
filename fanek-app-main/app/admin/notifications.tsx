@@ -197,6 +197,7 @@ export default function AdminNotificationsScreen() {
 
           <Text style={[styles.label, { color: colors.text }]}>عنوان الإشعار</Text>
           <TextInput
+                underlineColorAndroid="transparent"
             style={[styles.input, { backgroundColor: colors.bg, borderColor: colors.border, color: colors.text }]}
             placeholder="أدخل عنوان الإشعار..."
             placeholderTextColor={colors.subtext}
@@ -206,6 +207,7 @@ export default function AdminNotificationsScreen() {
 
           <Text style={[styles.label, { color: colors.text }]}>نص الرسالة</Text>
           <TextInput
+                underlineColorAndroid="transparent"
             style={[styles.input, styles.textArea, { backgroundColor: colors.bg, borderColor: colors.border, color: colors.text }]}
             placeholder="اكتب نص الإشعار هنا..."
             placeholderTextColor={colors.subtext}

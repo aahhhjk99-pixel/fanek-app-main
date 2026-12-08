@@ -76,6 +76,7 @@ export default function RateOrderScreen() {
 
         {/* كود التعليق */}
         <TextInput
+                underlineColorAndroid="transparent"
           style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.text }]}
           placeholder="أكتب ملاحظاتك أو تعليقك هنا (اختياري)..."
           placeholderTextColor={colors.subtext}

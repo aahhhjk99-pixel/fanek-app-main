@@ -167,6 +167,7 @@ export default function TechnicianSignupScreen() {
         <View style={styles.inputGroup}>
           <Text style={[styles.label, { color: colors.text }]}>الاسم الكامل</Text>
           <TextInput
+                underlineColorAndroid="transparent"
             style={[styles.input, { backgroundColor: colors.cardBg, color: colors.text, borderColor: colors.inputBorder }]}
             value={fullName}
             onChangeText={setFullName}
@@ -180,6 +181,7 @@ export default function TechnicianSignupScreen() {
           <View style={[styles.phoneInput, { backgroundColor: colors.cardBg, borderColor: colors.inputBorder }]}>
             <Phone color={colors.subtext} size={20} style={{ marginLeft: 8 }} />
             <TextInput
+                underlineColorAndroid="transparent"
               style={[styles.phoneField, { color: colors.text }]}
               value={phone}
               onChangeText={setPhone}
@@ -193,6 +195,7 @@ export default function TechnicianSignupScreen() {
         <View style={styles.inputGroup}>
           <Text style={[styles.label, { color: colors.text }]}>كلمة المرور</Text>
           <TextInput
+                underlineColorAndroid="transparent"
             style={[styles.input, { backgroundColor: colors.cardBg, color: colors.text, borderColor: colors.inputBorder }]}
             value={password}
             onChangeText={setPassword}
