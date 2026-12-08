@@ -4,14 +4,12 @@ import CustomerHome from '@/components/CustomerHome';
 import TechnicianHome from '@/components/TechnicianHome';
 import AdminHome from '@/components/AdminHome';
 import AgentHome from '@/components/AgentHome';
+import { OnboardingTour } from '@/components/OnboardingTour';
 import { View, ActivityIndicator, StyleSheet, StatusBar } from 'react-native';
 
 export default function HomeScreen() {
   const { profile, loading } = useAuth();
   const { colors, mode } = useTheme();
-
-  // لون التحميل الذهبي الثابت ليتناسب مع الهوية في الوضعين
-  const goldColor = '#D4AF37';
 
   if (loading || !profile) {
     return (
@@ -20,24 +18,35 @@ export default function HomeScreen() {
           barStyle={mode === 'dark' ? 'light-content' : 'dark-content'}
           backgroundColor={colors.bg}
         />
-        <ActivityIndicator size="large" color={colors.primary || goldColor} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
 
-  // التوجيه بناءً على دور المستخدم
+  let Home: React.ReactNode = <CustomerHome />;
   switch (profile.role) {
     case 'customer':
-      return <CustomerHome />;
+      Home = <CustomerHome />;
+      break;
     case 'technician':
-      return <TechnicianHome />;
+      Home = <TechnicianHome />;
+      break;
     case 'admin':
-      return <AdminHome />;
+      Home = <AdminHome />;
+      break;
     case 'agent':
-      return <AgentHome />;
+      Home = <AgentHome />;
+      break;
     default:
-      return <CustomerHome />;
+      Home = <CustomerHome />;
   }
+
+  return (
+    <>
+      <OnboardingTour />
+      {Home}
+    </>
+  );
 }
 
 const styles = StyleSheet.create({

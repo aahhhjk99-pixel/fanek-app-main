@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { isHapticsEnabled, setHapticsEnabled } from '@/lib/haptics';
+import { resetOnboarding } from '@/lib/onboarding';
+import { useToast } from '@/lib/toast';
 import { router } from 'expo-router';
 import {
   View, Text, StyleSheet, ScrollView, Alert, TextInput, Platform,
@@ -11,13 +14,16 @@ import {
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
-import { useToast } from '@/lib/toast';
 import { formatDate } from '@/lib/format';
 import { BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
 
 export default function ProfileScreen() {
   const { profile, signOut, refreshProfile, deleteAccount } = useAuth();
-  const { colors, mode, toggle } = useTheme();
+  const { colors, mode, toggle, liquidGlass, setLiquidGlass } = useTheme();
+  const [hapticsOn, setHapticsOn] = useState(true);
+  useEffect(() => {
+    setHapticsOn(isHapticsEnabled());
+  }, []);
   const { show } = useToast();
   const [editing, setEditing] = useState(false);
   const [fullName, setFullName] = useState(profile?.full_name || '');
@@ -289,6 +295,33 @@ export default function ProfileScreen() {
             <Text style={[styles.menuText, { color: colors.text }]}>توثيق الهوية (بطاقة + سيلفي)</Text>
           </AppButton>
         )}
+        <AppButton
+          style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+          onPress={() => setLiquidGlass(!liquidGlass)}
+        >
+          <Text style={[styles.menuText, { color: colors.text }]}>وضع الزجاج (Liquid Glass)</Text>
+          <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Medium' }}>{liquidGlass ? 'تشغيل' : 'إيقاف'}</Text>
+        </AppButton>
+        <AppButton
+          style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+          onPress={async () => {
+            const next = !hapticsOn;
+            setHapticsOn(next);
+            await setHapticsEnabled(next);
+          }}
+        >
+          <Text style={[styles.menuText, { color: colors.text }]}>اهتزاز اللمس (Haptics)</Text>
+          <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Medium' }}>{hapticsOn ? 'تشغيل' : 'إيقاف'}</Text>
+        </AppButton>
+        <AppButton
+          style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+          onPress={async () => {
+            await resetOnboarding();
+            show('ستظهر جولة الشرح عند العودة للرئيسية', 'info');
+          }}
+        >
+          <Text style={[styles.menuText, { color: colors.text }]}>إعادة جولة التعريف بالتطبيق</Text>
+        </AppButton>
 <AppButton style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/privacy' as any)}>
           <FileText color={colors.primary} size={20} />
           <Text style={[styles.menuText, { color: colors.text }]}>سياسة الخصوصية</Text>

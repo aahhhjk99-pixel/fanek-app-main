@@ -1,11 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { F } from '@/lib/fanek-theme';
-import { hapticSelection } from '@/hooks/useHaptics';
+import { loadHapticsPref } from '@/lib/haptics';
 
 export type ThemeMode = 'light' | 'dark';
 
-interface ThemeColors {
+export interface ThemeColors {
   bg: string;
   cardBg: string;
   headerBg: string;
@@ -62,7 +62,7 @@ const lightColors: ThemeColors = {
   tabBarBg: '#ffffff',
   tabBarBorder: '#e5e7eb',
   chipBg: '#ffffff',
-  chipActiveBg: '#B8860B',
+  chipActiveBg: F.blue,
   chipActiveText: '#ffffff',
   chipText: '#374151',
   iconBg: '#E0F2FE',
@@ -95,10 +95,10 @@ const darkColors: ThemeColors = {
   error: '#ef4444',
   shadow: '#000',
   shadowOpacity: 0.3,
-  tabBarBg: '#1a1a1a',
-  tabBarBorder: '#2a2a2a',
-  chipBg: '#222222',
-  chipActiveBg: '#B8860B',
+  tabBarBg: '#0A0E17',
+  tabBarBorder: '#1E293B',
+  chipBg: '#1C263B',
+  chipActiveBg: F.blue,
   chipActiveText: '#ffffff',
   chipText: '#d1d5db',
   iconBg: '#1e293b',
@@ -117,39 +117,37 @@ interface ThemeContextType {
   mode: ThemeMode;
   colors: ThemeColors;
   toggle: () => void;
-  /** Liquid Glass visual mode */
-  glassMode: boolean;
-  setGlassMode: (on: boolean) => void;
-  toggleGlass: () => void;
+  liquidGlass: boolean;
+  setLiquidGlass: (v: boolean) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType>({
-  mode: 'light',
-  colors: lightColors,
+  mode: 'dark',
+  colors: darkColors,
   toggle: () => {},
-  glassMode: false,
-  setGlassMode: () => {},
-  toggleGlass: () => {},
+  liquidGlass: false,
+  setLiquidGlass: () => {},
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [mode, setMode] = useState<ThemeMode>('light');
-  const [glassMode, setGlassModeState] = useState(false);
+  const [mode, setMode] = useState<ThemeMode>('dark');
+  const [liquidGlass, setLiquidGlassState] = useState(false);
 
   useEffect(() => {
-    Promise.all([
-      AsyncStorage.getItem('fanek-theme'),
-      AsyncStorage.getItem('fanek-glass-mode'),
-    ])
-      .then(([savedTheme, savedGlass]) => {
-        if (savedTheme === 'light' || savedTheme === 'dark') setMode(savedTheme);
-        if (savedGlass === '1') setGlassModeState(true);
+    AsyncStorage.getItem('fanek-theme')
+      .then((saved) => {
+        if (saved === 'light' || saved === 'dark') setMode(saved);
       })
       .catch(() => {});
+    AsyncStorage.getItem('fanek.liquid_glass')
+      .then((v) => {
+        if (v === '1') setLiquidGlassState(true);
+      })
+      .catch(() => {});
+    loadHapticsPref().catch(() => {});
   }, []);
 
   const toggle = useCallback(() => {
-    hapticSelection();
     setMode((prev) => {
       const next = prev === 'light' ? 'dark' : 'light';
       AsyncStorage.setItem('fanek-theme', next).catch(() => {});
@@ -157,26 +155,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const setGlassMode = useCallback((on: boolean) => {
-    setGlassModeState(on);
-    AsyncStorage.setItem('fanek-glass-mode', on ? '1' : '0').catch(() => {});
-  }, []);
-
-  const toggleGlass = useCallback(() => {
-    hapticSelection();
-    setGlassModeState((prev) => {
-      const next = !prev;
-      AsyncStorage.setItem('fanek-glass-mode', next ? '1' : '0').catch(() => {});
-      return next;
-    });
+  const setLiquidGlass = useCallback((v: boolean) => {
+    setLiquidGlassState(v);
+    AsyncStorage.setItem('fanek.liquid_glass', v ? '1' : '0').catch(() => {});
   }, []);
 
   const colors = mode === 'light' ? lightColors : darkColors;
 
   return (
-    <ThemeContext.Provider
-      value={{ mode, colors, toggle, glassMode, setGlassMode, toggleGlass }}
-    >
+    <ThemeContext.Provider value={{ mode, colors, toggle, liquidGlass, setLiquidGlass }}>
       {children}
     </ThemeContext.Provider>
   );

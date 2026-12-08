@@ -11,6 +11,10 @@ import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import NotificationBell from '@/components/NotificationBell';
+import { ServiceCardSkeleton } from '@/components/ShimmerBox';
+import { EmptyState } from '@/components/EmptyState';
+import { OfflineBanner } from '@/components/OfflineBanner';
+import { cacheGet, cacheSet, CacheTTL } from '@/lib/cache';
 import { supabase } from '@/lib/supabase';
 import { getServiceIcon } from '@/components/ServiceIcon';
 import { calculateDistance } from '@/lib/format';
@@ -45,8 +49,13 @@ export default function CustomerHome() {
 
   const loadData = useCallback(async () => {
     try {
+      const cachedServices = await cacheGet<Service[]>('services', CacheTTL.services);
+      if (cachedServices?.length) setServices(cachedServices);
+
       const { data: servicesData } = await supabase.from('services').select('*').eq('active', true).order('category');
-      setServices((servicesData as Service[]) || []);
+      const list = (servicesData as Service[]) || [];
+      setServices(list);
+      if (list.length) await cacheSet('services', list);
 
       // جلب العروض النشطة مع قواعدها وصورها المضافة من الأدمن
       const { data: offerData } = await supabase
@@ -278,7 +287,9 @@ export default function CustomerHome() {
         )}
 
 
-        {/* شريط الطلب النشط */}
+                <OfflineBanner />
+
+{/* شريط الطلب النشط */}
         {activeOrder && (
           <AppButton
             style={[styles.activeOrderBanner, { backgroundColor: (ORDER_STATUS_COLORS[activeOrder.status] || colors.primary) + '22', borderColor: ORDER_STATUS_COLORS[activeOrder.status] || colors.primary }]}
@@ -349,9 +360,19 @@ export default function CustomerHome() {
         {/* Available Services Grid */}
         <Text style={[styles.sectionTitle, { color: colors.text }]}>الخدمات المتاحة</Text>
         {loading ? (
-          <ActivityIndicator color={colors.primary} size="large" style={{ marginVertical: 30 }} />
+          <View style={styles.servicesGrid}>
+            {[1, 2, 3, 4].map((i) => (
+              <ServiceCardSkeleton key={i} />
+            ))}
+          </View>
         ) : filteredServices.length === 0 ? (
-          <Text style={[styles.emptyText, { color: colors.subtext }]}>لا توجد خدمات متاحة حالياً</Text>
+          <EmptyState
+            icon="🔧"
+            title="لا توجد خدمات حالياً"
+            description="جرّب تصنيفاً آخر أو اسحب للتحديث"
+            actionLabel="تحديث"
+            onAction={() => { setRefreshing(true); loadData(); }}
+          />
         ) : (
           <View style={styles.servicesGrid}>
             {filteredServices.map((service) => {

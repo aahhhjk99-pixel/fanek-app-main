@@ -10,6 +10,7 @@ import {
   PressableProps,
 } from 'react-native';
 import { useTheme } from '@/lib/theme-context';
+import { haptics } from '@/lib/haptics';
 
 export type AppButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
 
@@ -57,6 +58,7 @@ export function AppButton({
     if (!onPress || disabled || loading || inFlight.current) return;
     inFlight.current = true;
     try {
+      haptics.light();
       await onPress(event);
     } catch {
       Alert.alert('تعذر تنفيذ العملية', 'حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.');
