@@ -24,9 +24,16 @@ export default function Root({ children }: PropsWithChildren) {
                 outline: none !important;
                 box-shadow: none !important;
               }
+              [data-focusable="true"]:focus, [role="button"]:focus {
+                outline: none !important;
+                box-shadow: none !important;
+              }
               body {
                 background-color: #0A0E17;
+                margin: 0;
+                min-height: 100%;
               }
+              html, #root { min-height: 100%; }
             `,
           }}
         />

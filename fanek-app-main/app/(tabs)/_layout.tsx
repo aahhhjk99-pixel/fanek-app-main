@@ -87,6 +87,7 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors?.primary || '#2563eb',
         tabBarInactiveTintColor: colors?.subtext || '#6b7280',
+        tabBarStyle: { backgroundColor: 'transparent', borderTopWidth: 0, shadowOpacity: 0, elevation: 0 },
         sceneStyle: { paddingBottom: 96, backgroundColor: 'transparent' },
       }}
     >

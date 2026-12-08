@@ -4,21 +4,27 @@ import { useTheme } from '@/lib/theme-context';
 import { installWebScrollSpy } from '@/lib/tab-bar-scroll';
 
 const GLASS_CSS = `
-html.fanek-glass, html.fanek-glass body {
+html.fanek-glass, html.fanek-glass body, html.fanek-glass #root {
+  min-height: 100%;
   background:
     radial-gradient(circle at 12% 16%, rgba(37,99,235,0.55), transparent 42%),
     radial-gradient(circle at 88% 10%, rgba(229,184,75,0.42), transparent 34%),
     radial-gradient(circle at 78% 78%, rgba(56,189,248,0.32), transparent 40%),
     radial-gradient(circle at 18% 86%, rgba(168,85,247,0.30), transparent 38%),
     #070b16 !important;
+  background-attachment: scroll;
+  background-size: cover;
 }
-html.fanek-glass[data-mode="light"], html.fanek-glass[data-mode="light"] body {
+html.fanek-glass[data-mode="light"], html.fanek-glass[data-mode="light"] body, html.fanek-glass[data-mode="light"] #root {
+  min-height: 100%;
   background:
     radial-gradient(circle at 10% 14%, rgba(59,130,246,0.38), transparent 40%),
     radial-gradient(circle at 90% 8%, rgba(229,184,75,0.46), transparent 34%),
     radial-gradient(circle at 72% 82%, rgba(125,211,252,0.55), transparent 42%),
     radial-gradient(circle at 18% 88%, rgba(196,181,253,0.45), transparent 36%),
     #e7eef8 !important;
+  background-attachment: scroll;
+  background-size: cover;
 }
 `;
 

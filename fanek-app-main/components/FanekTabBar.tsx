@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/lib/theme-context';
+import { useAuth } from '@/lib/auth';
 import { subscribeTabBar } from '@/lib/tab-bar-scroll';
 
 type Props = {
@@ -16,6 +17,7 @@ type Props = {
  */
 export function FanekTabBar({ state, descriptors, navigation }: Props) {
   const { colors, mode, liquidGlass } = useTheme();
+  const { profile } = useAuth();
   const insets = useSafeAreaInsets();
   const translate = useRef(new Animated.Value(0)).current;
   const [hidden, setHidden] = useState(false);
@@ -32,7 +34,12 @@ export function FanekTabBar({ state, descriptors, navigation }: Props) {
     });
   }, [translate]);
 
-  const routes = state.routes.filter((route) => descriptors[route.key]?.options?.href !== null);
+  const role = (profile?.role || 'customer').toLowerCase();
+  const canSeeWallet = role === 'customer' || role === 'technician';
+  const routes = state.routes.filter((route) => {
+    if (route.name === 'wallet-tab' && !canSeeWallet) return false;
+    return descriptors[route.key]?.options?.href !== null;
+  });
 
   const glassWeb =
     Platform.OS === 'web'
@@ -114,6 +121,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
+    backgroundColor: 'transparent',
   },
   bar: {
     height: 68,

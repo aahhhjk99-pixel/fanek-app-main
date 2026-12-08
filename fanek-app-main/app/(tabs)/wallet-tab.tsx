@@ -214,7 +214,7 @@ export default function WalletTabScreen() {
 
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>السجل المالي</Text>
-          <AppButton onPress={handleOpenLedger} variant="outline" accessibilityLabel="عرض كل الحركات المالية">
+          <AppButton onPress={handleOpenLedger} variant="ghost" accessibilityLabel="عرض كل الحركات المالية">
             <Text style={[styles.viewAllText, { color: colors.primary }]}>عرض الكل</Text>
           </AppButton>
         </View>
@@ -267,7 +267,7 @@ export default function WalletTabScreen() {
           <View style={[styles.modalContent, { backgroundColor: colors.cardBg }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.text }]}>شحن المحفظة</Text>
-              <AppButton onPress={handleCloseTopup} variant="outline" accessibilityLabel="إغلاق نافذة الشحن">
+              <AppButton onPress={handleCloseTopup} variant="ghost" accessibilityLabel="إغلاق نافذة الشحن">
                 <Text style={[styles.modalClose, { color: colors.subtext }]}>إغلاق</Text>
               </AppButton>
             </View>
