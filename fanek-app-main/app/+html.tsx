@@ -28,12 +28,12 @@ export default function Root({ children }: PropsWithChildren) {
                 outline: none !important;
                 box-shadow: none !important;
               }
-              body {
+              html, body, #root {
                 background-color: #0A0E17;
                 margin: 0;
+                height: 100%;
                 min-height: 100%;
               }
-              html, #root { min-height: 100%; }
             `,
           }}
         />
