@@ -1,172 +1,63 @@
 import { useCallback, useEffect, useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { Alert, Image, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, ActivityIndicator, Image, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppButton } from '@/components/AppButton';
-import { Activity, ChevronLeft, Plus, Trash2, Users, Wrench, X } from 'lucide-react-native';
+import { Activity, CalendarClock, ChevronLeft, ImagePlus, Percent, Plus, Trash2, Users, Wrench, X } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/lib/toast';
 
 interface Offer {
-  id: string;
-  title: string;
-  description: string;
-  target_type: 'customers' | 'technicians';
-  discount_amount: number;
-  active: boolean;
-  starts_at: string;
-  ends_at: string | null;
-  created_at: string;
-  image_url?: string | null;
-  customer_description?: string | null;
-  technician_description?: string | null;
-  service_categories?: string[] | null;
+  id: string; title: string; description: string; target_type: 'customers' | 'technicians'; discount_amount: number;
+  discount_type?: 'percent' | 'fixed' | string; active: boolean; starts_at: string; ends_at: string | null; created_at: string;
+  image_url?: string | null; customer_description?: string | null; technician_description?: string | null; service_categories?: string[] | null;
 }
-
 type TargetType = Offer['target_type'];
+type DiscountType = 'percent' | 'fixed';
+const emptyForm = { title: '', description: '', discount: '', targetType: 'customers' as TargetType, discountType: 'percent' as DiscountType, startsAt: '', endsAt: '', imageUrl: '', customerDescription: '', technicianDescription: '', serviceCategories: '' };
 
 export default function AdminOffersScreen() {
-  const { profile } = useAuth();
-  const { colors } = useTheme();
-  const { show } = useToast();
-  const [offers, setOffers] = useState<Offer[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [modalVisible, setModalVisible] = useState(false);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [discount, setDiscount] = useState('');
-  const [targetType, setTargetType] = useState<TargetType>('customers');
-  const [endsAt, setEndsAt] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
-  const [customerDescription, setCustomerDescription] = useState('');
-  const [technicianDescription, setTechnicianDescription] = useState('');
-  const [serviceCategories, setServiceCategories] = useState('');
+  const { profile } = useAuth(); const { colors } = useTheme(); const { show } = useToast();
+  const [offers, setOffers] = useState<Offer[]>([]); const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(false); const [modalVisible, setModalVisible] = useState(false); const [editingId, setEditingId] = useState<string | null>(null); const [form, setForm] = useState(emptyForm); const [uploadingImage, setUploadingImage] = useState(false);
+  const update = (patch: Partial<typeof emptyForm>) => setForm((current) => ({ ...current, ...patch }));
 
-  const loadOffers = useCallback(async () => {
-    const { data, error } = await supabase.from('offers').select('*').order('created_at', { ascending: false });
-    if (error) show(error.message, 'error');
-    setOffers((data as Offer[]) || []);
-    setLoading(false);
-  }, [show]);
-
+  const loadOffers = useCallback(async () => { const { data, error } = await supabase.from('offers').select('*').order('created_at', { ascending: false }).limit(200); if (error) show(error.message, 'error'); setOffers((data as Offer[]) || []); setLoading(false); }, [show]);
   useEffect(() => { loadOffers(); }, [loadOffers]);
+  const resetForm = () => { setForm(emptyForm); setEditingId(null); };
+  const openCreate = () => { resetForm(); setModalVisible(true); };
+  const openEdit = (offer: Offer) => { setEditingId(offer.id); setForm({ title: offer.title, description: offer.description, discount: String(offer.discount_amount ?? ''), targetType: offer.target_type, discountType: offer.discount_type === 'fixed' ? 'fixed' : 'percent', startsAt: offer.starts_at ? new Date(offer.starts_at).toISOString().slice(0, 16).replace('T', ' ') : '', endsAt: offer.ends_at ? new Date(offer.ends_at).toISOString().slice(0, 16).replace('T', ' ') : '', imageUrl: offer.image_url || '', customerDescription: offer.customer_description || '', technicianDescription: offer.technician_description || '', serviceCategories: (offer.service_categories || []).join(', ') }); setModalVisible(true); };
 
-  const resetForm = () => {
-    setTitle('');
-    setDescription('');
-    setDiscount('');
-    setTargetType('customers');
-    setEndsAt('');
-    setImageUrl('');
-    setCustomerDescription('');
-    setTechnicianDescription('');
-    setServiceCategories('');
+  const pickImage = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) return show('اسمح للتطبيق بالوصول إلى المعرض لاختيار صورة العرض', 'error');
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.82 });
+    if (result.canceled || !result.assets[0]) return;
+    setUploadingImage(true);
+    try {
+      const { data: userData } = await supabase.auth.getUser(); if (!userData.user) throw new Error('المستخدم غير مسجل');
+      const uri = result.assets[0].uri; const ext = uri.split('.').pop()?.toLowerCase() || 'jpg'; const path = `${userData.user.id}/${Date.now()}.${ext}`;
+      const blob = await (await fetch(uri)).blob(); const { error } = await supabase.storage.from('offers').upload(path, blob, { contentType: result.assets[0].mimeType || 'image/jpeg', upsert: true });
+      if (error) throw error; const { data } = supabase.storage.from('offers').getPublicUrl(path); update({ imageUrl: data.publicUrl }); show('تم اختيار ورفع الصورة', 'success');
+    } catch (error: any) { show(error.message || 'تعذر رفع الصورة', 'error'); } finally { setUploadingImage(false); }
   };
 
-  const createOffer = async () => {
-    if (!profile || !title.trim() || !description.trim()) {
-      show('أدخل عنوان العرض ووصفه', 'error');
-      return;
-    }
-    const amount = Number(discount);
-    if (!Number.isFinite(amount) || amount < 0) {
-      show('أدخل قيمة خصم صحيحة', 'error');
-      return;
-    }
-    const parsedEnd = endsAt.trim() ? new Date(endsAt.trim()) : null;
-    if (parsedEnd && Number.isNaN(parsedEnd.getTime())) {
-      show('صيغة تاريخ الانتهاء غير صحيحة', 'error');
-      return;
-    }
+  const saveOffer = async () => {
+    if (!profile || !form.title.trim() || !form.description.trim()) return show('أدخل عنوان العرض ووصفه', 'error');
+    const amount = Number(form.discount); if (!Number.isFinite(amount) || amount < 0 || (form.discountType === 'percent' && amount > 100)) return show(form.discountType === 'percent' ? 'نسبة الخصم يجب أن تكون بين 0 و100' : 'أدخل مبلغًا ثابتًا صحيحًا', 'error');
+    const parseDate = (value: string) => value.trim() ? new Date(value.trim().replace(' ', 'T')) : null; const start = parseDate(form.startsAt); const end = parseDate(form.endsAt);
+    if ((start && Number.isNaN(start.getTime())) || (end && Number.isNaN(end.getTime()))) return show('صيغة الوقت غير صحيحة. استخدم YYYY-MM-DD HH:mm', 'error');
+    if (start && end && end <= start) return show('وقت الانتهاء يجب أن يكون بعد وقت البداية', 'error');
     setSaving(true);
-    const { error } = await supabase.from('offers').insert({
-      title: title.trim(),
-      description: description.trim(),
-      target_type: targetType,
-      discount_amount: amount,
-      image_url: imageUrl.trim() || null,
-      customer_description: customerDescription.trim() || description.trim(),
-      technician_description: technicianDescription.trim() || description.trim(),
-      service_categories: serviceCategories.split(',').map((category) => category.trim()).filter(Boolean),
-      ends_at: parsedEnd?.toISOString() || null,
-      created_by: profile.id,
-    });
-    setSaving(false);
-    if (error) {
-      show(error.message, 'error');
-      return;
-    }
-    show('تم إنشاء العرض', 'success');
-    setModalVisible(false);
-    resetForm();
-    loadOffers();
+    const payload = { title: form.title.trim(), description: form.description.trim(), target_type: form.targetType, discount_amount: amount, discount_type: form.discountType, image_url: form.imageUrl.trim() || null, customer_description: form.customerDescription.trim() || form.description.trim(), technician_description: form.technicianDescription.trim() || form.description.trim(), service_categories: form.serviceCategories.split(',').map((x) => x.trim()).filter(Boolean), starts_at: start?.toISOString() || new Date().toISOString(), ends_at: end?.toISOString() || null };
+    const result = editingId ? await supabase.from('offers').update(payload).eq('id', editingId) : await supabase.from('offers').insert({ ...payload, created_by: profile.id });
+    setSaving(false); if (result.error) return show(result.error.message, 'error'); show(editingId ? 'تم تعديل العرض' : 'تم إنشاء العرض', 'success'); setModalVisible(false); resetForm(); loadOffers();
   };
+  const toggleOffer = async (offer: Offer) => { const { error } = await supabase.from('offers').update({ active: !offer.active }).eq('id', offer.id); if (error) show(error.message, 'error'); else loadOffers(); };
+  const deleteOffer = (offer: Offer) => Alert.alert('حذف العرض', `هل تريد حذف «${offer.title}»؟`, [{ text: 'إلغاء', style: 'cancel' }, { text: 'حذف', style: 'destructive', onPress: async () => { const { error } = await supabase.from('offers').delete().eq('id', offer.id); if (error) show(error.message, 'error'); else { show('تم حذف العرض', 'success'); loadOffers(); } } }]);
+  const discountLabel = (offer: Offer) => offer.discount_type === 'fixed' ? `${offer.discount_amount} د.ل` : `${offer.discount_amount}%`;
 
-  const toggleOffer = async (offer: Offer) => {
-    const { error } = await supabase.from('offers').update({ active: !offer.active }).eq('id', offer.id);
-    if (error) show(error.message, 'error');
-    else loadOffers();
-  };
-
-  const deleteOffer = (offer: Offer) => {
-    Alert.alert('حذف العرض', `هل تريد حذف «${offer.title}»؟`, [
-      { text: 'إلغاء', style: 'cancel' },
-      { text: 'حذف', style: 'destructive', onPress: async () => {
-        const { error } = await supabase.from('offers').delete().eq('id', offer.id);
-        if (error) show(error.message, 'error');
-        else { show('تم حذف العرض', 'success'); loadOffers(); }
-      } },
-    ]);
-  };
-
-  return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <AppButton onPress={() => router.back()} style={styles.iconButton}><ChevronLeft color={colors.text} size={24} /></AppButton>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>العروض الترويجية</Text>
-        <AppButton onPress={() => setModalVisible(true)} style={[styles.iconButton, { backgroundColor: colors.primary }]}><Plus color="#fff" size={20} /></AppButton>
-      </View>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-        <AppButton style={[styles.createButton, { backgroundColor: colors.primary }]} onPress={() => setModalVisible(true)}>
-          <Plus color="#fff" size={18} /><Text style={styles.createText}>إنشاء عرض جديد</Text>
-        </AppButton>
-        {loading ? <Text style={[styles.empty, { color: colors.subtext }]}>جاري التحميل...</Text> : offers.length === 0 ? <Text style={[styles.empty, { color: colors.subtext }]}>لا توجد عروض بعد</Text> : offers.map((offer) => (
-          <View key={offer.id} style={[styles.card, { backgroundColor: colors.cardBg, borderColor: colors.border, opacity: offer.active ? 1 : 0.62 }]}>
-            {offer.image_url ? <Image source={{ uri: offer.image_url }} style={styles.offerImage} resizeMode="cover" /> : null}
-            <View style={styles.cardTop}>
-              {offer.target_type === 'customers' ? <Users color={colors.primary} size={20} /> : <Wrench color={colors.success} size={20} />}
-              <View style={styles.cardHeading}><Text style={[styles.title, { color: colors.text }]}>{offer.title}</Text><Text style={[styles.target, { color: colors.subtext }]}>{offer.target_type === 'customers' ? 'للزبائن' : 'للفنيين'}</Text></View>
-              <Text style={[styles.discount, { color: colors.primary }]}>{offer.discount_amount} د.ل</Text>
-            </View>
-            <Text style={[styles.description, { color: colors.subtext }]}>{offer.description}</Text>
-            <View style={styles.actions}>
-              <AppButton onPress={() => toggleOffer(offer)} style={[styles.action, { borderColor: colors.border }]}><Activity color={offer.active ? colors.success : colors.subtext} size={16} /><Text style={[styles.actionText, { color: colors.text }]}>{offer.active ? 'مفعل' : 'متوقف'}</Text></AppButton>
-              <AppButton onPress={() => deleteOffer(offer)} style={[styles.action, { borderColor: colors.error + '55' }]}><Trash2 color={colors.error} size={16} /><Text style={[styles.actionText, { color: colors.error }]}>حذف</Text></AppButton>
-            </View>
-          </View>
-        ))}
-      </ScrollView>
-      <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
-        <View style={styles.overlay}><View style={[styles.modal, { backgroundColor: colors.cardBg }]}>
-          <View style={styles.modalHeader}><Text style={[styles.modalTitle, { color: colors.text }]}>إنشاء عرض</Text><AppButton onPress={() => setModalVisible(false)}><X color={colors.text} size={22} /></AppButton></View>
-          <TextInput value={title} onChangeText={setTitle} placeholder="عنوان العرض" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-            <TextInput value={description} onChangeText={setDescription} placeholder="وصف العرض" placeholderTextColor={colors.subtext} multiline style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-          <TextInput value={customerDescription} onChangeText={setCustomerDescription} placeholder="وصف مخصص للزبائن (اختياري)" placeholderTextColor={colors.subtext} multiline style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-          <TextInput value={technicianDescription} onChangeText={setTechnicianDescription} placeholder="وصف مخصص للفنيين (اختياري)" placeholderTextColor={colors.subtext} multiline style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-          <TextInput value={serviceCategories} onChangeText={setServiceCategories} placeholder="تصنيفات الخدمات مفصولة بفواصل (اختياري)" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-          <TextInput value={imageUrl} onChangeText={setImageUrl} placeholder="رابط صورة العرض (اختياري)" placeholderTextColor={colors.subtext} autoCapitalize="none" keyboardType="url" style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-          <TextInput value={discount} onChangeText={setDiscount} placeholder="قيمة الخصم بالدينار" placeholderTextColor={colors.subtext} keyboardType="decimal-pad" style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-          <View style={styles.targetRow}>{(['customers', 'technicians'] as TargetType[]).map((target) => <AppButton key={target} onPress={() => setTargetType(target)} style={[styles.targetButton, { borderColor: colors.border }, targetType === target && { backgroundColor: colors.primary, borderColor: colors.primary }]}><Text style={{ color: targetType === target ? '#fff' : colors.text, fontFamily: 'Cairo-Medium' }}>{target === 'customers' ? 'الزبائن' : 'الفنيون'}</Text></AppButton>)}</View>
-          <TextInput value={endsAt} onChangeText={setEndsAt} placeholder="تاريخ الانتهاء ISO اختياري" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} />
-          <AppButton onPress={createOffer} disabled={saving} style={[styles.saveButton, { backgroundColor: colors.primary }]}><Text style={styles.saveText}>{saving ? 'جاري الحفظ...' : 'حفظ العرض'}</Text></AppButton>
-        </View></View>
-      </Modal>
-    </View>
-  );
+  return <View style={[styles.container, { backgroundColor: colors.bg }]}><View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}><AppButton onPress={() => router.back()} style={styles.iconButton}><ChevronLeft color={colors.text} size={24} /></AppButton><Text style={[styles.headerTitle, { color: colors.text }]}>إدارة العروض والخصومات</Text><AppButton onPress={openCreate} style={[styles.iconButton, { backgroundColor: colors.primary }]}><Plus color="#fff" size={20} /></AppButton></View><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}><AppButton style={[styles.createButton, { backgroundColor: colors.primary }]} onPress={openCreate}><Plus color="#fff" size={18} /><Text style={styles.createText}>إنشاء عرض جديد</Text></AppButton>{loading ? <ActivityIndicator color={colors.primary} /> : offers.length === 0 ? <Text style={[styles.empty, { color: colors.subtext }]}>لا توجد عروض حاليًا</Text> : offers.map((offer) => <View key={offer.id} style={[styles.card, { backgroundColor: colors.cardBg, borderColor: colors.border, opacity: offer.active ? 1 : 0.62 }]}>{offer.image_url ? <Image source={{ uri: offer.image_url }} style={styles.offerImage} resizeMode="cover" /> : null}<View style={styles.cardTop}>{offer.target_type === 'customers' ? <Users color={colors.primary} size={20} /> : <Wrench color={colors.success} size={20} />}<View style={styles.cardHeading}><Text style={[styles.title, { color: colors.text }]}>{offer.title}</Text><Text style={[styles.target, { color: colors.subtext }]}>{offer.target_type === 'customers' ? 'للزبائن' : 'للفنيين'} · {offer.active ? 'مفعل' : 'متوقف'}</Text></View><Text style={[styles.discount, { color: colors.primary }]}>{discountLabel(offer)}</Text></View><Text style={[styles.description, { color: colors.subtext }]}>{offer.description}</Text><Text style={[styles.time, { color: colors.subtext }]}><CalendarClock size={14} color={colors.subtext} /> من {new Date(offer.starts_at).toLocaleString('ar-LY')} {offer.ends_at ? `إلى ${new Date(offer.ends_at).toLocaleString('ar-LY')}` : 'بدون نهاية'}</Text><View style={styles.actions}><AppButton onPress={() => openEdit(offer)} style={[styles.action, { borderColor: colors.border }]}><Text style={[styles.actionText, { color: colors.text }]}>تعديل</Text></AppButton><AppButton onPress={() => toggleOffer(offer)} style={[styles.action, { borderColor: colors.border }]}><Activity color={offer.active ? colors.success : colors.subtext} size={16} /><Text style={[styles.actionText, { color: colors.text }]}>{offer.active ? 'إيقاف' : 'تفعيل'}</Text></AppButton><AppButton onPress={() => deleteOffer(offer)} style={[styles.action, { borderColor: colors.error + '55' }]}><Trash2 color={colors.error} size={16} /><Text style={[styles.actionText, { color: colors.error }]}>حذف</Text></AppButton></View></View>)}</ScrollView><Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}><View style={styles.overlay}><View style={[styles.modal, { backgroundColor: colors.cardBg }]}><View style={styles.modalHeader}><Text style={[styles.modalTitle, { color: colors.text }]}>{editingId ? 'تعديل العرض' : 'إنشاء عرض جديد'}</Text><AppButton onPress={() => setModalVisible(false)}><X color={colors.text} size={22} /></AppButton></View><ScrollView keyboardShouldPersistTaps="handled"><TextInput value={form.title} onChangeText={(v) => update({ title: v })} placeholder="عنوان العرض" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} /><TextInput value={form.description} onChangeText={(v) => update({ description: v })} placeholder="وصف العرض" placeholderTextColor={colors.subtext} multiline style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} /><View style={styles.targetRow}>{(['customers', 'technicians'] as TargetType[]).map((target) => <AppButton key={target} onPress={() => update({ targetType: target })} style={[styles.targetButton, { borderColor: colors.border }, form.targetType === target && { backgroundColor: colors.primary, borderColor: colors.primary }]}><Text style={{ color: form.targetType === target ? '#fff' : colors.text, fontFamily: 'Cairo-Medium' }}>{target === 'customers' ? 'الزبائن' : 'الفنيون'}</Text></AppButton>)}</View><View style={styles.targetRow}><AppButton onPress={() => update({ discountType: 'percent' })} style={[styles.targetButton, { borderColor: colors.border }, form.discountType === 'percent' && { backgroundColor: colors.primary, borderColor: colors.primary }]}><Percent color={form.discountType === 'percent' ? '#fff' : colors.text} size={16} /><Text style={{ color: form.discountType === 'percent' ? '#fff' : colors.text, fontFamily: 'Cairo-Medium' }}>نسبة مئوية</Text></AppButton><AppButton onPress={() => update({ discountType: 'fixed' })} style={[styles.targetButton, { borderColor: colors.border }, form.discountType === 'fixed' && { backgroundColor: colors.primary, borderColor: colors.primary }]}><Text style={{ color: form.discountType === 'fixed' ? '#fff' : colors.text, fontFamily: 'Cairo-Medium' }}>مبلغ ثابت</Text></AppButton></View><TextInput value={form.discount} onChangeText={(v) => update({ discount: v })} placeholder={form.discountType === 'percent' ? 'نسبة الخصم مثال 20' : 'المبلغ الثابت بالدينار مثال 20'} placeholderTextColor={colors.subtext} keyboardType="decimal-pad" style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} /><TextInput value={form.startsAt} onChangeText={(v) => update({ startsAt: v })} placeholder="وقت البداية YYYY-MM-DD HH:mm" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} /><TextInput value={form.endsAt} onChangeText={(v) => update({ endsAt: v })} placeholder="وقت النهاية YYYY-MM-DD HH:mm" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} /><TextInput value={form.customerDescription} onChangeText={(v) => update({ customerDescription: v })} placeholder="وصف مخصص للزبائن (اختياري)" placeholderTextColor={colors.subtext} multiline style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} /><TextInput value={form.technicianDescription} onChangeText={(v) => update({ technicianDescription: v })} placeholder="وصف مخصص للفنيين (اختياري)" placeholderTextColor={colors.subtext} multiline style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} /><TextInput value={form.serviceCategories} onChangeText={(v) => update({ serviceCategories: v })} placeholder="تصنيفات الخدمات مفصولة بفواصل (اختياري)" placeholderTextColor={colors.subtext} style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.bg }]} /><AppButton onPress={pickImage} disabled={uploadingImage} style={[styles.imageButton, { borderColor: colors.accent }]}>{uploadingImage ? <ActivityIndicator color={colors.accent} /> : <ImagePlus color={colors.accent} size={18} />}<Text style={[styles.imageButtonText, { color: colors.text }]}>{uploadingImage ? 'جاري رفع الصورة...' : form.imageUrl ? 'تغيير الصورة من المعرض' : 'اختيار صورة من المعرض'}</Text></AppButton>{form.imageUrl ? <Image source={{ uri: form.imageUrl }} style={styles.preview} resizeMode="cover" /> : null}<AppButton onPress={saveOffer} disabled={saving || uploadingImage} style={[styles.saveButton, { backgroundColor: colors.primary }]}><Text style={styles.saveText}>{saving ? 'جاري الحفظ...' : editingId ? 'حفظ تعديل العرض' : 'حفظ العرض'}</Text></AppButton></ScrollView></View></View></Modal></View>;
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1 }, header: { paddingTop: 50, paddingBottom: 14, paddingHorizontal: 16, borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, iconButton: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, headerTitle: { fontFamily: 'Cairo-Bold', fontSize: 19 }, body: { padding: 16, paddingBottom: 40 }, createButton: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, padding: 14, borderRadius: 12, marginBottom: 16 }, createText: { color: '#fff', fontFamily: 'Cairo-Bold' }, empty: { textAlign: 'center', fontFamily: 'Cairo-Regular', marginTop: 36 }, card: { borderWidth: 1, borderRadius: 14, padding: 15, marginBottom: 12 }, offerImage: { width: '100%', height: 130, borderRadius: 10, marginBottom: 12 }, cardTop: { flexDirection: 'row', alignItems: 'center', gap: 9 }, cardHeading: { flex: 1 }, title: { fontFamily: 'Cairo-Bold', fontSize: 16 }, target: { fontFamily: 'Cairo-Regular', fontSize: 12 }, discount: { fontFamily: 'Cairo-Bold', fontSize: 16 }, description: { fontFamily: 'Cairo-Regular', fontSize: 13, marginTop: 10 }, actions: { flexDirection: 'row', gap: 8, marginTop: 14 }, action: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 7 }, actionText: { fontFamily: 'Cairo-Medium', fontSize: 12 }, overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }, modal: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 11 }, modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }, modalTitle: { fontFamily: 'Cairo-Bold', fontSize: 18 }, input: { borderWidth: 1, borderRadius: 10, padding: 12, fontFamily: 'Cairo-Regular', textAlign: 'right' }, textArea: { minHeight: 76, textAlignVertical: 'top' }, targetRow: { flexDirection: 'row', gap: 8 }, targetButton: { flex: 1, alignItems: 'center', borderWidth: 1, borderRadius: 10, padding: 11 }, saveButton: { alignItems: 'center', padding: 14, borderRadius: 10, marginTop: 4 }, saveText: { color: '#fff', fontFamily: 'Cairo-Bold' },
-});
+const styles = StyleSheet.create({ container: { flex: 1 }, header: { paddingTop: 50, paddingBottom: 14, paddingHorizontal: 16, borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, iconButton: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, headerTitle: { fontFamily: 'Cairo-Bold', fontSize: 19 }, body: { padding: 16, paddingBottom: 40 }, createButton: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, padding: 14, borderRadius: 12, marginBottom: 16 }, createText: { color: '#fff', fontFamily: 'Cairo-Bold' }, empty: { textAlign: 'center', fontFamily: 'Cairo-Regular', marginTop: 36 }, card: { borderWidth: 1, borderRadius: 14, padding: 15, marginBottom: 12 }, offerImage: { width: '100%', height: 130, borderRadius: 10, marginBottom: 12 }, cardTop: { flexDirection: 'row', alignItems: 'center', gap: 9 }, cardHeading: { flex: 1 }, title: { fontFamily: 'Cairo-Bold', fontSize: 16 }, target: { fontFamily: 'Cairo-Regular', fontSize: 12 }, discount: { fontFamily: 'Cairo-Bold', fontSize: 16 }, description: { fontFamily: 'Cairo-Regular', fontSize: 13, marginTop: 10 }, time: { fontFamily: 'Cairo-Regular', fontSize: 11, marginTop: 8 }, actions: { flexDirection: 'row', gap: 8, marginTop: 14 }, action: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 7 }, actionText: { fontFamily: 'Cairo-Medium', fontSize: 12 }, overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }, modal: { maxHeight: '92%', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20 }, modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }, modalTitle: { fontFamily: 'Cairo-Bold', fontSize: 18 }, input: { borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 10, fontFamily: 'Cairo-Regular', textAlign: 'right' }, textArea: { minHeight: 76, textAlignVertical: 'top' }, targetRow: { flexDirection: 'row', gap: 8, marginBottom: 10 }, targetButton: { flex: 1, flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderRadius: 10, padding: 11 }, imageButton: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 10 }, imageButtonText: { fontFamily: 'Cairo-Medium' }, preview: { width: '100%', height: 130, borderRadius: 10, marginBottom: 10 }, saveButton: { alignItems: 'center', padding: 14, borderRadius: 10, marginTop: 4 }, saveText: { color: '#fff', fontFamily: 'Cairo-Bold' } });
