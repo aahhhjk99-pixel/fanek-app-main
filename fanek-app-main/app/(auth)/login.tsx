@@ -13,10 +13,11 @@ import {
   StatusBar,
   Animated,
   Easing,
+  Dimensions,
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronRight, Phone, Check, Eye, EyeOff } from 'lucide-react-native';
+import { Phone, Eye, EyeOff, Wrench } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@/lib/theme-context';
@@ -25,6 +26,7 @@ import { BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
 import { getAuthEmailForPhone, isValidLibyaPhone } from '@/lib/phone';
 
 const REMEMBERED_PHONE_KEY = 'fanek.remembered_phone';
+const { height: SCREEN_H } = Dimensions.get('window');
 
 export default function LoginScreen() {
   const { colors, mode } = useTheme();
@@ -35,105 +37,81 @@ export default function LoginScreen() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const formY = useRef(new Animated.Value(28)).current;
-  const formOpacity = useRef(new Animated.Value(0)).current;
-  const headerFloat = useRef(new Animated.Value(0)).current;
+
+  const sheetY = useRef(new Animated.Value(40)).current;
+  const sheetOpacity = useRef(new Animated.Value(0)).current;
+  const logoScale = useRef(new Animated.Value(0.85)).current;
+  const logoFloat = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     Animated.parallel([
-      Animated.timing(formOpacity, { toValue: 1, duration: 420, useNativeDriver: true }),
-      Animated.spring(formY, { toValue: 0, friction: 9, tension: 55, useNativeDriver: true }),
+      Animated.spring(sheetY, { toValue: 0, friction: 10, tension: 50, useNativeDriver: true }),
+      Animated.timing(sheetOpacity, { toValue: 1, duration: 480, useNativeDriver: true }),
+      Animated.spring(logoScale, { toValue: 1, friction: 6, tension: 40, useNativeDriver: true }),
     ]).start();
-    const floatAnimation = Animated.loop(Animated.sequence([
-      Animated.timing(headerFloat, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      Animated.timing(headerFloat, { toValue: 0, duration: 1800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-    ]));
-    floatAnimation.start();
+
+    const floatLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(logoFloat, {
+          toValue: 1,
+          duration: 2000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(logoFloat, {
+          toValue: 0,
+          duration: 2000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    floatLoop.start();
+
     AsyncStorage.getItem(REMEMBERED_PHONE_KEY)
-      .then((savedPhone) => {
-        if (savedPhone) setPhone(savedPhone);
+      .then((saved) => {
+        if (saved) setPhone(saved);
       })
       .catch(() => {});
-    return () => floatAnimation.stop();
+
+    return () => floatLoop.stop();
   }, []);
 
   const handleLogin = async () => {
     setError('');
-
     if (!phone.trim() || !password.trim()) {
       const msg = 'الرجاء إدخال رقم الهاتف وكلمة المرور';
       setError(msg);
       show(msg, 'error');
       return;
     }
+    if (!isValidLibyaPhone(phone)) {
+      const msg = 'رقم الهاتف غير صالح. استخدم صيغة ليبية صحيحة';
+      setError(msg);
+      show(msg, 'error');
+      return;
+    }
 
     setLoading(true);
-
     try {
-      const cleanPhone = phone.trim().replace(/\s+/g, '');
-      if (!isValidLibyaPhone(cleanPhone)) {
-        throw new Error('الرجاء إدخال رقم هاتف ليبي صحيح (مثل 091xxxxxxx)');
-      }
-      const email = getAuthEmailForPhone(cleanPhone);
-
-      // 1. تسجيل الدخول بالصيغة الموحدة +218...@services.ly
-      let { data, error: signInError } = await supabase.auth.signInWithPassword({
+      const email = getAuthEmailForPhone(phone);
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
+      if (authError) throw authError;
+      if (!data.user) throw new Error('فشل تسجيل الدخول');
 
-      // محاولة ثانية للحسابات القديمة المسجلة بالصيغة الخام
-      if (signInError || !data?.session) {
-        const legacyEmail = `${cleanPhone}@services.ly`;
-        const legacy = await supabase.auth.signInWithPassword({
-          email: legacyEmail,
-          password,
-        });
-        data = legacy.data;
-        signInError = legacy.error;
-      }
-
-      if (signInError || !data?.session) {
-        throw new Error('رقم الهاتف أو كلمة المرور غير صحيحة');
-      }
-
-      // 2. حفظ الرقم دائماً لضمان عدم طرد المستخدم عند فتح التطبيق
       if (rememberMe) {
-        await AsyncStorage.setItem(REMEMBERED_PHONE_KEY, cleanPhone);
+        await AsyncStorage.setItem(REMEMBERED_PHONE_KEY, phone.trim()).catch(() => {});
       } else {
-        await AsyncStorage.removeItem(REMEMBERED_PHONE_KEY);
+        await AsyncStorage.removeItem(REMEMBERED_PHONE_KEY).catch(() => {});
       }
 
-      // 3. التحقق من وجود ملف شخصي صادر من قاعدة البيانات.
-      // لا نستخدم user_metadata لمنح دور أو إنشاء صلاحيات؛ فهي بيانات يرسلها العميل.
-      const userId = data.session.user.id;
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('id, role, account_status')
-        .eq('id', userId)
-        .maybeSingle();
-
-      if (profileData?.account_status === 'banned') {
-        await supabase.auth.signOut();
-        throw new Error('هذا الحساب موقوف');
-      }
-
-      if (!profileData) {
-        await supabase.auth.signOut();
-        throw new Error('ملف المستخدم غير مكتمل. أعد التسجيل أو تواصل مع الدعم');
-      } else if (!['customer', 'technician', 'admin', 'agent'].includes(profileData.role)) {
-        await supabase.auth.signOut();
-        throw new Error('دور المستخدم غير صالح');
-      }
-
-      show('تم تسجيل الدخول بنجاح', 'success');
-
-      // 4. مهلة بسيطة (150ms) لاستقرار الجلسة في AuthContext قبل التوجيه
       setTimeout(() => {
         setLoading(false);
         router.replace('/(tabs)');
-      }, 150);
-
+      }, 120);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'حدث خطأ أثناء تسجيل الدخول';
       setError(msg);
@@ -142,298 +120,355 @@ export default function LoginScreen() {
     }
   };
 
+  const floatY = logoFloat.interpolate({ inputRange: [0, 1], outputRange: [0, -8] });
+
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={colors.bg} />
-
-      {/* مرجع بصري مستوحى من التصميم المرفق: بطاقة داكنة وشعار متحرك دون نسخ الرسم */}
-      <LinearGradient colors={['#1B1B1B', '#0D0D0D', '#050505']} style={styles.header}>
-        <View style={styles.headerTopRow}>
-          <AppButton onPress={() => router.back()} style={styles.backBtn}>
-            <ChevronRight color="#F5D061" size={24} />
-          </AppButton>
-          <Text style={styles.headerTitle}>تسجيل الدخول</Text>
-          <View style={styles.headerSpacer} />
-        </View>
-        <View style={styles.headerContent}>
-          <Animated.View style={[styles.headerLogoHalo, { transform: [{ translateY: headerFloat.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) }] }]}>
-            <View style={styles.headerLogoRing}>
-              <Image source={require('../../assets/images/icon.png')} style={styles.headerLogo} resizeMode="contain" />
-            </View>
-          </Animated.View>
-          <View style={styles.headerCopy}>
-            <Text style={styles.headerBrand}>{BRAND_NAME} {BRAND_LOGO}</Text>
-            <Text style={styles.headerSubtitle}>فنيون محترفون،{`\n`}يصلون لباب بيتك.</Text>
-          </View>
-        </View>
-      </LinearGradient>
-
-      <Animated.ScrollView
-        contentContainerStyle={[styles.body, { backgroundColor: colors.cardBg, borderTopLeftRadius: 30, borderTopRightRadius: 30 }]}
-        style={{ opacity: formOpacity, transform: [{ translateY: formY }] }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+      <StatusBar barStyle="light-content" />
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {/* Icon / الأيقونة الملكية */}
-        <View style={styles.iconCircle}>
-          <Image source={require('../../assets/images/icon.png')} style={styles.loginLogo} resizeMode="contain" />
-        </View>
+        {/* هيدر ملون مستوحى من حركة الدخول في الفيديو */}
+        <LinearGradient
+          colors={['#2563EB', '#1D4ED8', '#1E3A8A']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.hero}
+        >
+          <Animated.View
+            style={[
+              styles.heroArt,
+              {
+                transform: [{ translateY: floatY }, { scale: logoScale }],
+              },
+            ]}
+          >
+            <View style={styles.heroCircle}>
+              <Image
+                source={require('../../assets/images/icon.png')}
+                style={styles.heroIcon}
+                resizeMode="contain"
+              />
+            </View>
+            <Text style={styles.heroBrand}>
+              {BRAND_NAME} {BRAND_LOGO}
+            </Text>
+            <Text style={styles.heroTagline}>فنيون محترفون يصلون لباب بيتك</Text>
+          </Animated.View>
+        </LinearGradient>
 
-        <Text style={[styles.brandName, { color: colors.text }]}>
-          {BRAND_NAME} {BRAND_LOGO}
-        </Text>
-        <Text style={[styles.subtitle, { color: colors.subtext }]}>
-          أدخل رقم هاتفك وكلمة المرور للمتابعة
-        </Text>
+        {/* ورقة النموذج */}
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: colors.cardBg,
+              opacity: sheetOpacity,
+              transform: [{ translateY: sheetY }],
+            },
+          ]}
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.sheetBody}
+          >
+            <Text style={[styles.welcome, { color: colors.text }]}>مرحباً بعودتك</Text>
+            <Text style={[styles.welcomeSub, { color: colors.subtext }]}>
+              سجّل دخولك برقم هاتفك الليبي
+            </Text>
 
-        {/* Input: Phone */}
-        <View style={styles.inputGroup}>
-          <Text style={[styles.label, { color: colors.text }]}>رقم الهاتف</Text>
-          <View style={[styles.phoneInput, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-            <Phone color={colors.accent} size={20} style={{ marginLeft: 8 }} />
-            <TextInput
-              style={[styles.phoneField, { color: colors.text }]}
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="091XXXXXXX"
-              placeholderTextColor="#6B7280"
-              keyboardType="phone-pad"
-            />
-          </View>
-        </View>
-
-        {/* Input: Password */}
-        <View style={styles.inputGroup}>
-          <Text style={[styles.label, { color: colors.text }]}>كلمة المرور</Text>
-          <View style={styles.passwordInputGroup}>
-            <TextInput
-              style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.text }]}
-              value={password}
-              onChangeText={setPassword}
-              placeholder="******"
-              placeholderTextColor="#6B7280"
-              secureTextEntry={!passwordVisible}
-            />
-            <AppButton
-              style={styles.passwordToggle}
-              onPress={() => setPasswordVisible((visible) => !visible)}
-              accessibilityLabel={passwordVisible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+            {/* الهاتف */}
+            <Text style={[styles.label, { color: colors.subtext }]}>رقم الهاتف</Text>
+            <View
+              style={[
+                styles.inputWrap,
+                {
+                  backgroundColor: colors.inputBg,
+                  borderColor: error ? colors.error : colors.inputBorder,
+                },
+              ]}
             >
-              {passwordVisible ? <EyeOff color="#94A3B8" size={19} /> : <Eye color="#94A3B8" size={19} />}
+              <Phone color={colors.primary} size={18} style={styles.inputIconStart} />
+              <TextInput
+                style={[styles.input, { color: colors.text }]}
+                value={phone}
+                onChangeText={setPhone}
+                placeholder="09xxxxxxxx"
+                placeholderTextColor={colors.subtext}
+                keyboardType="phone-pad"
+                textAlign="right"
+                autoCapitalize="none"
+              />
+            </View>
+
+            {/* كلمة المرور — مساحة كافية لأيقونة العين */}
+            <Text style={[styles.label, { color: colors.subtext }]}>كلمة المرور</Text>
+            <View
+              style={[
+                styles.inputWrap,
+                {
+                  backgroundColor: colors.inputBg,
+                  borderColor: error ? colors.error : colors.inputBorder,
+                },
+              ]}
+            >
+              <AppButton
+                onPress={() => setPasswordVisible((v) => !v)}
+                style={styles.eyeBtn}
+                accessibilityLabel={passwordVisible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+              >
+                {passwordVisible ? (
+                  <EyeOff color={colors.subtext} size={20} />
+                ) : (
+                  <Eye color={colors.subtext} size={20} />
+                )}
+              </AppButton>
+              <TextInput
+                style={[styles.input, styles.inputWithEye, { color: colors.text }]}
+                value={password}
+                onChangeText={setPassword}
+                placeholder="••••••••"
+                placeholderTextColor={colors.subtext}
+                secureTextEntry={!passwordVisible}
+                textAlign="right"
+              />
+            </View>
+
+            <View style={styles.rowBetween}>
+              <AppButton onPress={() => router.push('/(auth)/forgot-password' as any)}>
+                <Text style={[styles.link, { color: colors.primary }]}>نسيت كلمة المرور؟</Text>
+              </AppButton>
+              <AppButton
+                onPress={() => setRememberMe((v) => !v)}
+                style={styles.rememberRow}
+              >
+                <View
+                  style={[
+                    styles.checkbox,
+                    {
+                      borderColor: colors.primary,
+                      backgroundColor: rememberMe ? colors.primary : 'transparent',
+                    },
+                  ]}
+                >
+                  {rememberMe ? <Text style={styles.checkMark}>✓</Text> : null}
+                </View>
+                <Text style={[styles.rememberText, { color: colors.subtext }]}>تذكرني</Text>
+              </AppButton>
+            </View>
+
+            {error ? (
+              <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text>
+            ) : null}
+
+            <AppButton
+              variant="primary"
+              loading={loading}
+              onPress={handleLogin}
+              style={styles.loginBtn}
+              accessibilityLabel="تسجيل الدخول"
+            >
+              {loading ? null : <Text style={styles.loginBtnText}>تسجيل الدخول</Text>}
             </AppButton>
-          </View>
 
-          <AppButton onPress={() => router.push('/(auth)/forgot-password' as any)} style={styles.forgotLink}>
-            <Text style={styles.forgotLinkText}>نسيت كلمة المرور؟</Text>
-          </AppButton>
-        </View>
+            <View style={styles.dividerRow}>
+              <View style={[styles.divider, { backgroundColor: colors.border }]} />
+              <Text style={[styles.dividerText, { color: colors.subtext }]}>أو</Text>
+              <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            </View>
 
-        {/* Remember Me */}
-        <AppButton
-          style={styles.rememberMeRow}
-          onPress={() => setRememberMe(!rememberMe)}
-          activeOpacity={0.7}
-        >
-          <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
-            {rememberMe && <Check color="#0B0B0E" size={14} strokeWidth={3} />}
-          </View>
-            <Text style={[styles.rememberMeText, { color: colors.text }]}>تذكرني دائماً</Text>
-        </AppButton>
+            <AppButton
+              variant="outline"
+              onPress={() => router.push('/(auth)/customer-signup' as any)}
+              style={styles.secondaryBtn}
+            >
+              <Text style={[styles.secondaryBtnText, { color: colors.primary }]}>
+                إنشاء حساب زبون
+              </Text>
+            </AppButton>
 
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-        {/* Submit Button */}
-        <AppButton
-          style={[styles.loginBtn, { backgroundColor: colors.primary }, loading && styles.loginBtnDisabled]}
-          onPress={handleLogin}
-          disabled={loading}
-          activeOpacity={0.8}
-        >
-          {loading ? (
-            <ActivityIndicator color="#fff" size="small" />
-          ) : (
-            <Text style={[styles.loginBtnText, { color: '#fff' }]}>دخول</Text>
-          )}
-        </AppButton>
-
-        {/* Signup Link */}
-        <AppButton onPress={() => router.push('/(auth)')} style={styles.signupLink}>
-          <Text style={styles.signupLinkText}>ليس لديك حساب؟ سجل الآن</Text>
-        </AppButton>
-      </Animated.ScrollView>
-    </KeyboardAvoidingView>
+            <AppButton
+              variant="secondary"
+              onPress={() => router.push('/(auth)/technician-signup' as any)}
+              style={[styles.secondaryBtn, { marginTop: 10 }]}
+            >
+              <Wrench color={colors.accent} size={16} style={{ marginLeft: 8 }} />
+              <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
+                تسجيل كفني
+              </Text>
+            </AppButton>
+          </ScrollView>
+        </Animated.View>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0A0E17' },
-  header: {
-    paddingTop: 48,
-    paddingBottom: 24,
-    paddingHorizontal: 16,
-    borderBottomLeftRadius: 34,
-    borderBottomRightRadius: 34,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.24,
-    shadowRadius: 14,
-    elevation: 8,
-  },
-  headerTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  headerSpacer: { width: 32 },
-  backBtn: { padding: 4 },
-  headerTitle: {
-    fontFamily: 'Cairo-Bold',
-    fontSize: 20,
-    color: '#F5D061',
-  },
-  headerContent: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 8, paddingTop: 14 },
-  headerLogoHalo: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center', borderRadius: 56, backgroundColor: 'rgba(212,175,55,0.10)' },
-  headerLogoRing: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#D4AF37', backgroundColor: '#0D0D0D', shadowColor: '#D4AF37', shadowOpacity: 0.35, shadowRadius: 14, elevation: 6 },
-  headerLogo: { width: 64, height: 64 },
-  headerCopy: { flex: 1, alignItems: 'flex-end' },
-  headerBrand: { fontFamily: 'Cairo-Bold', fontSize: 25, color: '#FFFFFF', marginBottom: 3 },
-  headerSubtitle: { fontFamily: 'Cairo-Medium', fontSize: 13, lineHeight: 22, textAlign: 'right', color: '#D4D4D8' },
-  body: {
-    flexGrow: 1,
-    padding: 24,
-    paddingTop: 30,
-    paddingBottom: 40,
-  },
-  iconCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: 'rgba(212, 175, 55, 0.12)',
-    borderWidth: 1.5,
-    borderColor: '#D4AF37',
+  root: { flex: 1 },
+  hero: {
+    height: Math.min(SCREEN_H * 0.34, 280),
+    paddingTop: Platform.OS === 'ios' ? 54 : 36,
+    paddingHorizontal: 24,
     justifyContent: 'center',
     alignItems: 'center',
-    alignSelf: 'center',
-    marginBottom: 16,
-    shadowColor: '#D4AF37',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 6,
   },
-  loginLogo: { width: 54, height: 54 },
-  brandName: {
+  heroArt: { alignItems: 'center' },
+  heroCircle: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+    borderWidth: 2,
+    borderColor: 'rgba(229,184,75,0.55)',
+  },
+  heroIcon: { width: 52, height: 52 },
+  heroBrand: {
+    fontFamily: 'Cairo-Bold',
+    fontSize: 26,
+    color: '#fff',
+    textAlign: 'center',
+  },
+  heroTagline: {
+    fontFamily: 'Cairo-Regular',
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.85)',
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  sheet: {
+    flex: 1,
+    marginTop: -28,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: 8,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
+      },
+      android: { elevation: 8 },
+    }),
+  },
+  sheetBody: {
+    paddingHorizontal: 22,
+    paddingTop: 20,
+    paddingBottom: 40,
+  },
+  welcome: {
     fontFamily: 'Cairo-Bold',
     fontSize: 22,
-    textAlign: 'center',
-    color: '#D4AF37',
+    textAlign: 'right',
     marginBottom: 4,
   },
-  subtitle: {
+  welcomeSub: {
     fontFamily: 'Cairo-Regular',
-    fontSize: 14,
-    textAlign: 'center',
-    color: '#A1A1AA',
-    marginBottom: 32,
+    fontSize: 13,
+    textAlign: 'right',
+    marginBottom: 22,
   },
-  inputGroup: { marginBottom: 18 },
   label: {
     fontFamily: 'Cairo-Medium',
-    fontSize: 14,
-    color: '#E4E4E7',
-    marginBottom: 8,
+    fontSize: 13,
+    textAlign: 'right',
+    marginBottom: 6,
+  },
+  inputWrap: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 14,
+    marginBottom: 14,
+    minHeight: 52,
+    paddingHorizontal: 12,
+  },
+  inputIconStart: {
+    marginLeft: 8,
   },
   input: {
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontFamily: 'Cairo-Regular',
-    fontSize: 16,
-    backgroundColor: '#16161A',
-    borderColor: 'rgba(212, 175, 55, 0.3)',
-    borderWidth: 1,
-    color: '#FFFFFF',
-  },
-  phoneInput: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: '#16161A',
-    borderColor: 'rgba(212, 175, 55, 0.3)',
-    borderWidth: 1,
-  },
-  passwordInputGroup: { position: 'relative' },
-  passwordToggle: { position: 'absolute', left: 10, top: 8, padding: 6 },
-  phoneField: {
     flex: 1,
     fontFamily: 'Cairo-Regular',
-    fontSize: 16,
-    textAlign: 'left',
-    color: '#FFFFFF',
+    fontSize: 15,
+    paddingVertical: 12,
+    textAlign: 'right',
   },
-  rememberMeRow: {
-    flexDirection: 'row',
+  inputWithEye: {
+    paddingLeft: 44,
+  },
+  eyeBtn: {
+    position: 'absolute',
+    left: 10,
+    top: 0,
+    bottom: 0,
+    width: 40,
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 20,
-    marginTop: 4,
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  rowBetween: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  rememberRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 8,
   },
   checkbox: {
     width: 20,
     height: 20,
-    borderRadius: 5,
-    borderWidth: 2,
-    borderColor: '#D4AF37',
-    justifyContent: 'center',
+    borderRadius: 6,
+    borderWidth: 1.5,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  checkboxChecked: {
-    backgroundColor: '#D4AF37',
-    borderColor: '#D4AF37',
-  },
-  rememberMeText: {
-    fontFamily: 'Cairo-Regular',
-    fontSize: 14,
-    color: '#E4E4E7',
-  },
+  checkMark: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  rememberText: { fontFamily: 'Cairo-Regular', fontSize: 13 },
+  link: { fontFamily: 'Cairo-Medium', fontSize: 13 },
   errorText: {
     fontFamily: 'Cairo-Regular',
-    fontSize: 14,
-    color: '#EF4444',
-    marginBottom: 16,
-    textAlign: 'center',
+    fontSize: 13,
+    textAlign: 'right',
+    marginBottom: 10,
   },
   loginBtn: {
-    backgroundColor: '#D4AF37',
-    borderRadius: 16,
-    paddingVertical: 16,
+    borderRadius: 14,
+    paddingVertical: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    height: 54,
-    shadowColor: '#D4AF37',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 4,
+    minHeight: 52,
   },
-  loginBtnDisabled: { opacity: 0.7 },
   loginBtnText: {
+    color: '#fff',
     fontFamily: 'Cairo-Bold',
     fontSize: 16,
-    color: '#0B0B0E',
   },
-  forgotLink: { alignSelf: 'flex-start', paddingVertical: 4, marginTop: -10, marginBottom: 12 },
-  forgotLinkText: { fontFamily: 'Cairo-Medium', fontSize: 13, color: '#38BDF8' },
-  signupLink: {
+  dividerRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 16,
-    marginTop: 8,
+    marginVertical: 18,
+    gap: 10,
   },
-  signupLinkText: {
-    fontFamily: 'Cairo-Medium',
+  divider: { flex: 1, height: 1 },
+  dividerText: { fontFamily: 'Cairo-Regular', fontSize: 12 },
+  secondaryBtn: {
+    borderRadius: 14,
+    paddingVertical: 13,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryBtnText: {
+    fontFamily: 'Cairo-Bold',
     fontSize: 14,
-    color: '#F3CA63',
   },
 });

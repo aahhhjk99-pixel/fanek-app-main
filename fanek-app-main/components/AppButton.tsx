@@ -1,33 +1,26 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import {
   ActivityIndicator,
   Alert,
   GestureResponderEvent,
+  Pressable,
   StyleSheet,
-  TouchableOpacity,
-  TouchableOpacityProps,
+  ViewStyle,
+  StyleProp,
+  PressableProps,
 } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-} from 'react-native-reanimated';
 import { useTheme } from '@/lib/theme-context';
-import { Radii, Motion } from '@/lib/theme';
-import { hapticLight, hapticMedium } from '@/hooks/useHaptics';
 
-export type AppButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger';
+export type AppButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
 
-interface AppButtonProps extends Omit<TouchableOpacityProps, 'onPress'> {
+interface AppButtonProps extends Omit<PressableProps, 'onPress' | 'style'> {
   variant?: AppButtonVariant;
   loading?: boolean;
   accessibilityLabel?: string;
-  /** Haptic intensity: light (default) | medium | none */
-  haptic?: 'light' | 'medium' | 'none';
-  onPress: (event: GestureResponderEvent) => void | Promise<void>;
+  onPress?: (event: GestureResponderEvent) => void | Promise<void>;
+  style?: StyleProp<ViewStyle>;
+  children?: React.ReactNode;
 }
-
-const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
 function getAccessibleText(children: React.ReactNode): string {
   return React.Children.toArray(children)
@@ -43,102 +36,92 @@ function getAccessibleText(children: React.ReactNode): string {
     .trim();
 }
 
+/**
+ * زر موحّد بدون حدود مزعجة افتراضياً.
+ * التحميل يظهر فقط عند تمرير loading={true} من الخارج.
+ */
 export function AppButton({
   children,
-  variant,
+  variant = 'ghost',
   loading = false,
   disabled = false,
   accessibilityLabel,
-  haptic = 'light',
   onPress,
   style,
-  onPressIn,
-  onPressOut,
   ...props
 }: AppButtonProps) {
   const { colors } = useTheme();
-  const reduceMotion = useReduceMotion();
   const inFlight = useRef(false);
-  const [internalLoading, setInternalLoading] = useState(false);
-  const isLoading = loading || internalLoading;
-  const scale = useSharedValue(1);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  const handlePressIn = (e: any) => {
-    if (!reduceMotion) scale.value = withSpring(0.97, Motion.spring);
-    onPressIn?.(e);
-  };
-
-  const handlePressOut = (e: any) => {
-    if (!reduceMotion) scale.value = withSpring(1, Motion.spring);
-    onPressOut?.(e);
-  };
 
   const handlePress = async (event: GestureResponderEvent) => {
-    if (disabled || isLoading || inFlight.current) return;
-    if (haptic === 'light') hapticLight();
-    else if (haptic === 'medium') hapticMedium();
+    if (!onPress || disabled || loading || inFlight.current) return;
     inFlight.current = true;
-    setInternalLoading(true);
     try {
       await onPress(event);
     } catch {
       Alert.alert('تعذر تنفيذ العملية', 'حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.');
     } finally {
       inFlight.current = false;
-      setInternalLoading(false);
     }
   };
 
-  const variantStyles = {
-    primary: { backgroundColor: colors.accent, borderColor: colors.accent },
-    secondary: { backgroundColor: colors.cardBg, borderColor: colors.border },
-    outline: { backgroundColor: 'transparent', borderColor: colors.primary },
-    danger: { backgroundColor: colors.error, borderColor: colors.error },
+  const variantStyles: Record<AppButtonVariant, ViewStyle> = {
+    primary: {
+      backgroundColor: colors.primary,
+      borderWidth: 0,
+    },
+    secondary: {
+      backgroundColor: colors.cardBg,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    outline: {
+      backgroundColor: 'transparent',
+      borderWidth: 1.5,
+      borderColor: colors.primary,
+    },
+    danger: {
+      backgroundColor: colors.error,
+      borderWidth: 0,
+    },
+    ghost: {
+      backgroundColor: 'transparent',
+      borderWidth: 0,
+    },
   };
-  const variantStyle = variant ? variantStyles[variant] : undefined;
 
   return (
-    <AnimatedTouchable
+    <Pressable
       {...props}
-      style={[styles.button, variantStyle, disabled && styles.disabled, animatedStyle, style]}
       onPress={handlePress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      disabled={disabled || isLoading}
+      disabled={disabled || loading}
       hitSlop={props.hitSlop ?? 8}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || getAccessibleText(children) || 'إجراء'}
-      accessibilityState={{ disabled: disabled || isLoading, busy: isLoading }}
-      activeOpacity={0.9}
+      accessibilityState={{ disabled: !!(disabled || loading), busy: loading }}
+      style={({ pressed }) => [
+        styles.base,
+        variantStyles[variant],
+        pressed && !disabled && styles.pressed,
+        (disabled || loading) && styles.disabled,
+        style,
+      ]}
     >
-      {isLoading ? (
-        <ActivityIndicator
-          color={
-            variant === 'secondary' || variant === 'outline' || !variant
-              ? colors.text
-              : '#fff'
-          }
-        />
-      ) : (
-        children
-      )}
-    </AnimatedTouchable>
+      {loading ? <ActivityIndicator color={variant === 'outline' || variant === 'ghost' ? colors.primary : '#fff'} /> : children}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
-    minHeight: 44,
-    justifyContent: 'center',
+  base: {
     alignItems: 'center',
-    borderRadius: Radii.button,
-    borderWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'center',
+  },
+  pressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.98 }],
   },
   disabled: {
-    opacity: 0.55,
+    opacity: 0.5,
   },
 });

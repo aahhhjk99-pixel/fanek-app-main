@@ -15,12 +15,6 @@ import { supabase } from '@/lib/supabase';
 import { getServiceIcon } from '@/components/ServiceIcon';
 import { calculateDistance } from '@/lib/format';
 import { CURRENCY, SERVICE_CATEGORIES, PROMO_CUSTOMER_DISCOUNT, BRAND_NAME, BRAND_LOGO, ORDER_STATUS_LABELS, ORDER_STATUS_COLORS } from '@/lib/constants';
-import { cacheFetch, CacheTTL, cacheInvalidate } from '@/lib/cache';
-import { SkeletonList } from '@/components/ui/Skeleton';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { GlassView } from '@/components/ui/GlassView';
-import { PressableScale } from '@/components/ui/PressableScale';
-import { Radii } from '@/lib/theme';
 import type { Service, Profile, Offer, Order } from '@/types/database';
 
 type DiagnosisResult = {
@@ -49,92 +43,55 @@ export default function CustomerHome() {
   const [offers, setOffers] = useState<Offer[]>([]);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
 
-  const loadData = useCallback(async (force = false) => {
+  const loadData = useCallback(async () => {
     try {
-      if (force) {
-        await Promise.all([
-          cacheInvalidate('services:active'),
-          cacheInvalidate('offers:customers'),
-          cacheInvalidate('technicians:home-top'),
-        ]);
+      const { data: servicesData } = await supabase.from('services').select('*').eq('active', true).order('category');
+      setServices((servicesData as Service[]) || []);
+
+      // جلب العروض النشطة مع قواعدها وصورها المضافة من الأدمن
+      const { data: offerData } = await supabase
+        .from('offers')
+        .select('*')
+        .eq('active', true)
+        .eq('target_type', 'customers')
+        .lte('starts_at', new Date().toISOString())
+        .or(`ends_at.is.null,ends_at.gt.${new Date().toISOString()}`)
+        .order('created_at', { ascending: false });
+      setOffers((offerData as Offer[]) || []);
+
+      const { data: techs } = await supabase
+        .from('technician_public_profiles')
+        .select('*')
+        .eq('technician_status', 'available')
+        .limit(10);
+      
+      const technicians = (techs as Profile[]) || [];
+      if (technicians.length > 0) {
+        const { data: reviews } = await supabase
+          .from('reviews')
+          .select('reviewed_id, rating')
+          .in('reviewed_id', technicians.map((tech) => tech.id));
+
+        const ratings = new Map<string, number[]>();
+        (reviews || []).forEach((review) => {
+          const values = ratings.get(review.reviewed_id) || [];
+          values.push(Number(review.rating));
+          ratings.set(review.reviewed_id, values);
+        });
+
+        setTopTechnicians(
+          technicians.map((tech) => {
+            const values = ratings.get(tech.id) || [];
+            return {
+              ...tech,
+              average_rating: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0,
+              review_count: values.length,
+            };
+          })
+        );
+      } else {
+        setTopTechnicians([]);
       }
-
-      const nowIso = new Date().toISOString();
-
-      const [servicesResult, offersResult, techsResult] = await Promise.all([
-        cacheFetch<Service[]>({
-          key: 'services:active',
-          ttlMs: CacheTTL.services,
-          staleWhileRevalidate: !force,
-          fetcher: async () => {
-            const { data } = await supabase
-              .from('services')
-              .select('*')
-              .eq('active', true)
-              .order('category');
-            return (data as Service[]) || [];
-          },
-        }),
-        cacheFetch<Offer[]>({
-          key: 'offers:customers',
-          ttlMs: CacheTTL.offers,
-          staleWhileRevalidate: !force,
-          fetcher: async () => {
-            const { data } = await supabase
-              .from('offers')
-              .select('*')
-              .eq('active', true)
-              .eq('target_type', 'customers')
-              .lte('starts_at', nowIso)
-              .or(`ends_at.is.null,ends_at.gt.${nowIso}`)
-              .order('created_at', { ascending: false });
-            return (data as Offer[]) || [];
-          },
-        }),
-        cacheFetch<Profile[]>({
-          key: 'technicians:home-top',
-          ttlMs: CacheTTL.technicians,
-          staleWhileRevalidate: !force,
-          fetcher: async () => {
-            const { data: techs } = await supabase
-              .from('technician_public_profiles')
-              .select('*')
-              .eq('technician_status', 'available')
-              .limit(10);
-            const technicians = (techs as Profile[]) || [];
-            if (!technicians.length) return [];
-            const { data: reviews } = await supabase
-              .from('reviews')
-              .select('reviewed_id, rating')
-              .in(
-                'reviewed_id',
-                technicians.map((tech) => tech.id)
-              );
-            const ratings = new Map<string, number[]>();
-            (reviews || []).forEach((review) => {
-              const values = ratings.get(review.reviewed_id) || [];
-              values.push(Number(review.rating));
-              ratings.set(review.reviewed_id, values);
-            });
-            return technicians.map((tech) => {
-              const values = ratings.get(tech.id) || [];
-              return {
-                ...tech,
-                average_rating: values.length
-                  ? values.reduce((sum, value) => sum + value, 0) / values.length
-                  : 0,
-                review_count: values.length,
-              };
-            });
-          },
-        }),
-      ]);
-
-      setServices(servicesResult.data || []);
-      setOffers(offersResult.data || []);
-      setTopTechnicians(techsResult.data || []);
-
-      // Active order is live — never cache
       if (profile?.id) {
         const { data: active } = await supabase
           .from('orders')
@@ -285,16 +242,7 @@ export default function CustomerHome() {
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.body}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => {
-              setRefreshing(true);
-              loadData(true);
-            }}
-            colors={[colors.primary]}
-          />
-        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadData} colors={[colors.primary]} />}
       >
         {/* Active Offers & Banners (عروض والبانرات المتحركة والصورية من الأدمن) */}
         <View style={styles.sectionHeaderRow}>
@@ -332,36 +280,19 @@ export default function CustomerHome() {
 
         {/* شريط الطلب النشط */}
         {activeOrder && (
-          <PressableScale
+          <AppButton
+            style={[styles.activeOrderBanner, { backgroundColor: (ORDER_STATUS_COLORS[activeOrder.status] || colors.primary) + '22', borderColor: ORDER_STATUS_COLORS[activeOrder.status] || colors.primary }]}
             onPress={() => router.push(`/order/${activeOrder.id}` as any)}
-            accessibilityLabel={`طلب نشط: ${ORDER_STATUS_LABELS[activeOrder.status] || activeOrder.status}`}
           >
-            <GlassView
-              radius={Radii.card}
-              style={[
-                styles.activeOrderBanner,
-                {
-                  backgroundColor:
-                    (ORDER_STATUS_COLORS[activeOrder.status] || colors.primary) + '22',
-                  borderColor:
-                    ORDER_STATUS_COLORS[activeOrder.status] || colors.primary,
-                },
-              ]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.activeOrderTitle, { color: colors.text }]}>
-                  طلب نشط — تابع حالته
-                </Text>
-                <Text style={[styles.activeOrderSub, { color: colors.subtext }]}>
-                  {ORDER_STATUS_LABELS[activeOrder.status] || activeOrder.status}
-                  {(activeOrder as any).service?.name
-                    ? ` · ${(activeOrder as any).service.name}`
-                    : ''}
-                </Text>
-              </View>
-              <ChevronLeft color={colors.primary} size={20} />
-            </GlassView>
-          </PressableScale>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.activeOrderTitle, { color: colors.text }]}>طلب نشط — تابع حالته</Text>
+              <Text style={[styles.activeOrderSub, { color: colors.subtext }]}>
+                {ORDER_STATUS_LABELS[activeOrder.status] || activeOrder.status}
+                {(activeOrder as any).service?.name ? ` · ${(activeOrder as any).service.name}` : ''}
+              </Text>
+            </View>
+            <ChevronLeft color={colors.primary} size={20} />
+          </AppButton>
         )}
 
         {/* AI Diagnosis Button */}
@@ -416,65 +347,40 @@ export default function CustomerHome() {
         </ScrollView>
 
         {/* Available Services Grid */}
-        <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
-          الخدمات المتاحة
-        </Text>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>الخدمات المتاحة</Text>
         {loading ? (
-          <SkeletonList count={4} />
+          <ActivityIndicator color={colors.primary} size="large" style={{ marginVertical: 30 }} />
         ) : filteredServices.length === 0 ? (
-          <EmptyState
-            variant="search"
-            title="لا توجد خدمات"
-            description="جرّب قسماً آخر أو أعد التحميل."
-            actionLabel="تحديث"
-            onAction={() => {
-              setRefreshing(true);
-              loadData(true);
-            }}
-          />
+          <Text style={[styles.emptyText, { color: colors.subtext }]}>لا توجد خدمات متاحة حالياً</Text>
         ) : (
           <View style={styles.servicesGrid}>
             {filteredServices.map((service) => {
               const Icon = getServiceIcon(service.icon);
               return (
-                <PressableScale
+                <AppButton
                   key={service.id}
+                  style={[styles.serviceCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
                   onPress={() => handleOrderService(service)}
-                  accessibilityLabel={`اطلب خدمة ${service.name}`}
-                  style={{ width: '48%' }}
+                  activeOpacity={0.85}
                 >
-                  <GlassView
-                    radius={Radii.card}
-                    style={[
-                      styles.serviceCard,
-                      {
-                        width: '100%',
-                        backgroundColor: colors.cardBg,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <View style={[styles.serviceIconBox, { backgroundColor: colors.iconBg }]}>
-                      <Icon color={colors.primary} size={24} />
-                    </View>
-                    <Text style={[styles.serviceName, { color: colors.text }]} numberOfLines={2}>
-                      {service.name}
-                    </Text>
-                    <Text style={[styles.servicePrice, { color: colors.subtext }]}>
-                      يُحدد بعد معاينة الفني
-                    </Text>
+                  <View style={[styles.serviceIconBox, { backgroundColor: colors.iconBg }]}>
+                    <Icon color={colors.primary} size={24} />
+                  </View>
+                  <Text style={[styles.serviceName, { color: colors.text }]} numberOfLines={2}>
+                    {service.name}
+                  </Text>
+                  <Text style={[styles.servicePrice, { color: colors.subtext }]}>يُحدد بعد معاينة الفني</Text>
 
-                    <View style={[styles.warrantyBadge, { backgroundColor: colors.success + '15' }]}>
-                      <ShieldCheck color={colors.success} size={14} />
-                      <Text style={[styles.warrantyText, { color: colors.success }]}>ضمان 3 أيام</Text>
-                    </View>
+                  <View style={[styles.warrantyBadge, { backgroundColor: colors.success + '15' }]}>
+                    <ShieldCheck color={colors.success} size={14} />
+                    <Text style={[styles.warrantyText, { color: colors.success }]}>ضمان 3 أيام</Text>
+                  </View>
 
-                    <View style={[styles.orderBtn, { backgroundColor: colors.iconBg }]}>
-                      <Text style={[styles.orderBtnText, { color: colors.primary }]}>اطلب الآن</Text>
-                      <ChevronLeft color={colors.primary} size={16} />
-                    </View>
-                  </GlassView>
-                </PressableScale>
+                  <View style={[styles.orderBtn, { backgroundColor: colors.iconBg }]}>
+                    <Text style={[styles.orderBtnText, { color: colors.primary }]}>اطلب الآن</Text>
+                    <ChevronLeft color={colors.primary} size={16} />
+                  </View>
+                </AppButton>
               );
             })}
           </View>
@@ -634,12 +540,12 @@ const styles = StyleSheet.create({
   sectionHeaderRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   viewOffersText: { fontFamily: 'Cairo-Medium', fontSize: 12 },
   categoriesScroll: { marginBottom: 20, marginHorizontal: -16, paddingHorizontal: 16 },
-  categoryChip: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, marginLeft: 8 },
+  categoryChip: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, borderWidth: 1, marginLeft: 8 },
   categoryText: { fontFamily: 'Cairo-Medium', fontSize: 13 },
-  servicesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 16 },
-  serviceCard: { width: '48%', flexGrow: 1, borderRadius: 18, padding: 14, borderWidth: 1, elevation: 2 },
+  servicesGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 16 },
+  serviceCard: { width: '48%', borderRadius: 16, padding: 16, borderWidth: 1, marginBottom: 12, minHeight: 160, alignItems: 'stretch' },
   serviceIconBox: { width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginBottom: 10, alignSelf: 'flex-end' },
-  serviceName: { fontFamily: 'Cairo-SemiBold', fontSize: 14, marginBottom: 4, textAlign: 'right' },
+  serviceName: { fontFamily: 'Cairo-Bold', fontSize: 15, textAlign: 'right', marginTop: 10, marginBottom: 4 },
   servicePrice: { fontFamily: 'Cairo-Regular', fontSize: 12, marginBottom: 8, textAlign: 'right' },
   warrantyBadge: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, marginBottom: 10, alignSelf: 'flex-end' },
   warrantyText: { fontFamily: 'Cairo-Medium', fontSize: 11 },
