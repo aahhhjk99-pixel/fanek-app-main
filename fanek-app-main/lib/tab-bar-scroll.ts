@@ -26,6 +26,7 @@ export function reportScrollY(y: number, previous: number) {
 }
 
 let lastNativeY = 0;
+let webInstalled = false;
 
 export function reportNativeScroll(y: number) {
   reportScrollY(y, lastNativeY);
