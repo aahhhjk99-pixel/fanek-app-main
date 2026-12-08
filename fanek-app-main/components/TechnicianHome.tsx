@@ -252,8 +252,8 @@ export default function TechnicianHome() {
 
       <ScrollView
         contentContainerStyle={styles.body}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
-
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
+      >
         <View style={[styles.agentCodeCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
           <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 8 }]}>شحن عبر الوكيل</Text>
           <Text style={{ fontFamily: 'Cairo-Regular', fontSize: 12, color: colors.subtext, textAlign: 'right', marginBottom: 10, lineHeight: 20 }}>
@@ -275,8 +275,6 @@ export default function TechnicianHome() {
             </Text>
           </AppButton>
         </View>
-}
-      >
         {/* عروض والبانرات المتحركة والصورية الخاصة بالفنيين */}
         <View style={styles.sectionHeaderRow}>
           <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>العروض</Text>
