@@ -186,6 +186,7 @@ export default function RootLayout() {
             <Stack.Screen name="admin/services" />
             <Stack.Screen name="admin/financials" />
             <Stack.Screen name="admin/support-config" />
+            <Stack.Screen name="admin/agents" />
             <Stack.Screen name="admin/notifications" />
             <Stack.Screen name="chat/[orderId]" />
             <Stack.Screen name="+not-found" />
