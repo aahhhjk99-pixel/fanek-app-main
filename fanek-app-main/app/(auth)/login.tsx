@@ -24,7 +24,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@/lib/theme-context';
 import { useToast } from '@/lib/toast';
 import { BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
-import { getAuthEmailForPhone, isValidLibyaPhone } from '@/lib/phone';
+import { getAuthEmailForPhone, getAuthEmailCandidatesForPhone, isValidLibyaPhone } from '@/lib/phone';
 
 const REMEMBERED_PHONE_KEY = 'fanek.remembered_phone';
 const { height: SCREEN_H } = Dimensions.get('window');
@@ -95,13 +95,33 @@ export default function LoginScreen() {
 
     setLoading(true);
     try {
-      const email = getAuthEmailForPhone(phone);
-      const { data, error: authError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (authError) throw authError;
-      if (!data.user) throw new Error('فشل تسجيل الدخول');
+      const candidates = getAuthEmailCandidatesForPhone(phone);
+      let lastError: string | null = null;
+      let signedIn = false;
+
+      for (const email of candidates) {
+        const { data, error: authError } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (!authError && data?.user) {
+          signedIn = true;
+          break;
+        }
+        lastError = authError?.message || lastError;
+        // توقف مبكراً إذا كانت المشكلة ليست "بيانات خاطئة" (مثلاً شبكة)
+        if (authError && !/invalid|credentials|email|password|user/i.test(authError.message || '')) {
+          break;
+        }
+      }
+
+      if (!signedIn) {
+        const friendly =
+          lastError && /invalid login credentials/i.test(lastError)
+            ? 'رقم الهاتف أو كلمة المرور غير صحيحة. تأكد من الرقم الليبي وكلمة المرور، أو أنشئ حساباً جديداً.'
+            : lastError || 'فشل تسجيل الدخول';
+        throw new Error(friendly);
+      }
 
       if (rememberMe) {
         await AsyncStorage.setItem(REMEMBERED_PHONE_KEY, phone.trim()).catch(() => {});
