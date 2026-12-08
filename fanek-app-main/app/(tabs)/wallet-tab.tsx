@@ -41,6 +41,11 @@ export default function WalletTabScreen() {
       return;
     }
     try {
+      if (profile.role === 'customer') {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
       const { data: walletData, error: walletError } = await supabase
         .from('wallets')
         .select('*')
@@ -89,6 +94,7 @@ export default function WalletTabScreen() {
 
   const balance = wallet?.balance ?? 0;
   const isBlocked = balance <= 0;
+  const isCustomer = profile?.role === 'customer';
 
   const submitTopup = async () => {
     if (!profile) return;
@@ -128,6 +134,29 @@ export default function WalletTabScreen() {
     approved: '#16a34a',
     rejected: '#ef4444',
   };
+
+  if (isCustomer) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.bg }]}>
+        <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>محفظة الزبون</Text>
+        </View>
+        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)} scrollEventThrottle={16}>
+          <View style={[styles.customerCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+            <View style={[styles.customerIcon, { backgroundColor: colors.primaryLight }]}><WalletIcon color={colors.primary} size={28} /></View>
+            <Text style={[styles.customerTitle, { color: colors.text }]}>محفظة الزبون</Text>
+            <Text style={[styles.customerBalance, { color: colors.primary }]}>0 د.ل</Text>
+            <Text style={[styles.customerHint, { color: colors.subtext }]}>تُستخدم محفظتك لمتابعة المدفوعات والمبالغ المستردة الخاصة بطلبات الصيانة.</Text>
+          </View>
+          <AppButton style={[styles.customerAction, { backgroundColor: colors.primary }]} onPress={() => router.push('/(tabs)/orders' as any)}>
+            <Receipt color="#fff" size={19} /><Text style={styles.topupBtnText}>عرض طلباتي ومدفوعاتي</Text>
+          </AppButton>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>سجل المحفظة</Text>
+          <Text style={[styles.emptyText, { color: colors.subtext }]}>لا توجد حركات مالية للعرض حالياً</Text>
+        </ScrollView>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
@@ -362,6 +391,12 @@ const styles = StyleSheet.create({
   header: { paddingTop: 50, paddingBottom: 16, paddingHorizontal: 16, borderBottomWidth: 1 },
   headerTitle: { fontFamily: 'Cairo-Bold', fontSize: 22 },
   body: { padding: 16, paddingBottom: 40 },
+  customerCard: { borderRadius: 20, borderWidth: 1, padding: 24, marginBottom: 16, alignItems: 'center' },
+  customerIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  customerTitle: { fontFamily: 'Cairo-Bold', fontSize: 19 },
+  customerBalance: { fontFamily: 'Cairo-Bold', fontSize: 32, marginTop: 8 },
+  customerHint: { fontFamily: 'Cairo-Regular', fontSize: 13, textAlign: 'center', lineHeight: 22, marginTop: 8 },
+  customerAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, paddingVertical: 14, marginBottom: 24 },
   balanceCard: { borderRadius: 20, padding: 22, marginBottom: 16, elevation: 3, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8 },
   balanceRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   balanceLabel: { fontFamily: 'Cairo-Regular', fontSize: 14, color: 'rgba(255,255,255,0.9)' },

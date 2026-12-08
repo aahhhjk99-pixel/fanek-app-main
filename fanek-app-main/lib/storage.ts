@@ -50,3 +50,7 @@ export function certificatePath(userId: string) {
 export function identityPath(userId: string, kind: 'id' | 'selfie') {
   return `${userId}/${kind}_${Date.now()}.jpg`;
 }
+
+export function bannerImagePath(userId: string) {
+  return `${userId}/banner_${Date.now()}.jpg`;
+}

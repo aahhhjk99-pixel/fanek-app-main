@@ -88,7 +88,7 @@ export default function TabLayout() {
         tabBarActiveTintColor: colors?.primary || '#2563eb',
         tabBarInactiveTintColor: colors?.subtext || '#6b7280',
         tabBarStyle: { backgroundColor: colors?.bg || '#0A0E17', borderTopWidth: 0, shadowOpacity: 0, elevation: 0 },
-        sceneStyle: { paddingBottom: 96, backgroundColor: colors?.bg || '#0A0E17' },
+        sceneStyle: { paddingBottom: 0, backgroundColor: colors?.bg || '#0A0E17' },
       }}
     >
       {ALL_TAB_NAMES.map((name) => {

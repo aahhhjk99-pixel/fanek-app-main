@@ -13,6 +13,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import NotificationBell from '@/components/NotificationBell';
 import { ServiceCardSkeleton } from '@/components/ShimmerBox';
 import { EmptyState } from '@/components/EmptyState';
+import { AdBannerCarousel, AdBanner } from '@/components/AdBannerCarousel';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { reportNativeScroll } from '@/lib/tab-bar-scroll';
 import { supabase } from '@/lib/supabase';
@@ -47,6 +48,7 @@ export default function CustomerHome() {
   const [diagnosisImageBase64, setDiagnosisImageBase64] = useState<string | null>(null);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
+  const [banners, setBanners] = useState<AdBanner[]>([]);
 
   const loadData = useCallback(async () => {
     try {
@@ -68,6 +70,14 @@ export default function CustomerHome() {
         .or(`ends_at.is.null,ends_at.gt.${new Date().toISOString()}`)
         .order('created_at', { ascending: false });
       setOffers((offerData as Offer[]) || []);
+
+      const { data: bannerData } = await supabase
+        .from('ad_banners')
+        .select('id, title, image_url, target_category, target_path')
+        .eq('active', true)
+        .order('sort_order')
+        .order('created_at', { ascending: false });
+      setBanners((bannerData as AdBanner[]) || []);
 
       const { data: techs } = await supabase
         .from('technician_public_profiles')
@@ -257,6 +267,13 @@ export default function CustomerHome() {
         onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadData} colors={[colors.primary]} />}
       >
+        <AdBannerCarousel banners={banners} onPress={(banner) => {
+          if (banner.target_category) setSelectedCategory(banner.target_category);
+          else if (banner.target_path) router.push(banner.target_path as any);
+        }} />
+
+        {banners.length > 0 && <View style={{ height: 2 }} />}
+
         {/* Active Offers & Banners (عروض والبانرات المتحركة والصورية من الأدمن) */}
         <View style={styles.sectionHeaderRow}>
           <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>العروض</Text>

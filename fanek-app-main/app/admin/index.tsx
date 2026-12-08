@@ -27,6 +27,7 @@ import {
   CheckCircle2,
   XCircle,
   Store,
+  Image as ImageIcon,
 } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
@@ -326,6 +327,14 @@ export default function AdminDashboardScreen() {
           >
             <Tag color={colors.primary} size={20} />
             <Text style={[styles.quickBtnText, { color: colors.text }]}>العروض</Text>
+          </AppButton>
+
+          <AppButton
+            style={[styles.quickBtn, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+            onPress={() => router.push('/admin/banners' as any)}
+          >
+            <ImageIcon color={colors.accent} size={20} />
+            <Text style={[styles.quickBtnText, { color: colors.text }]}>الإعلانات</Text>
           </AppButton>
 
           <AppButton

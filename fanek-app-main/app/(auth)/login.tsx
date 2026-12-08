@@ -147,23 +147,23 @@ export default function LoginScreen() {
       <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={colors.bg} />
 
       {/* مرجع بصري مستوحى من التصميم المرفق: بطاقة داكنة وشعار متحرك دون نسخ الرسم */}
-      <LinearGradient colors={['#101B32', '#0A1222', '#070B14']} style={styles.header}>
+      <LinearGradient colors={mode === 'dark' ? ['#101B32', '#0A1222', '#070B14'] : ['#E0F2FE', '#F8FAFC', '#FFFFFF']} style={styles.header}>
         <View style={styles.headerTopRow}>
           <AppButton onPress={() => router.back()} style={styles.backBtn}>
-            <ChevronRight color="#F5D061" size={24} />
+            <ChevronRight color={colors.primary} size={24} />
           </AppButton>
-          <Text style={styles.headerTitle}>تسجيل الدخول</Text>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>تسجيل الدخول</Text>
           <View style={styles.headerSpacer} />
         </View>
         <View style={styles.headerContent}>
           <Animated.View style={[styles.headerLogoHalo, { opacity: logoPulse.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1] }), transform: [{ translateY: headerFloat.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) }, { scale: logoPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.045] }) }] }]}>
-            <View style={styles.headerLogoRing}>
+            <View style={[styles.headerLogoRing, { borderColor: colors.accent, backgroundColor: colors.cardBg }]}>
               <Image source={require('../../assets/images/icon.png')} style={styles.headerLogo} resizeMode="contain" />
             </View>
           </Animated.View>
           <View style={styles.headerCopy}>
-            <Text style={styles.headerBrand}>{BRAND_NAME} {BRAND_LOGO}</Text>
-            <Text style={styles.headerSubtitle}>فنيون محترفون،{`\n`}يصلون لباب بيتك.</Text>
+            <Text style={[styles.headerBrand, { color: colors.text }]}>{BRAND_NAME} {BRAND_LOGO}</Text>
+            <Text style={[styles.headerSubtitle, { color: colors.subtext }]}>فنيون محترفون،{`\n`}يصلون لباب بيتك.</Text>
           </View>
         </View>
       </LinearGradient>
@@ -192,7 +192,7 @@ export default function LoginScreen() {
           <View style={[styles.phoneInput, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
             <Phone color={colors.accent} size={20} style={{ marginLeft: 8 }} />
             <TextInput
-              style={[styles.phoneField, { color: colors.text }]}
+              style={[styles.phoneField, { color: colors.text }, Platform.OS === 'web' ? ({ outline: 'none' } as any) : null]}
               value={phone}
               onChangeText={setPhone}
               placeholder="091XXXXXXX"
@@ -207,7 +207,7 @@ export default function LoginScreen() {
           <Text style={[styles.label, { color: colors.text }]}>كلمة المرور</Text>
           <View style={styles.passwordInputGroup}>
             <TextInput
-              style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.text }]}
+              style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }, Platform.OS === 'web' ? ({ outline: 'none' } as any) : null]}
               value={password}
               onChangeText={setPassword}
               placeholder="******"
@@ -224,7 +224,7 @@ export default function LoginScreen() {
           </View>
 
           <AppButton onPress={() => router.push('/(auth)/forgot-password' as any)} style={styles.forgotLink}>
-            <Text style={styles.forgotLinkText}>نسيت كلمة المرور؟</Text>
+            <Text style={[styles.forgotLinkText, { color: colors.primary }]}>نسيت كلمة المرور؟</Text>
           </AppButton>
         </Animated.View>
 
@@ -261,7 +261,7 @@ export default function LoginScreen() {
 
         {/* Signup Link */}
         <AppButton onPress={() => router.push('/(auth)')} style={styles.signupLink}>
-          <Text style={styles.signupLinkText}>ليس لديك حساب؟ سجل الآن</Text>
+          <Text style={[styles.signupLinkText, { color: colors.primary }]}>ليس لديك حساب؟ سجل الآن</Text>
         </AppButton>
       </Animated.ScrollView>
     </KeyboardAvoidingView>
@@ -269,7 +269,7 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#070B14' },
+  container: { flex: 1, backgroundColor: '#0A0E17' },
   header: {
     paddingTop: 48,
     paddingBottom: 24,
@@ -286,11 +286,7 @@ const styles = StyleSheet.create({
   headerTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerSpacer: { width: 32 },
   backBtn: { padding: 4 },
-  headerTitle: {
-    fontFamily: 'Cairo-Bold',
-    fontSize: 20,
-    color: '#F5D061',
-  },
+  headerTitle: { fontFamily: 'Cairo-Bold', fontSize: 20 },
   headerContent: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 8, paddingTop: 14 },
   headerLogoHalo: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center', borderRadius: 56, backgroundColor: 'rgba(212,175,55,0.12)' },
   headerLogoRing: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#F5D061', backgroundColor: '#0B1221', shadowColor: '#D4AF37', shadowOpacity: 0.5, shadowRadius: 18, elevation: 8 },
@@ -303,7 +299,7 @@ const styles = StyleSheet.create({
     padding: 24,
     paddingTop: 30,
     paddingBottom: 40,
-    backgroundColor: '#0D1628',
+    backgroundColor: 'transparent',
   },
   iconCircle: {
     width: 76,
@@ -347,6 +343,7 @@ const styles = StyleSheet.create({
   input: {
     borderRadius: 12,
     paddingHorizontal: 16,
+    paddingLeft: 52,
     paddingVertical: 14,
     fontFamily: 'Cairo-Regular',
     fontSize: 16,
@@ -366,7 +363,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   passwordInputGroup: { position: 'relative' },
-  passwordToggle: { position: 'absolute', left: 10, top: 8, padding: 6 },
+  passwordToggle: { position: 'absolute', left: 8, top: 7, width: 38, height: 38, padding: 0, zIndex: 2 },
   phoneField: {
     flex: 1,
     fontFamily: 'Cairo-Regular',

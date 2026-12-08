@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { Animated, Easing } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { F } from '@/lib/fanek-theme';
 import { loadHapticsPref } from '@/lib/haptics';
@@ -165,6 +166,7 @@ const ThemeContext = createContext<ThemeContextType>({
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mode, setMode] = useState<ThemeMode>('dark');
+  const themeFade = useRef(new Animated.Value(1)).current;
   const liquidGlass = false;
 
   useEffect(() => {
@@ -181,6 +183,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setMode((prev) => {
       const next = prev === 'light' ? 'dark' : 'light';
       AsyncStorage.setItem('fanek-theme', next).catch(() => {});
+      Animated.sequence([
+        Animated.timing(themeFade, { toValue: 0.45, duration: 110, easing: Easing.out(Easing.ease), useNativeDriver: true }),
+        Animated.timing(themeFade, { toValue: 1, duration: 260, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ]).start();
       return next;
     });
   }, []);
@@ -196,7 +202,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ThemeContext.Provider value={{ mode, colors, toggle, liquidGlass, setLiquidGlass }}>
-      {children}
+      <Animated.View style={{ flex: 1, opacity: themeFade }}>{children}</Animated.View>
     </ThemeContext.Provider>
   );
 }

@@ -30,6 +30,7 @@ export default function Root({ children }: PropsWithChildren) {
               }
               html, body, #root {
                 background-color: #0A0E17;
+                overscroll-behavior: none;
                 margin: 0;
                 height: 100%;
                 min-height: 100%;
