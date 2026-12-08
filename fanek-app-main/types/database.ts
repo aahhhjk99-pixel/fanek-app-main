@@ -27,6 +27,7 @@ export type DisputeStatus = 'open' | 'resolved_customer' | 'resolved_technician'
 export interface Profile {
   id: string;
   full_name: string;
+  employee_code?: string | null;
   phone: string | null;
   role: Role;
   location_lat: number | null;
@@ -51,6 +52,50 @@ export interface Profile {
   level_code?: 'bronze' | 'silver' | 'gold' | string;
   average_rating?: number;
   review_count?: number;
+}
+
+export interface Agent {
+  id: string;
+  shop_name: string;
+  region: string | null;
+  status: string;
+  commission_rate: number;
+  daily_limit: number;
+  operation_limit: number;
+  created_at: string;
+}
+
+export interface AgentWallet {
+  id: string;
+  agent_id: string;
+  balance: number;
+  daily_recharged: number;
+  last_reset_at: string | null;
+  updated_at: string;
+}
+
+export interface AgentTransaction {
+  id: string;
+  agent_id: string;
+  technician_id: string | null;
+  type: string;
+  amount: number;
+  balance_before: number;
+  balance_after: number;
+  idempotency_key: string;
+  actor_id: string | null;
+  note: string | null;
+  created_at: string;
+}
+
+export interface TechnicianFinancialOverride {
+  technician_id: string;
+  guarantee_enabled: boolean;
+  guarantee_percent: number;
+  inspection_fee_enabled: boolean;
+  inspection_fee: number;
+  push_enabled: boolean;
+  updated_at: string;
 }
 
 export interface Service {

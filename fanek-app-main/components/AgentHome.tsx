@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Wallet, Users, ShieldCheck, Store, Search, Send } from 'lucide-react-native';
 import { AppButton } from '@/components/AppButton';
@@ -18,6 +18,7 @@ export default function AgentHome() {
   const [query, setQuery] = useState('');
   const [technicians, setTechnicians] = useState<Technician[]>([]);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const rechargeRequestIds = useRef<Record<string, string>>({});
 
   const load = useCallback(async () => {
     if (!profile?.id) return;
@@ -41,9 +42,12 @@ export default function AgentHome() {
     const amount = Number(amounts[technician.id]);
     if (!Number.isFinite(amount) || amount <= 0) return Alert.alert('قيمة غير صحيحة', 'أدخل مبلغًا موجبًا.');
     if (balance != null && amount > balance) return Alert.alert('الرصيد غير كافٍ', 'لا يمكن شحن الفني بأكثر من رصيد الوكيل.');
-    const { error } = await supabase.rpc('agent_recharge_technician', { p_technician_id: technician.id, p_amount: amount, p_request_id: `agent-${technician.id}-${Date.now()}`, p_note: `شحن للفني ${technician.full_name || technician.employee_code || technician.id}` });
+    const requestKey = rechargeRequestIds.current[technician.id] || `agent-${technician.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    rechargeRequestIds.current[technician.id] = requestKey;
+    const { error } = await supabase.rpc('agent_recharge_technician', { p_technician_id: technician.id, p_amount: amount, p_request_id: requestKey, p_note: `شحن للفني ${technician.full_name || technician.employee_code || technician.id}` });
     if (error) return Alert.alert('تعذر تنفيذ الشحن', error.message);
     setAmounts((current) => ({ ...current, [technician.id]: '' }));
+    delete rechargeRequestIds.current[technician.id];
     await load();
     Alert.alert('تم الشحن', `تم شحن ${technician.full_name || 'الفني'} بمبلغ ${amount.toFixed(2)}.`);
   };

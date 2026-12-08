@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { ChevronLeft, Coins, Search, ShieldCheck, Save, UserPlus } from 'lucide-react-native';
@@ -22,6 +22,8 @@ export default function AdminAgentsScreen() {
   const [overrides, setOverrides] = useState<Record<string, Override>>({});
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const requestIds = useRef<Record<string, string>>({});
+  const [newAgent, setNewAgent] = useState({ fullName: '', phone: '', password: '', employeeCode: '', shopName: '', region: '' });
 
   const load = useCallback(async () => {
     const [{ data: agentRows }, { data: techRows }, { data: walletRows }, { data: overrideRows }] = await Promise.all([
@@ -45,9 +47,12 @@ export default function AdminAgentsScreen() {
   const creditAgent = async (agentId: string) => {
     const amount = Number(amounts[agentId]);
     if (!Number.isFinite(amount) || amount <= 0) return Alert.alert('قيمة غير صحيحة', 'أدخل مبلغًا موجبًا.');
-    const { error } = await supabase.rpc('admin_adjust_agent_wallet', { p_agent_id: agentId, p_amount: amount, p_reason: 'شحن من لوحة الإدارة', p_request_id: requestId(`admin-agent-${agentId}`) });
+    const requestKey = requestIds.current[agentId] || requestId(`admin-agent-${agentId}`);
+    requestIds.current[agentId] = requestKey;
+    const { error } = await supabase.rpc('admin_adjust_agent_wallet', { p_agent_id: agentId, p_amount: amount, p_reason: 'شحن من لوحة الإدارة', p_request_id: requestKey });
     if (error) return Alert.alert('فشل الشحن', error.message);
     setAmounts((current) => ({ ...current, [agentId]: '' }));
+    delete requestIds.current[agentId];
     await load();
     Alert.alert('تم', 'تم شحن رصيد الوكيل وتسجيل العملية في السجل المالي.');
   };
@@ -64,12 +69,22 @@ export default function AdminAgentsScreen() {
     return { ...current, [id]: { ...base, ...(current[id] || {}), ...patch } };
   });
 
+  const createAgent = async () => {
+    if (!newAgent.fullName.trim() || !newAgent.phone.trim() || newAgent.password.length < 8) return Alert.alert('بيانات ناقصة', 'أدخل الاسم والهاتف وكلمة مرور من 8 أحرف على الأقل.');
+    const { error } = await supabase.functions.invoke('admin-manage-agent', { body: { action: 'create', ...newAgent } });
+    if (error) return Alert.alert('تعذر إنشاء الوكيل', error.message);
+    setNewAgent({ fullName: '', phone: '', password: '', employeeCode: '', shopName: '', region: '' });
+    await load();
+    Alert.alert('تم', 'تم إنشاء حساب الوكيل ومحفظته.');
+  };
+
   if (profile?.role !== 'admin') return null;
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}><AppButton onPress={() => router.back()}><ChevronLeft color={colors.text} size={24} /></AppButton><Text style={[styles.headerTitle, { color: colors.text }]}>الوكلاء والضبط المالي</Text><View style={{ width: 30 }} /></View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <View style={[styles.search, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder }]}><Search color={colors.subtext} size={18} /><TextInput value={query} onChangeText={setQuery} placeholder="ابحث بالاسم أو الهاتف أو كود الموظف" placeholderTextColor={colors.subtext} style={[styles.searchInput, { color: colors.text }]} /></View>
+        <View style={[styles.card, { backgroundColor: colors.cardBg, borderColor: colors.border }]}><Text style={[styles.sectionTitle, { color: colors.text }]}>إنشاء وكيل</Text><TextInput value={newAgent.fullName} onChangeText={(v) => setNewAgent((x) => ({ ...x, fullName: v }))} placeholder="اسم الوكيل" placeholderTextColor={colors.subtext} style={[styles.formInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]} /><TextInput value={newAgent.phone} onChangeText={(v) => setNewAgent((x) => ({ ...x, phone: v }))} placeholder="رقم الهاتف" placeholderTextColor={colors.subtext} keyboardType="phone-pad" style={[styles.formInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]} /><View style={styles.actionRow}><TextInput value={newAgent.employeeCode} onChangeText={(v) => setNewAgent((x) => ({ ...x, employeeCode: v }))} placeholder="كود الموظف" placeholderTextColor={colors.subtext} style={[styles.formInput, styles.halfInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]} /><TextInput value={newAgent.password} onChangeText={(v) => setNewAgent((x) => ({ ...x, password: v }))} placeholder="كلمة المرور" placeholderTextColor={colors.subtext} secureTextEntry style={[styles.formInput, styles.halfInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]} /></View><AppButton style={[styles.saveButton, { backgroundColor: colors.primary }]} onPress={createAgent}><UserPlus color="#fff" size={17} /><Text style={styles.buttonText}>إنشاء الحساب والمحفظة</Text></AppButton><Text style={[styles.meta, { color: colors.subtext }]}>يتطلب نشر Edge Function باسم admin-manage-agent؛ لا يتم استخدام service role داخل التطبيق.</Text></View>
         <View style={[styles.info, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}><Text style={[styles.infoText, { color: colors.text }]}>شحن الوكيل يزيد رصيده فقط. شحن الفني يتم من تطبيق الوكيل عبر دالة محمية، ويُرفض تلقائيًا عند نفاد الرصيد أو تجاوز الحدود.</Text></View>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>الوكلاء</Text>
         {loading ? <Text style={[styles.meta, { color: colors.subtext }]}>جاري التحميل...</Text> : filteredAgents.map((agent) => (
@@ -85,4 +100,4 @@ export default function AdminAgentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({ container: { flex: 1 }, header: { paddingTop: 48, paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, headerTitle: { fontFamily: 'Cairo-Bold', fontSize: 19 }, body: { padding: 16, paddingBottom: 40, gap: 12 }, search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12 }, searchInput: { flex: 1, paddingVertical: 12, fontFamily: 'Cairo-Regular', textAlign: 'right' }, info: { borderWidth: 1, borderRadius: 12, padding: 12 }, infoText: { fontFamily: 'Cairo-Regular', fontSize: 12, lineHeight: 20 }, sectionTitle: { fontFamily: 'Cairo-Bold', fontSize: 18, marginTop: 8 }, card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 12 }, row: { flexDirection: 'row', alignItems: 'center', gap: 9 }, name: { fontFamily: 'Cairo-Bold', fontSize: 15 }, meta: { fontFamily: 'Cairo-Regular', fontSize: 12 }, balance: { fontFamily: 'Cairo-Bold', fontSize: 14 }, actionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, amountInput: { flex: 1, borderWidth: 1, borderRadius: 10, padding: 10, fontFamily: 'Cairo-Regular', textAlign: 'right' }, creditButton: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 13 }, buttonText: { color: '#fff', fontFamily: 'Cairo-Bold', fontSize: 12 }, fieldRow: { flexDirection: 'row', alignItems: 'center', gap: 6 }, label: { fontFamily: 'Cairo-Regular', fontSize: 12 }, smallInput: { width: 62, borderWidth: 1, borderRadius: 9, padding: 8, textAlign: 'center' }, toggle: { flex: 1, borderRadius: 9, paddingHorizontal: 6 }, saveButton: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, borderRadius: 10, padding: 12 }, saveText: { fontFamily: 'Cairo-Bold', fontSize: 13 } });
+const styles = StyleSheet.create({ container: { flex: 1 }, header: { paddingTop: 48, paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, headerTitle: { fontFamily: 'Cairo-Bold', fontSize: 19 }, body: { padding: 16, paddingBottom: 40, gap: 12 }, search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12 }, searchInput: { flex: 1, paddingVertical: 12, fontFamily: 'Cairo-Regular', textAlign: 'right' }, formInput: { borderWidth: 1, borderRadius: 10, padding: 10, fontFamily: 'Cairo-Regular', textAlign: 'right' }, halfInput: { flex: 1 }, info: { borderWidth: 1, borderRadius: 12, padding: 12 }, infoText: { fontFamily: 'Cairo-Regular', fontSize: 12, lineHeight: 20 }, sectionTitle: { fontFamily: 'Cairo-Bold', fontSize: 18, marginTop: 8 }, card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 12 }, row: { flexDirection: 'row', alignItems: 'center', gap: 9 }, name: { fontFamily: 'Cairo-Bold', fontSize: 15 }, meta: { fontFamily: 'Cairo-Regular', fontSize: 12 }, balance: { fontFamily: 'Cairo-Bold', fontSize: 14 }, actionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, amountInput: { flex: 1, borderWidth: 1, borderRadius: 10, padding: 10, fontFamily: 'Cairo-Regular', textAlign: 'right' }, creditButton: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 13 }, buttonText: { color: '#fff', fontFamily: 'Cairo-Bold', fontSize: 12 }, fieldRow: { flexDirection: 'row', alignItems: 'center', gap: 6 }, label: { fontFamily: 'Cairo-Regular', fontSize: 12 }, smallInput: { width: 62, borderWidth: 1, borderRadius: 9, padding: 8, textAlign: 'center' }, toggle: { flex: 1, borderRadius: 9, paddingHorizontal: 6 }, saveButton: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, borderRadius: 10, padding: 12 }, saveText: { fontFamily: 'Cairo-Bold', fontSize: 13 } });
