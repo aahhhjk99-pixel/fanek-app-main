@@ -20,14 +20,6 @@ html.fanek-glass[data-mode="light"], html.fanek-glass[data-mode="light"] body {
     radial-gradient(circle at 18% 88%, rgba(196,181,253,0.45), transparent 36%),
     #e7eef8 !important;
 }
-html.fanek-glass div[style*="border-radius"] {
-  -webkit-backdrop-filter: blur(26px) saturate(1.85) !important;
-  backdrop-filter: blur(26px) saturate(1.85) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.42), 0 10px 28px rgba(0,0,0,0.12) !important;
-}
-html.fanek-glass[data-mode="dark"] div[style*="border-radius"] {
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 12px 32px rgba(0,0,0,0.28) !important;
-}
 `;
 
 /**
@@ -57,11 +49,10 @@ export function GlassRuntime() {
   const dark = mode === 'dark';
 
   return (
-    <View pointerEvents="none" style={styles.layer}>
-      <View style={[styles.blob, styles.a, { backgroundColor: dark ? 'rgba(37,99,235,0.55)' : 'rgba(59,130,246,0.35)' }]} />
-      <View style={[styles.blob, styles.b, { backgroundColor: dark ? 'rgba(229,184,75,0.38)' : 'rgba(229,184,75,0.42)' }]} />
-      <View style={[styles.blob, styles.c, { backgroundColor: dark ? 'rgba(56,189,248,0.28)' : 'rgba(125,211,252,0.5)' }]} />
-      <View style={[styles.blob, styles.d, { backgroundColor: dark ? 'rgba(168,85,247,0.28)' : 'rgba(196,181,253,0.45)' }]} />
+      <View pointerEvents="none" style={styles.layer}>
+      <View style={[styles.blob, styles.a, { backgroundColor: dark ? 'rgba(37,99,235,0.26)' : 'rgba(59,130,246,0.18)' }]} />
+      <View style={[styles.blob, styles.b, { backgroundColor: dark ? 'rgba(229,184,75,0.16)' : 'rgba(229,184,75,0.20)' }]} />
+      <View style={[styles.blob, styles.c, { backgroundColor: dark ? 'rgba(56,189,248,0.14)' : 'rgba(125,211,252,0.18)' }]} />
     </View>
   );
 }
@@ -70,13 +61,13 @@ const styles = StyleSheet.create({
   layer: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 0,
+    opacity: 0.72,
   },
   blob: {
     position: 'absolute',
     borderRadius: 999,
   },
-  a: { width: 280, height: 280, top: -40, left: -60 },
-  b: { width: 220, height: 220, top: 40, right: -50 },
-  c: { width: 260, height: 260, bottom: 80, right: -30 },
-  d: { width: 240, height: 240, bottom: -20, left: -40 },
+  a: { width: 190, height: 190, top: -70, left: -50 },
+  b: { width: 150, height: 150, top: 24, right: -42 },
+  c: { width: 210, height: 210, bottom: 80, right: -76 },
 });

@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { reportNativeScroll } from '@/lib/tab-bar-scroll';
 import { supabase } from '@/lib/supabase';
+import { cacheGet, cacheSet, CacheTTL } from '@/lib/cache';
 import { getServiceIcon } from '@/components/ServiceIcon';
 import { calculateDistance } from '@/lib/format';
 import { CURRENCY, SERVICE_CATEGORIES, PROMO_CUSTOMER_DISCOUNT, BRAND_NAME, BRAND_LOGO, ORDER_STATUS_LABELS, ORDER_STATUS_COLORS } from '@/lib/constants';

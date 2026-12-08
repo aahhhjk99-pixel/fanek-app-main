@@ -44,14 +44,14 @@ export function FanekTabBar({ state, descriptors, navigation }: Props) {
 
   const barBg = liquidGlass
     ? mode === 'dark'
-      ? 'rgba(255,255,255,0.12)'
-      : 'rgba(255,255,255,0.46)'
+      ? 'rgba(10,14,23,0.92)'
+      : 'rgba(255,255,255,0.92)'
     : colors.tabBarBg;
 
   const border = liquidGlass
     ? mode === 'dark'
-      ? 'rgba(255,255,255,0.22)'
-      : 'rgba(255,255,255,0.72)'
+      ? 'rgba(148,163,184,0.28)'
+      : 'rgba(148,163,184,0.34)'
     : colors.border;
 
   return (
@@ -124,6 +124,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     overflow: 'hidden',
     paddingHorizontal: 6,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    elevation: 8,
   },
   sheen: {
     position: 'absolute',
@@ -136,8 +141,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 4,
     minHeight: 52,
+    paddingVertical: 5,
   },
   label: {
     fontFamily: 'Cairo-Medium',

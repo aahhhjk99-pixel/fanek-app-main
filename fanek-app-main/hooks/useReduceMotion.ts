@@ -29,7 +29,6 @@ export function useReduceMotion(): boolean {
         return () => {
           mounted = false;
           mq.removeEventListener?.('change', apply);
-          // @ts-expect-error RN subscription shape
           sub?.remove?.();
         };
       } catch {
@@ -39,7 +38,6 @@ export function useReduceMotion(): boolean {
 
     return () => {
       mounted = false;
-      // @ts-expect-error RN subscription shape
       sub?.remove?.();
     };
   }, []);

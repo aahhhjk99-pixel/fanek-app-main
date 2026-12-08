@@ -19,6 +19,8 @@ interface AppButtonProps extends Omit<PressableProps, 'onPress' | 'style'> {
   loading?: boolean;
   accessibilityLabel?: string;
   onPress?: (event: GestureResponderEvent) => void | Promise<void>;
+  activeOpacity?: number;
+  haptic?: 'none' | 'light' | 'medium' | 'success';
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
 }
@@ -48,6 +50,8 @@ export function AppButton({
   disabled = false,
   accessibilityLabel,
   onPress,
+  activeOpacity = 0.88,
+  haptic = 'light',
   style,
   ...props
 }: AppButtonProps) {
@@ -58,7 +62,7 @@ export function AppButton({
     if (!onPress || disabled || loading || inFlight.current) return;
     inFlight.current = true;
     try {
-      haptics.light();
+      if (haptic !== 'none') haptics[haptic]();
       await onPress(event);
     } catch {
       Alert.alert('تعذر تنفيذ العملية', 'حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.');
@@ -104,7 +108,7 @@ export function AppButton({
       style={({ pressed }) => [
         styles.base,
         variantStyles[variant],
-        pressed && !disabled && styles.pressed,
+        pressed && !disabled && { opacity: activeOpacity, transform: [{ scale: 0.98 }] },
         (disabled || loading) && styles.disabled,
         style,
       ]}

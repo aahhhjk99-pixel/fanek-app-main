@@ -69,6 +69,8 @@ export default function TabLayout() {
           return { title: 'الرئيسية', icon: Home, show: true };
         case 'orders':
           return { title: 'طلباتي', icon: ClipboardList, show: true };
+        case 'wallet-tab':
+          return { title: 'المحفظة', icon: Wallet, show: true };
         case 'support-tab':
           return { title: 'الدعم', icon: LifeBuoy, show: true };
         case 'profile':
@@ -85,8 +87,7 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors?.primary || '#2563eb',
         tabBarInactiveTintColor: colors?.subtext || '#6b7280',
-        sceneStyle: { paddingBottom: 96 },
-        sceneContainerStyle: { paddingBottom: 96 },
+        sceneStyle: { paddingBottom: 96, backgroundColor: 'transparent' },
       }}
     >
       {ALL_TAB_NAMES.map((name) => {

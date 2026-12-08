@@ -18,7 +18,7 @@ type GlassViewProps = ViewProps & {
 };
 
 /**
- * Liquid Glass surface. When glassMode is off (or forceSolid), renders a normal card.
+ * Liquid Glass surface. When liquidGlass is off (or forceSolid), renders a normal card.
  * Uses expo-blur on native; on web falls back to translucent background.
  */
 export function GlassView({
@@ -30,8 +30,8 @@ export function GlassView({
   children,
   ...rest
 }: GlassViewProps) {
-  const { mode, colors, glassMode } = useTheme();
-  const enabled = glassMode && !forceSolid;
+  const { mode, colors, liquidGlass } = useTheme();
+  const enabled = liquidGlass && !forceSolid;
   const tokens = mode === 'dark' ? Glass.dark : Glass.light;
   const blurAmount =
     intensity ?? (light ? Glass.blurIntensityLight : Glass.blurIntensity);
@@ -62,17 +62,15 @@ export function GlassView({
       <View
         {...rest}
         style={[
-          {
+          ({
             backgroundColor: tokens.bg,
             borderRadius: radius,
             borderWidth: Glass.borderWidth,
             borderColor: tokens.border,
             overflow: 'hidden',
-            // @ts-expect-error web-only
             backdropFilter: `blur(${blurAmount}px)`,
-            // @ts-expect-error web-only
             WebkitBackdropFilter: `blur(${blurAmount}px)`,
-          },
+          } as ViewStyle),
           style,
         ]}
       >
