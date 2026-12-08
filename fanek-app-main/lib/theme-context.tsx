@@ -165,7 +165,7 @@ const ThemeContext = createContext<ThemeContextType>({
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mode, setMode] = useState<ThemeMode>('dark');
-  const [liquidGlass, setLiquidGlassState] = useState(false);
+  const liquidGlass = false;
 
   useEffect(() => {
     AsyncStorage.getItem('fanek-theme')
@@ -173,11 +173,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         if (saved === 'light' || saved === 'dark') setMode(saved);
       })
       .catch(() => {});
-    AsyncStorage.getItem('fanek.liquid_glass')
-      .then((v) => {
-        if (v === '1') setLiquidGlassState(true);
-      })
-      .catch(() => {});
+    AsyncStorage.removeItem('fanek.liquid_glass').catch(() => {});
     loadHapticsPref().catch(() => {});
   }, []);
 
@@ -190,12 +186,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setLiquidGlass = useCallback((v: boolean) => {
-    setLiquidGlassState(v);
-    AsyncStorage.setItem('fanek.liquid_glass', v ? '1' : '0').catch(() => {});
+    // Liquid Glass is intentionally disabled app-wide.
+    void v;
+    AsyncStorage.removeItem('fanek.liquid_glass').catch(() => {});
   }, []);
 
   const base = mode === 'light' ? lightColors : darkColors;
-  const colors = liquidGlass ? applyGlass(base, mode) : base;
+  const colors = base;
 
   return (
     <ThemeContext.Provider value={{ mode, colors, toggle, liquidGlass, setLiquidGlass }}>

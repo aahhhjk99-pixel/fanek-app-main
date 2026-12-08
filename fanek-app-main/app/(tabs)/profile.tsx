@@ -20,7 +20,7 @@ import { reportNativeScroll } from '@/lib/tab-bar-scroll';
 
 export default function ProfileScreen() {
   const { profile, signOut, refreshProfile, deleteAccount } = useAuth();
-  const { colors, mode, toggle, liquidGlass, setLiquidGlass } = useTheme();
+  const { colors, mode, toggle } = useTheme();
   const [hapticsOn, setHapticsOn] = useState(true);
   useEffect(() => {
     setHapticsOn(isHapticsEnabled());
@@ -305,13 +305,6 @@ export default function ProfileScreen() {
             <Text style={[styles.menuText, { color: colors.text }]}>توثيق الهوية (بطاقة + سيلفي)</Text>
           </AppButton>
         )}
-        <AppButton
-          style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
-          onPress={() => setLiquidGlass(!liquidGlass)}
-        >
-          <Text style={[styles.menuText, { color: colors.text }]}>وضع الزجاج (Liquid Glass)</Text>
-          <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Medium' }}>{liquidGlass ? 'تشغيل' : 'إيقاف'}</Text>
-        </AppButton>
         <AppButton
           style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
           onPress={async () => {

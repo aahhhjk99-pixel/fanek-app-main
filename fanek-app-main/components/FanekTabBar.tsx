@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/lib/theme-context';
 import { useAuth } from '@/lib/auth';
@@ -12,11 +12,10 @@ type Props = {
 };
 
 /**
- * شريط سفلي عائم: يختفي عند النزول ويظهر عند الصعود.
- * في وضع الزجاج يأخذ ضبابية حقيقية تتبدل مع الداكن/الساطع.
+ * شريط سفلي عائم عادي: يختفي عند النزول ويظهر عند الصعود.
  */
 export function FanekTabBar({ state, descriptors, navigation }: Props) {
-  const { colors, mode, liquidGlass } = useTheme();
+  const { colors } = useTheme();
   const { profile } = useAuth();
   const insets = useSafeAreaInsets();
   const translate = useRef(new Animated.Value(0)).current;
@@ -41,26 +40,6 @@ export function FanekTabBar({ state, descriptors, navigation }: Props) {
     return descriptors[route.key]?.options?.href !== null;
   });
 
-  const glassWeb =
-    Platform.OS === 'web'
-      ? ({
-          backdropFilter: 'blur(28px) saturate(1.9)',
-          WebkitBackdropFilter: 'blur(28px) saturate(1.9)',
-        } as object)
-      : null;
-
-  const barBg = liquidGlass
-    ? mode === 'dark'
-      ? 'rgba(10,14,23,0.92)'
-      : 'rgba(255,255,255,0.92)'
-    : colors.tabBarBg;
-
-  const border = liquidGlass
-    ? mode === 'dark'
-      ? 'rgba(148,163,184,0.28)'
-      : 'rgba(148,163,184,0.34)'
-    : colors.border;
-
   return (
     <Animated.View
       pointerEvents={hidden ? 'none' : 'auto'}
@@ -68,6 +47,7 @@ export function FanekTabBar({ state, descriptors, navigation }: Props) {
         styles.float,
         {
           bottom: Math.max(insets.bottom, 12),
+          backgroundColor: colors.bg,
           transform: [{ translateY: translate }],
         },
       ]}
@@ -75,20 +55,12 @@ export function FanekTabBar({ state, descriptors, navigation }: Props) {
       <View
         style={[
           styles.bar,
-          glassWeb,
           {
-            backgroundColor: barBg,
-            borderColor: border,
+            backgroundColor: colors.tabBarBg,
+            borderColor: colors.border,
           },
         ]}
       >
-        <View
-          pointerEvents="none"
-          style={[
-            styles.sheen,
-            { backgroundColor: mode === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.65)' },
-          ]}
-        />
         {routes.map((route) => {
           const { options } = descriptors[route.key];
           const focused = state.routes[state.index]?.key === route.key;
@@ -121,7 +93,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
-    backgroundColor: 'transparent',
+    borderRadius: 0,
+    paddingTop: 8,
+    paddingBottom: 8,
   },
   bar: {
     height: 68,
@@ -137,13 +111,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 18,
     elevation: 8,
-  },
-  sheen: {
-    position: 'absolute',
-    top: 0,
-    left: 16,
-    right: 16,
-    height: 1,
   },
   item: {
     flex: 1,

@@ -6,7 +6,6 @@ import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { AuthProvider } from '@/lib/auth';
 import { ThemeProvider, useTheme } from '@/lib/theme-context';
 import { ToastProvider } from '@/lib/toast';
-import { GlassRuntime } from '@/components/GlassRuntime';
 import { I18nManager, ActivityIndicator, View, Platform } from 'react-native';
 import { useFonts } from 'expo-font';
 import {
@@ -151,7 +150,6 @@ export default function RootLayout() {
   return (
     <ThemeProvider>
       <View style={{ flex: 1 }}>
-        <GlassRuntime />
         <View style={{ flex: 1, zIndex: 1 }}>
       <AuthProvider>
         <ToastProvider>
