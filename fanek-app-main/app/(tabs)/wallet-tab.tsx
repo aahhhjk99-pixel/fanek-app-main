@@ -13,6 +13,7 @@ import { supabase } from '@/lib/supabase';
 import { useToast } from '@/lib/toast';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { CURRENCY } from '@/lib/constants';
+import { reportNativeScroll } from '@/lib/tab-bar-scroll';
 import type { Wallet, LedgerEntry, RechargeRequest, RechargeCompany } from '@/types/database';
 
 const VOUCHER_VALUES = [5, 10, 20, 50, 100];
@@ -137,6 +138,8 @@ export default function WalletTabScreen() {
       <ScrollView keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.body}
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
       >
         {/* كرت المحفظة متدرج بلون أزرق فاخر ثابت في الوضعين */}

@@ -7,6 +7,7 @@ import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
 import { FAQ_ITEMS, TERMS_TEXT, WHATSAPP_NUMBER, BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
 import type { AppSettings } from '@/types/database';
+import { reportNativeScroll } from '@/lib/tab-bar-scroll';
 
 export default function SupportTabScreen() {
   const { colors } = useTheme();
@@ -76,7 +77,12 @@ export default function SupportTabScreen() {
         </View>
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.body}
+        scrollEventThrottle={16}
+        onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)}
+      >
         {/* قسم التشخيص بالذكاء الاصطناعي */}
         <View style={[styles.section, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
           <View style={styles.sectionHeader}>

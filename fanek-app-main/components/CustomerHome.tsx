@@ -14,7 +14,7 @@ import NotificationBell from '@/components/NotificationBell';
 import { ServiceCardSkeleton } from '@/components/ShimmerBox';
 import { EmptyState } from '@/components/EmptyState';
 import { OfflineBanner } from '@/components/OfflineBanner';
-import { cacheGet, cacheSet, CacheTTL } from '@/lib/cache';
+import { reportNativeScroll } from '@/lib/tab-bar-scroll';
 import { supabase } from '@/lib/supabase';
 import { getServiceIcon } from '@/components/ServiceIcon';
 import { calculateDistance } from '@/lib/format';
@@ -238,6 +238,7 @@ export default function CustomerHome() {
         <View style={[styles.searchBox, { backgroundColor: colors.inputBg }]}>
           <Search color={colors.subtext} size={20} style={{ marginHorizontal: 10 }} />
           <TextInput
+                underlineColorAndroid="transparent"
             style={[styles.searchInput, { color: colors.text }]}
             placeholder="ابحث عن خدمة..."
             placeholderTextColor={colors.subtext}
@@ -251,6 +252,8 @@ export default function CustomerHome() {
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.body}
+        scrollEventThrottle={16}
+        onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadData} colors={[colors.primary]} />}
       >
         {/* Active Offers & Banners (عروض والبانرات المتحركة والصورية من الأدمن) */}
@@ -471,6 +474,7 @@ export default function CustomerHome() {
 
             <Text style={[styles.modalLabel, { color: colors.text }]}>اكتب وصف المشكلة أو العطل:</Text>
             <TextInput
+                underlineColorAndroid="transparent"
               style={[styles.diagnosisInput, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
               value={diagnosisText}
               onChangeText={setDiagnosisText}

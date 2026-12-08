@@ -6,6 +6,7 @@ import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { AuthProvider } from '@/lib/auth';
 import { ThemeProvider, useTheme } from '@/lib/theme-context';
 import { ToastProvider } from '@/lib/toast';
+import { GlassRuntime } from '@/components/GlassRuntime';
 import { I18nManager, ActivityIndicator, View, Platform } from 'react-native';
 import { useFonts } from 'expo-font';
 import {
@@ -149,6 +150,9 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider>
+      <View style={{ flex: 1 }}>
+        <GlassRuntime />
+        <View style={{ flex: 1, zIndex: 1 }}>
       <AuthProvider>
         <ToastProvider>
           {Platform.OS === 'web' && (
@@ -161,7 +165,7 @@ export default function RootLayout() {
               headerShown: false,
               animation: 'fade',
               animationDuration: 280,
-              contentStyle: { backgroundColor: '#0A0E17' },
+              contentStyle: { backgroundColor: 'transparent' },
             }}>
             <Stack.Screen name="(auth)" />
             <Stack.Screen name="(tabs)" />
@@ -191,6 +195,8 @@ export default function RootLayout() {
           <RootStatusBar />
         </ToastProvider>
       </AuthProvider>
+        </View>
+      </View>
     </ThemeProvider>
   );
 }

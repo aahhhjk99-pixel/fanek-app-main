@@ -16,6 +16,7 @@ import { supabase } from '@/lib/supabase';
 import { AppButton } from '@/components/AppButton';
 import { formatCurrency } from '@/lib/format';
 import { normalizeLibyaPhone, isValidLibyaPhone } from '@/lib/phone';
+import { reportNativeScroll } from '@/lib/tab-bar-scroll';
 
 type AgentSummary = {
   shop_name: string;
@@ -199,6 +200,8 @@ export default function AgentHome() {
       style={[styles.container, { backgroundColor: colors.bg }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      scrollEventThrottle={16}
+      onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
     >
       <Text style={[styles.kicker, { color: colors.primary }]}>لوحة الوكيل</Text>
@@ -244,6 +247,7 @@ export default function AgentHome() {
         <Text style={[styles.label, { color: colors.subtext }]}>رقم هاتف الفني</Text>
         <View style={styles.row}>
           <TextInput
+                underlineColorAndroid="transparent"
             style={[styles.input, { flex: 1, backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
             value={phoneQuery}
             onChangeText={setPhoneQuery}
@@ -271,6 +275,7 @@ export default function AgentHome() {
 
         <Text style={[styles.label, { color: colors.subtext }]}>المبلغ (د.ل)</Text>
         <TextInput
+                underlineColorAndroid="transparent"
           style={[styles.input, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
           value={amount}
           onChangeText={setAmount}
@@ -281,6 +286,7 @@ export default function AgentHome() {
 
         <Text style={[styles.label, { color: colors.subtext }]}>رمز تأكيد من الفني (اختياري)</Text>
         <TextInput
+                underlineColorAndroid="transparent"
           style={[styles.input, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}
           value={confirmCode}
           onChangeText={setConfirmCode}

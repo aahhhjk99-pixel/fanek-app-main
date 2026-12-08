@@ -16,6 +16,7 @@ import { getServiceIcon } from '@/components/ServiceIcon';
 import { formatCurrency, calculateDistance, timeAgo } from '@/lib/format';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
 import type { Order, Wallet, Offer } from '@/types/database';
+import { reportNativeScroll } from '@/lib/tab-bar-scroll';
 
 export default function TechnicianHome() {
   const { profile, refreshProfile } = useAuth();
@@ -252,6 +253,8 @@ export default function TechnicianHome() {
 
       <ScrollView
         contentContainerStyle={styles.body}
+        scrollEventThrottle={16}
+        onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
       >
         <View style={[styles.agentCodeCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>

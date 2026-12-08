@@ -16,6 +16,7 @@ import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
 import { formatDate } from '@/lib/format';
 import { BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
+import { reportNativeScroll } from '@/lib/tab-bar-scroll';
 
 export default function ProfileScreen() {
   const { profile, signOut, refreshProfile, deleteAccount } = useAuth();
@@ -124,7 +125,12 @@ export default function ProfileScreen() {
         <Text style={[styles.headerTitle, { color: colors.text }]}>حسابي</Text>
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.body}
+        scrollEventThrottle={16}
+        onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)}
+      >
         <View style={[styles.profileCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
           <View style={[styles.avatar, { backgroundColor: roleColor + '20' }]}>
             <Text style={[styles.avatarText, { color: roleColor }]}>

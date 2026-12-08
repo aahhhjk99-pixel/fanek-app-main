@@ -113,6 +113,40 @@ const darkColors: ThemeColors = {
   statusDot: '#4b5563',
 };
 
+function applyGlass(base: ThemeColors, mode: ThemeMode): ThemeColors {
+  if (mode === 'light') {
+    return {
+      ...base,
+      bg: 'rgba(232, 240, 252, 0.28)',
+      cardBg: 'rgba(255,255,255,0.42)',
+      headerBg: 'rgba(255,255,255,0.34)',
+      inputBg: 'rgba(255,255,255,0.40)',
+      inputBorder: 'rgba(255,255,255,0.7)',
+      border: 'rgba(255,255,255,0.62)',
+      chipBg: 'rgba(255,255,255,0.38)',
+      tabBarBg: 'rgba(255,255,255,0.36)',
+      iconBg: 'rgba(255,255,255,0.45)',
+      promoBg: 'rgba(255,251,235,0.42)',
+      promoBorder: 'rgba(229,184,75,0.45)',
+    };
+  }
+  return {
+    ...base,
+    bg: 'rgba(8, 12, 24, 0.22)',
+    cardBg: 'rgba(255,255,255,0.12)',
+    headerBg: 'rgba(18, 22, 38, 0.28)',
+    inputBg: 'rgba(255,255,255,0.10)',
+    inputBorder: 'rgba(255,255,255,0.22)',
+    border: 'rgba(255,255,255,0.20)',
+    chipBg: 'rgba(255,255,255,0.10)',
+    tabBarBg: 'rgba(255,255,255,0.12)',
+    iconBg: 'rgba(255,255,255,0.12)',
+    promoBg: 'rgba(255,255,255,0.08)',
+    promoBorder: 'rgba(229,184,75,0.35)',
+    walletCardBg: 'rgba(10,14,23,0.35)',
+  };
+}
+
 interface ThemeContextType {
   mode: ThemeMode;
   colors: ThemeColors;
@@ -160,7 +194,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem('fanek.liquid_glass', v ? '1' : '0').catch(() => {});
   }, []);
 
-  const colors = mode === 'light' ? lightColors : darkColors;
+  const base = mode === 'light' ? lightColors : darkColors;
+  const colors = liquidGlass ? applyGlass(base, mode) : base;
 
   return (
     <ThemeContext.Provider value={{ mode, colors, toggle, liquidGlass, setLiquidGlass }}>

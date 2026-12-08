@@ -12,6 +12,7 @@ import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS } from '@/lib/constants';
 import { timeAgo } from '@/lib/format';
 import { getServiceIcon } from '@/components/ServiceIcon';
 import type { Order } from '@/types/database';
+import { reportNativeScroll } from '@/lib/tab-bar-scroll';
 
 export default function OrdersScreen() {
   const { profile } = useAuth();
@@ -163,6 +164,8 @@ export default function OrdersScreen() {
 
       <ScrollView
         contentContainerStyle={styles.body}
+        scrollEventThrottle={16}
+        onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadOrders} />}
       >
         {loading ? (

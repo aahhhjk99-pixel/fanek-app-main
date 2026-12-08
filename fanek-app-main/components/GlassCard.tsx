@@ -13,7 +13,7 @@ type Props = {
  * إن وُجد expo-blur يُستخدم؛ وإلا شفافية + حدود.
  */
 export function GlassCard({ children, style, intensity = 40 }: Props) {
-  const { colors, liquidGlass } = useTheme() as any;
+  const { colors, liquidGlass, mode } = useTheme();
 
   if (!liquidGlass) {
     return (
@@ -26,13 +26,14 @@ export function GlassCard({ children, style, intensity = 40 }: Props) {
   try {
     const { BlurView } = require('expo-blur');
     return (
-      <View style={[styles.wrap, style]}>
+      <View style={[styles.wrap, { borderColor: 'rgba(255,255,255,0.28)', backgroundColor: 'transparent' }, style]}>
         <BlurView
-          intensity={Platform.OS === 'ios' ? intensity : intensity * 0.6}
-          tint="default"
+          intensity={mode === 'dark' ? 50 : 40}
+          tint={mode === 'dark' ? 'dark' : 'light'}
           style={StyleSheet.absoluteFill}
         />
-        <View style={[styles.inner, { borderColor: 'rgba(255,255,255,0.22)' }]}>{children}</View>
+        <View style={styles.sheen} />
+        <View style={styles.inner}>{children}</View>
       </View>
     );
   } catch {
@@ -40,12 +41,18 @@ export function GlassCard({ children, style, intensity = 40 }: Props) {
       <View
         style={[
           {
-            backgroundColor: 'rgba(19, 27, 46, 0.72)',
+            backgroundColor: mode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.46)',
             borderRadius: Radius.lg,
             borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.18)',
+            borderColor: mode === 'dark' ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.7)',
             overflow: 'hidden',
           },
+          Platform.OS === 'web'
+            ? ({
+                backdropFilter: 'blur(26px) saturate(1.85)',
+                WebkitBackdropFilter: 'blur(26px) saturate(1.85)',
+              } as object)
+            : null,
           style,
         ]}
       >
@@ -56,6 +63,14 @@ export function GlassCard({ children, style, intensity = 40 }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { borderRadius: Radius.lg, overflow: 'hidden' },
-  inner: { borderWidth: 1, borderRadius: Radius.lg, overflow: 'hidden' },
+  wrap: { borderRadius: Radius.lg, overflow: 'hidden', borderWidth: 1 },
+  sheen: {
+    position: 'absolute',
+    top: 0,
+    left: 12,
+    right: 12,
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.45)',
+  },
+  inner: { borderRadius: Radius.lg, overflow: 'hidden' },
 });

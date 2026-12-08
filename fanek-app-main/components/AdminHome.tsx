@@ -6,6 +6,7 @@ import { AppButton } from '@/components/AppButton';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
+import { reportNativeScroll } from '@/lib/tab-bar-scroll';
 import { Tag, Plus, Check, X, Calendar, Image as ImageIcon } from 'lucide-react-native';
 
 interface OfferRule {
@@ -194,20 +195,28 @@ export default function AdminOffers() {
               </AppButton>
             </View>
 
-            <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
+            <ScrollView
+              contentContainerStyle={{ paddingBottom: 30 }}
+              scrollEventThrottle={16}
+              onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)}
+            >
               <Text style={styles.sectionHeader}>القسم 1: معلومات العرض والصورة</Text>
 
               <Text style={styles.label}>عنوان العرض</Text>
-              <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholder="مثال: عرض صيانة المكيفات الصيفي" placeholderTextColor="#666" />
+              <TextInput
+                underlineColorAndroid="transparent" style={styles.input} value={title} onChangeText={setTitle} placeholder="مثال: عرض صيانة المكيفات الصيفي" placeholderTextColor="#666" />
 
               <Text style={styles.label}>رابط صورة البانر (Image URL)</Text>
-              <TextInput style={styles.input} value={imageUrl} onChangeText={setImageUrl} placeholder="https://example.com/banner.jpg" placeholderTextColor="#666" />
+              <TextInput
+                underlineColorAndroid="transparent" style={styles.input} value={imageUrl} onChangeText={setImageUrl} placeholder="https://example.com/banner.jpg" placeholderTextColor="#666" />
 
               <Text style={styles.label}>وصف العرض للزبون</Text>
-              <TextInput style={[styles.input, { height: 80 }]} value={customerDesc} onChangeText={setCustomerDesc} placeholder="وصف يظهر للزبون..." placeholderTextColor="#666" multiline maxLength={500} textAlignVertical="top" />
+              <TextInput
+                underlineColorAndroid="transparent" style={[styles.input, { height: 80 }]} value={customerDesc} onChangeText={setCustomerDesc} placeholder="وصف يظهر للزبون..." placeholderTextColor="#666" multiline maxLength={500} textAlignVertical="top" />
 
               <Text style={styles.label}>وصف العرض للفني</Text>
-              <TextInput style={[styles.input, { height: 80 }]} value={techDesc} onChangeText={setTechDesc} placeholder="تعليمات خاصة للفني..." placeholderTextColor="#666" multiline maxLength={500} textAlignVertical="top" />
+              <TextInput
+                underlineColorAndroid="transparent" style={[styles.input, { height: 80 }]} value={techDesc} onChangeText={setTechDesc} placeholder="تعليمات خاصة للفني..." placeholderTextColor="#666" multiline maxLength={500} textAlignVertical="top" />
 
               <Text style={styles.sectionHeader}>القسم 2: قاعدة العرض (منطق السيرفر)</Text>
               <Text style={styles.label}>نوع العرض</Text>
