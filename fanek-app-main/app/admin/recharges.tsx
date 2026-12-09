@@ -29,7 +29,8 @@ export default function AdminRechargesScreen() {
     const { data } = await supabase
       .from('recharge_requests')
       .select(`
-        *, technician:profiles!recharge_requests_technician_id_fkey(*)
+        *, technician:profiles!recharge_requests_technician_id_fkey(*),
+        customer:profiles!recharge_requests_customer_id_fkey(*)
       `)
       .order('created_at', { ascending: false })
       .limit(100);
@@ -105,7 +106,7 @@ export default function AdminRechargesScreen() {
           <AppButton onPress={() => router.back()} style={styles.backBtn}>
             <ChevronLeft color={colors.text} size={24} />
           </AppButton>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>طلبات الشحن المعلقة</Text>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>طلبات شحن المحافظ</Text>
           <View style={{ width: 28 }} />
         </View>
       </View>
@@ -141,7 +142,8 @@ export default function AdminRechargesScreen() {
                     </View>
 
                     <View style={styles.requestInfo}>
-                      <Text style={[styles.techName, { color: colors.text }]}>{req.technician?.full_name || 'غير معروف'}</Text>
+                      <Text style={[styles.techName, { color: colors.text }]}>{req.customer_id ? `زبون: ${req.customer?.full_name || 'غير معروف'}` : `فني: ${req.technician?.full_name || 'غير معروف'}`}</Text>
+                      <Text style={[styles.requestDate, { color: colors.subtext }]}>{req.customer?.phone || req.technician?.phone || ''}</Text>
                       <Text style={[styles.requestDate, { color: colors.subtext }]}>{formatDateTime(req.created_at)}</Text>
                     </View>
 
@@ -193,7 +195,7 @@ export default function AdminRechargesScreen() {
                         <Text style={[styles.statusText, { color: statusColors[req.status] }]}>{statusLabels[req.status]}</Text>
                       </View>
                     </View>
-                    <Text style={[styles.techName, { color: colors.subtext, fontSize: 13 }]}>{req.technician?.full_name || 'غير معروف'}</Text>
+                    <Text style={[styles.techName, { color: colors.subtext, fontSize: 13 }]}>{req.customer_id ? `زبون: ${req.customer?.full_name || 'غير معروف'}` : `فني: ${req.technician?.full_name || 'غير معروف'}`}</Text>
                     <Text style={[styles.requestDate, { color: colors.subtext }]}>{formatDateTime(req.created_at)}</Text>
                   </View>
                 ))}

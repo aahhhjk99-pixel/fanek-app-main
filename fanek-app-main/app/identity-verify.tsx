@@ -9,7 +9,7 @@ import { AppButton } from '@/components/AppButton';
 import { useTheme } from '@/lib/theme-context';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
-import { uploadImageAsync, identityPath } from '@/lib/storage';
+import { deleteImageIfUnreferenced, uploadImageAsync, identityPath } from '@/lib/storage';
 import { useToast } from '@/lib/toast';
 
 export default function IdentityVerifyScreen() {
@@ -43,6 +43,10 @@ export default function IdentityVerifyScreen() {
     }
     setUploading(true);
     try {
+      const [{ data: previousDocs }, { data: previousProfile }] = await Promise.all([
+        supabase.from('technician_identity_docs').select('id_card_url, selfie_url').eq('technician_id', profile.id).maybeSingle(),
+        supabase.from('profiles').select('id_card_url, selfie_url').eq('id', profile.id).maybeSingle(),
+      ]);
       const idUp = await uploadImageAsync({
         bucket: 'identity',
         path: identityPath(profile.id, 'id'),
@@ -55,7 +59,7 @@ export default function IdentityVerifyScreen() {
       });
 
       // حفظ في جدول أو أعمدة البروفايل
-      const { error } = await supabase.from('technician_identity_docs').upsert({
+      const { error: docsError } = await supabase.from('technician_identity_docs').upsert({
         technician_id: profile.id,
         id_card_url: idUp.publicUrl,
         selfie_url: selfieUp.publicUrl,
@@ -63,15 +67,21 @@ export default function IdentityVerifyScreen() {
         submitted_at: new Date().toISOString(),
       }, { onConflict: 'technician_id' });
 
-      if (error) {
-        // مسار أعمدة على profiles
-        await supabase.from('profiles').update({
+      if (docsError) {
+        const { error: profileError } = await supabase.from('profiles').update({
           verification_status: 'pending',
           id_card_url: idUp.publicUrl,
           selfie_url: selfieUp.publicUrl,
         } as any).eq('id', profile.id);
+        if (profileError) throw docsError;
       } else {
-        await supabase.from('profiles').update({ verification_status: 'pending' }).eq('id', profile.id);
+        await supabase.from('profiles').update({ verification_status: 'pending', id_card_url: idUp.publicUrl, selfie_url: selfieUp.publicUrl }).eq('id', profile.id);
+      }
+
+      const oldUrls = new Set([previousDocs?.id_card_url, previousDocs?.selfie_url, previousProfile?.id_card_url, previousProfile?.selfie_url].filter((url): url is string => typeof url === 'string' && !!url));
+      for (const oldUrl of oldUrls) {
+        if (oldUrl === idUp.publicUrl || oldUrl === selfieUp.publicUrl) continue;
+        try { await deleteImageIfUnreferenced('identity', oldUrl); } catch { console.warn('Old identity image retained because safe cleanup could not be confirmed.'); }
       }
 
       await refreshProfile?.();

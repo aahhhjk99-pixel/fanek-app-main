@@ -10,6 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme-context';
 import { useToast } from '@/lib/toast';
+import { certificatePath, deleteImageIfUnreferenced, uploadImageAsync } from '@/lib/storage';
 
 interface Certificate {
   id: string;
@@ -56,8 +57,8 @@ export default function CertificatesScreen() {
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.8,
-      base64: true,
+      quality: 1,
+      base64: false,
     });
 
     if (!result.canceled && result.assets[0]) {
@@ -80,22 +81,11 @@ export default function CertificatesScreen() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('المستخدم غير مسجل');
 
-      // رفع الصورة إلى Supabase Storage أو تخزينها مباشرة
-      const fileExt = selectedImage.split('.').pop() || 'jpg';
-      const fileName = `${user.id}_${Date.now()}.${fileExt}`;
-      const filePath = `${user.id}/${fileName}`;
-
-      // محاولة رفع الصورة
-      const response = await fetch(selectedImage);
-      const blob = await response.blob();
-
-      const { error: uploadError } = await supabase.storage
-        .from('certificates')
-        .upload(filePath, blob, { contentType: 'image/jpeg', upsert: true });
-
-      if (uploadError) throw uploadError;
-      const { data: urlData } = supabase.storage.from('certificates').getPublicUrl(filePath);
-      const publicUrl = urlData.publicUrl;
+      const uploaded = await uploadImageAsync({
+        bucket: 'certificates',
+        path: certificatePath(user.id),
+        uri: selectedImage,
+      });
 
       // إضافة السجل لجدول technician_certificates
       const { error: insertError } = await supabase
@@ -103,7 +93,7 @@ export default function CertificatesScreen() {
         .insert({
           technician_id: user.id,
           title: title.trim(),
-          file_url: publicUrl,
+          file_url: uploaded.publicUrl,
         });
 
       if (insertError) throw insertError;
@@ -120,7 +110,7 @@ export default function CertificatesScreen() {
     }
   };
 
-  const handleDelete = (id: string, certTitle: string) => {
+  const handleDelete = (id: string, certTitle: string, fileUrl: string) => {
     Alert.alert('حذف شهادة', `هل أنت متأكد من حذف "${certTitle}"؟`, [
       { text: 'إلغاء', style: 'cancel' },
       {
@@ -130,6 +120,8 @@ export default function CertificatesScreen() {
           try {
             const { error } = await supabase.from('technician_certificates').delete().eq('id', id);
             if (error) throw error;
+
+            try { await deleteImageIfUnreferenced('certificates', fileUrl); } catch { console.warn('Old certificate image retained because safe cleanup could not be confirmed.'); }
 
             show('تم حذف الشهادة', 'success');
             loadCertificates();
@@ -178,7 +170,7 @@ export default function CertificatesScreen() {
                   <FileText color={colors.primary} size={18} />
                   <Text style={[styles.certTitle, { color: colors.text }]} numberOfLines={1}>{cert.title}</Text>
                 </View>
-                <AppButton onPress={() => handleDelete(cert.id, cert.title)} style={styles.deleteBtn}>
+                <AppButton onPress={() => handleDelete(cert.id, cert.title, cert.file_url)} style={styles.deleteBtn}>
                   <Trash2 color={colors.error} size={18} />
                 </AppButton>
               </View>

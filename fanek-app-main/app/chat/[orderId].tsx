@@ -23,6 +23,7 @@ export default function ChatScreen() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(true);
   const [sendingImage, setSendingImage] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [sendingMessage, setSendingMessage] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
 
@@ -123,35 +124,49 @@ export default function ChatScreen() {
 
   const sendImage = async (imageUri: string) => {
     if (!profile || !order || !otherParty || profile.role === 'admin') return;
-    setSendingImage(true);
-    try {
-      await supabase.from('chat_messages').insert({
+    const { error } = await supabase.from('chat_messages').insert({
         order_id: orderId,
         sender_id: profile.id,
         receiver_id: otherParty.id,
         body: '',
         image_url: imageUri,
       });
-    } catch (e: any) {
-      Alert.alert('خطأ', 'فشل إرسال الصورة');
+    if (error) throw error;
+  };
+
+  const uploadAndSendImage = async (uri: string, file?: Blob, mimeType?: string | null) => {
+    if (!profile || !orderId || !otherParty || sendingImage) return;
+    setSendingImage(true);
+    setUploadProgress(0);
+    try {
+      const uploaded = await uploadImageAsync({
+        bucket: 'chat',
+        path: chatImagePath(String(orderId), profile.id),
+        uri,
+        file,
+        mimeType,
+        onProgress: setUploadProgress,
+      });
+      await sendImage(uploaded.publicUrl);
+    } catch (error: any) {
+      Alert.alert('تعذر إرسال الصورة', error?.message || 'تحقق من الاتصال وحاول مرة أخرى');
     } finally {
       setSendingImage(false);
+      setUploadProgress(0);
     }
   };
 
   const pickAndSendImage = async () => {
-    if (!profile || !otherParty) return;
+    if (!profile || !otherParty || sendingImage) return;
 
     if (Platform.OS === 'web') {
       const inputEl = document.createElement('input');
       inputEl.type = 'file';
       inputEl.accept = 'image/*';
-      inputEl.onchange = (e: any) => {
-        const file = e.target.files[0];
+      inputEl.onchange = (event: any) => {
+        const file = event.target.files?.[0] as File | undefined;
         if (!file) return;
-        const reader = new FileReader();
-        reader.onloadend = () => sendImage(reader.result as string);
-        reader.readAsDataURL(file);
+        void uploadAndSendImage('', file, file.type);
       };
       inputEl.click();
       return;
@@ -164,23 +179,12 @@ export default function ChatScreen() {
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      quality: 0.6,
-      base64: true,
+      quality: 1,
+      base64: false,
     });
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
-    const uri = asset.uri;
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user || !orderId) return;
-    try {
-      const path = chatImagePath(String(orderId), user.id);
-      const { publicUrl } = await uploadImageAsync({ bucket: 'chat', path, uri });
-      await sendImage(publicUrl);
-    } catch (e: any) {
-      // مسار احتياطي base64 إن فشل الـ bucket
-      const fallback = asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : uri;
-      await sendImage(fallback);
-    }
+    await uploadAndSendImage(asset.uri, undefined, asset.mimeType);
   };
 
   const handleCall = () => {
@@ -262,13 +266,16 @@ export default function ChatScreen() {
       </ScrollView>
 
       <View style={[styles.inputBar, { backgroundColor: colors.headerBg, borderTopColor: colors.border }]}>
-        <AppButton
-          style={[styles.cameraBtn, { backgroundColor: colors.inputBg }]} 
-          onPress={pickAndSendImage}
-          disabled={sendingImage || profile?.role === 'admin'}
-        >
-          <Camera color={sendingImage ? colors.primary : colors.subtext} size={22} />
-        </AppButton>
+        <View style={{ alignItems: 'center' }}>
+          <AppButton
+            style={[styles.cameraBtn, { backgroundColor: colors.inputBg }]}
+            onPress={pickAndSendImage}
+            disabled={sendingImage || profile?.role === 'admin'}
+          >
+            <Camera color={sendingImage ? colors.primary : colors.subtext} size={22} />
+          </AppButton>
+          {sendingImage ? <Text style={{ color: colors.primary, fontSize: 10 }}>{Math.round(uploadProgress * 100)}%</Text> : null}
+        </View>
         <TextInput
                 underlineColorAndroid="transparent"
           style={[styles.input, { backgroundColor: colors.inputBg, color: colors.text, borderColor: colors.inputBorder }]}

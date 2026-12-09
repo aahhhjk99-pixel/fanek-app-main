@@ -7,15 +7,14 @@ import { Check, X, Wallet, RefreshCw } from 'lucide-react-native';
 
 interface WalletRequest {
   id: string;
-  technician_id: string;
+  technician_id: string | null;
+  customer_id?: string | null;
   code: string;
   amount: number;
   status: string;
   created_at: string;
-  profiles?: {
-    full_name: string;
-    phone: string;
-  };
+  technician?: { full_name: string | null; phone: string | null };
+  customer?: { full_name: string | null; phone: string | null };
 }
 
 export default function AdminWalletRequests() {
@@ -27,7 +26,7 @@ export default function AdminWalletRequests() {
   const fetchRequests = useCallback(async () => {
     const { data, error } = await supabase
       .from('recharge_requests')
-      .select('id, technician_id, voucher_code, voucher_value, status, created_at, technician:profiles!recharge_requests_technician_id_fkey(full_name, phone)')
+      .select('id, technician_id, customer_id, voucher_code, voucher_value, status, created_at, technician:profiles!recharge_requests_technician_id_fkey(full_name, phone), customer:profiles!recharge_requests_customer_id_fkey(full_name, phone)')
       .eq('status', 'pending')
       .order('created_at', { ascending: false });
 
@@ -36,7 +35,8 @@ export default function AdminWalletRequests() {
         ...item,
         code: item.voucher_code,
         amount: item.voucher_value,
-        profiles: item.technician,
+        technician: item.technician,
+        customer: item.customer,
       })) as WalletRequest[]);
     }
     setLoading(false);
@@ -74,7 +74,7 @@ export default function AdminWalletRequests() {
       if (error) throw error;
       if (!(data as { success?: boolean } | null)?.success) throw new Error((data as { error?: string } | null)?.error || 'فشلت الموافقة');
 
-      Alert.alert('تم بنجاح', `تم إضافة ${request.amount} د.ل إلى محفظة الفني`);
+      Alert.alert('تم بنجاح', `تم إضافة ${request.amount} د.ل إلى محفظة ${request.customer_id ? 'الزبون' : 'الفني'}`);
       fetchRequests();
     } catch (err: any) {
       Alert.alert('خطأ', err.message || 'فشلت عملية الموافقة');
@@ -86,12 +86,10 @@ export default function AdminWalletRequests() {
   const handleReject = async (requestId: string) => {
     setActionLoading(requestId);
     try {
-      const { error } = await supabase
-        .from('recharge_requests')
-        .update({ status: 'rejected' })
-        .eq('id', requestId);
-
+      if (!profile) throw new Error('يلزم تسجيل دخول الإدارة');
+      const { data, error } = await supabase.rpc('reject_recharge', { p_request_id: requestId, p_admin_id: profile.id, p_reason: '' });
       if (error) throw error;
+      if (!(data as { success?: boolean } | null)?.success) throw new Error('تعذر رفض الطلب');
 
       Alert.alert('تم الرفض', 'تم رفض طلب التعبئة');
       fetchRequests();
@@ -131,11 +129,11 @@ export default function AdminWalletRequests() {
           renderItem={({ item }) => (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
-                <Text style={styles.techName}>{item.profiles?.full_name || 'فني غير معروف'}</Text>
+                <Text style={styles.techName}>{item.customer_id ? `زبون: ${item.customer?.full_name || 'غير معروف'}` : `فني: ${item.technician?.full_name || 'غير معروف'}`}</Text>
                 <Text style={styles.amount}>+{item.amount} د.ل</Text>
               </View>
 
-              <Text style={styles.phone}>رقم الهاتف: {item.profiles?.phone || 'غير متوفر'}</Text>
+              <Text style={styles.phone}>رقم الهاتف: {item.customer?.phone || item.technician?.phone || 'غير متوفر'}</Text>
               <Text style={styles.codeText}>كود التعبئة: {item.code}</Text>
 
               <View style={styles.actions}>
