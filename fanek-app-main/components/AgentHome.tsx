@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Wallet, Users, ShieldCheck, Store, Search, Send } from 'lucide-react-native';
+import { Wallet, Users, ShieldCheck, Store, Search, Send, History, ArrowUpRight } from 'lucide-react-native';
 import { AppButton } from '@/components/AppButton';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase';
 type AgentSummary = { shop_name: string; region: string; status: string; commission_rate: number; daily_limit: number; operation_limit: number };
 type Technician = { id: string; full_name: string | null; phone: string | null; employee_code: string | null };
 type Customer = { id: string; full_name: string | null; phone: string | null };
+type AgentOperation = { id: string; amount: number; status: string; created_at: string; technician_id: string | null; customer_id: string | null; note: string | null };
 
 function createRequestId() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
@@ -31,19 +32,24 @@ export default function AgentHome() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerAmounts, setCustomerAmounts] = useState<Record<string, string>>({});
   const customerRequestIds = useRef<Record<string, { amount: number; id: string }>>({});
+  const [operations, setOperations] = useState<AgentOperation[]>([]);
 
   const load = useCallback(async () => {
     if (!profile?.id) return;
-    const [{ data: agentData }, { data: walletData }] = await Promise.all([
+    const [{ data: agentData }, { data: walletData }, { data: operationData }] = await Promise.all([
       supabase.from('agents').select('shop_name, region, status, commission_rate, daily_limit, operation_limit').eq('id', profile.id).maybeSingle(),
       supabase.from('agent_wallets').select('balance').eq('agent_id', profile.id).maybeSingle(),
+      supabase.from('agent_operations').select('id, amount, status, created_at, technician_id, customer_id, note').eq('agent_id', profile.id).order('created_at', { ascending: false }).limit(12),
     ]);
     setAgent(agentData as AgentSummary | null);
     setBalance(walletData?.balance == null ? null : Number(walletData.balance));
+    setOperations((operationData || []) as AgentOperation[]);
   }, [profile?.id]);
 
   useEffect(() => { load(); }, [load]);
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
+  const todayOperations = operations.filter((operation) => new Date(operation.created_at).toDateString() === new Date().toDateString());
+  const todayTotal = todayOperations.reduce((total, operation) => total + Number(operation.amount || 0), 0);
   const searchTechnicians = async () => {
     const term = query.trim().replace(/[,%]/g, '');
     if (term.length < 2) return setTechnicians([]);
@@ -107,6 +113,12 @@ export default function AgentHome() {
         <View style={[styles.stat, { backgroundColor: colors.cardBg, borderColor: colors.border }]}><Users color={colors.primary} size={21} /><Text style={[styles.statValue, { color: colors.text }]}>{agent?.operation_limit ?? '—'}</Text><Text style={[styles.meta, { color: colors.subtext }]}>حد العمليات</Text></View>
         <View style={[styles.stat, { backgroundColor: colors.cardBg, borderColor: colors.border }]}><ShieldCheck color={colors.success} size={21} /><Text style={[styles.statValue, { color: colors.text }]}>{agent?.commission_rate ?? '—'}%</Text><Text style={[styles.meta, { color: colors.subtext }]}>العمولة</Text></View>
       </View>
+      <View style={[styles.activityCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+        <View style={styles.activityHeader}><View style={styles.cardHeader}><History color={colors.primary} size={20} /><Text style={[styles.cardTitle, { color: colors.text }]}>نشاط اليوم</Text></View><Text style={[styles.activityTotal, { color: colors.primary }]}>{todayTotal.toFixed(2)} د.ل</Text></View>
+        <Text style={[styles.meta, { color: colors.subtext }]}>العمليات المكتملة اليوم: {todayOperations.filter((operation) => operation.status === 'completed').length}</Text>
+        {operations.slice(0, 5).map((operation) => <View key={operation.id} style={[styles.operationRow, { borderTopColor: colors.border }]}><ArrowUpRight color={colors.success} size={16} /><View style={{ flex: 1 }}><Text style={[styles.operationText, { color: colors.text }]}>{operation.customer_id ? 'شحن محفظة زبون' : 'شحن محفظة فني'}</Text><Text style={[styles.meta, { color: colors.subtext }]}>{new Date(operation.created_at).toLocaleString('ar-LY')}</Text></View><Text style={[styles.operationAmount, { color: colors.text }]}>{Number(operation.amount).toFixed(2)} د.ل</Text></View>)}
+        {operations.length === 0 && <Text style={[styles.meta, { color: colors.subtext, marginTop: 10 }]}>لا توجد عمليات مسجلة بعد.</Text>}
+      </View>
       <View style={[styles.rechargeCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>شحن رصيد فني</Text>
         <Text style={[styles.meta, { color: colors.subtext }]}>ابحث باسم الفني أو هاتفه أو كود الموظف.</Text>
@@ -130,5 +142,6 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 18, padding: 18, gap: 7 }, cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 }, cardTitle: { fontFamily: 'Cairo-Bold', fontSize: 18 }, meta: { fontFamily: 'Cairo-Regular', fontSize: 12 },
   grid: { flexDirection: 'row', gap: 10 }, stat: { flex: 1, borderWidth: 1, borderRadius: 16, padding: 13, gap: 5 }, statValue: { fontFamily: 'Cairo-Bold', fontSize: 17 },
   notice: { borderWidth: 1, borderRadius: 14, padding: 14 }, noticeText: { fontFamily: 'Cairo-Regular', fontSize: 13, lineHeight: 22 },
+  activityCard: { borderWidth: 1, borderRadius: 16, padding: 15, gap: 8 }, activityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, activityTotal: { fontFamily: 'Cairo-Bold', fontSize: 17 }, operationRow: { borderTopWidth: 1, paddingTop: 9, flexDirection: 'row', alignItems: 'center', gap: 7 }, operationText: { fontFamily: 'Cairo-SemiBold', fontSize: 13 }, operationAmount: { fontFamily: 'Cairo-Bold', fontSize: 13 },
   rechargeCard: { borderWidth: 1, borderRadius: 16, padding: 15, gap: 10 }, search: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 9 }, searchInput: { flex: 1, paddingVertical: 10, textAlign: 'right', fontFamily: 'Cairo-Regular' }, searchButton: { fontFamily: 'Cairo-Bold', padding: 5 }, techRow: { borderTopWidth: 1, paddingTop: 10, flexDirection: 'row', alignItems: 'center', gap: 7 }, name: { fontFamily: 'Cairo-Bold', fontSize: 14 }, amount: { width: 70, borderWidth: 1, borderRadius: 8, padding: 8, textAlign: 'center' }, send: { padding: 10, borderRadius: 8 },
 });

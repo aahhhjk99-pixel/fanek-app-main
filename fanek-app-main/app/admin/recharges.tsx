@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import {
-  ChevronLeft, Smartphone, Check, X, Clock, AlertCircle,
+  ChevronLeft, Smartphone, Check, X,
 } from 'lucide-react-native';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
@@ -24,6 +24,8 @@ export default function AdminRechargesScreen() {
   const [processing, setProcessing] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<RechargeRequest | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [requestFilter, setRequestFilter] = useState<'all' | 'customers' | 'technicians'>('all');
+  const [requestSearch, setRequestSearch] = useState('');
 
   const loadData = useCallback(async () => {
     const { data } = await supabase
@@ -96,8 +98,16 @@ export default function AdminRechargesScreen() {
   const statusLabels: Record<string, string> = { pending: 'قيد المراجعة', approved: 'تمت الموافقة', rejected: 'مرفوض' };
   const statusColors: Record<string, string> = { pending: '#f59e0b', approved: '#16a34a', rejected: '#ef4444' };
 
-  const pendingRequests = requests.filter(r => r.status === 'pending');
-  const processedRequests = requests.filter(r => r.status !== 'pending');
+  const visibleRequests = requests.filter((request) => {
+    const isCustomer = Boolean(request.customer_id);
+    const matchesType = requestFilter === 'all' || (requestFilter === 'customers' ? isCustomer : !isCustomer);
+    const search = requestSearch.trim().toLowerCase();
+    const owner = isCustomer ? request.customer : request.technician;
+    const matchesSearch = !search || `${owner?.full_name || ''} ${owner?.phone || ''}`.toLowerCase().includes(search);
+    return matchesType && matchesSearch;
+  });
+  const pendingRequests = visibleRequests.filter(r => r.status === 'pending');
+  const processedRequests = visibleRequests.filter(r => r.status !== 'pending');
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
@@ -115,6 +125,8 @@ export default function AdminRechargesScreen() {
         contentContainerStyle={styles.body}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadData} />}
       >
+        <TextInput value={requestSearch} onChangeText={setRequestSearch} placeholder="بحث باسم الزبون أو الفني أو الهاتف" placeholderTextColor={colors.subtext} style={[styles.searchInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg }]} />
+        <View style={styles.filterRow}>{(['all', 'customers', 'technicians'] as const).map((filter) => <AppButton key={filter} onPress={() => setRequestFilter(filter)} style={[styles.filterButton, { borderColor: colors.border }, requestFilter === filter && { backgroundColor: colors.primary, borderColor: colors.primary }]}><Text style={[styles.filterText, { color: requestFilter === filter ? '#fff' : colors.text }]}>{filter === 'all' ? 'الكل' : filter === 'customers' ? 'الزبائن' : 'الفنيون'}</Text></AppButton>)}</View>
         {loading ? (
           <Text style={[styles.emptyText, { color: colors.subtext }]}>جاري التحميل...</Text>
         ) : pendingRequests.length === 0 && processedRequests.length === 0 ? (
@@ -235,6 +247,10 @@ const styles = StyleSheet.create({
   backBtn: { padding: 4 },
   headerTitle: { fontFamily: 'Cairo-Bold', fontSize: 20 },
   body: { padding: 16, paddingBottom: 40 },
+  searchInput: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, fontFamily: 'Cairo-Regular', textAlign: 'right', marginBottom: 10 },
+  filterRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  filterButton: { flex: 1, borderWidth: 1, borderRadius: 10, alignItems: 'center', paddingVertical: 9 },
+  filterText: { fontFamily: 'Cairo-Medium', fontSize: 12 },
   sectionTitle: { fontFamily: 'Cairo-SemiBold', fontSize: 18, marginBottom: 12, marginTop: 8 },
   emptyText: { fontFamily: 'Cairo-Regular', fontSize: 14, textAlign: 'center', paddingVertical: 40 },
   requestCard: { borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1 },
