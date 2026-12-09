@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { useToast } from '@/lib/toast';
 import { supabase } from '@/lib/supabase';
-import { bannerImagePath, uploadImageAsync } from '@/lib/storage';
+import { bannerImagePath, deleteImageIfUnreferenced, uploadImageAsync } from '@/lib/storage';
 import { SERVICE_CATEGORIES } from '@/lib/constants';
 
 type Banner = { id: string; title: string; image_url: string; target_category: string | null; active: boolean; sort_order: number; created_at: string };
@@ -20,6 +20,7 @@ export default function AdminBannersScreen() {
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [imageProgress, setImageProgress] = useState(0);
   const [visible, setVisible] = useState(false);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
@@ -37,7 +38,7 @@ export default function AdminBannersScreen() {
   const pickImage = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) { show('اسمح للتطبيق بالوصول إلى المعرض', 'error'); return; }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, aspect: [16, 9], quality: 0.85 });
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, allowsEditing: true, aspect: [16, 9], quality: 1, base64: false });
     if (!result.canceled && result.assets[0]) setSelectedImage(result.assets[0].uri);
   };
 
@@ -47,12 +48,12 @@ export default function AdminBannersScreen() {
     if (!profile || !title.trim() || !selectedImage) { show('اكتب اسم الإعلان واختر صورة من المعرض', 'error'); return; }
     setSaving(true);
     try {
-      const uploaded = await uploadImageAsync({ bucket: 'ad-banners', path: bannerImagePath(profile.id), uri: selectedImage });
+      const uploaded = await uploadImageAsync({ bucket: 'ad-banners', path: bannerImagePath(profile.id), uri: selectedImage, maxBytes: 300 * 1024, maxDimension: 1600, onProgress: setImageProgress });
       const { error } = await supabase.from('ad_banners').insert({ title: title.trim(), image_url: uploaded.publicUrl, target_category: category || null, active: true, sort_order: banners.length, created_by: profile.id });
       if (error) throw error;
-      show('تمت إضافة الإعلان', 'success'); setVisible(false); reset(); await load();
+      show(`تمت إضافة الإعلان (${Math.round(uploaded.compressedBytes / 1024)}KB)`, 'success'); setVisible(false); reset(); await load();
     } catch (error: any) { show(error.message || 'تعذر حفظ الإعلان', 'error'); }
-    finally { setSaving(false); }
+    finally { setSaving(false); setImageProgress(0); }
   };
 
   const toggle = async (banner: Banner) => {
@@ -62,7 +63,7 @@ export default function AdminBannersScreen() {
 
   const remove = (banner: Banner) => Alert.alert('حذف الإعلان', `هل تريد حذف «${banner.title}»؟`, [
     { text: 'إلغاء', style: 'cancel' },
-    { text: 'حذف', style: 'destructive', onPress: async () => { const { error } = await supabase.from('ad_banners').delete().eq('id', banner.id); if (error) show(error.message, 'error'); else { show('تم حذف الإعلان', 'success'); load(); } } },
+    { text: 'حذف', style: 'destructive', onPress: async () => { const { error } = await supabase.from('ad_banners').delete().eq('id', banner.id); if (error) show(error.message, 'error'); else { try { await deleteImageIfUnreferenced('ad-banners', banner.image_url); } catch { console.warn('Old banner image retained because safe cleanup could not be confirmed.'); } show('تم حذف الإعلان', 'success'); load(); } } },
   ]);
 
   return <View style={[styles.container, { backgroundColor: colors.bg }]}>
@@ -90,7 +91,7 @@ export default function AdminBannersScreen() {
         <AppButton onPress={pickImage} style={[styles.pick, { borderColor: colors.border, backgroundColor: colors.bg }]}>{selectedImage ? <Image source={{ uri: selectedImage }} style={styles.preview} resizeMode="cover" /> : <><ImagePlus color={colors.primary} size={24} /><Text style={[styles.pickText, { color: colors.text }]}>اختيار صورة من المعرض</Text></>}</AppButton>
         <Text style={[styles.label, { color: colors.subtext }]}>التخصص الذي يفتح عند الضغط</Text>
         <View style={styles.categories}><AppButton onPress={() => setCategory('')} style={[styles.chip, { borderColor: colors.border }, !category && { backgroundColor: colors.primary }]}><Text style={{ color: !category ? '#fff' : colors.text, fontFamily: 'Cairo-Medium' }}>كل التخصصات</Text></AppButton>{SERVICE_CATEGORIES.map((item) => <AppButton key={item.id} onPress={() => setCategory(item.id)} style={[styles.chip, { borderColor: colors.border }, category === item.id && { backgroundColor: colors.primary }]}><Text style={{ color: category === item.id ? '#fff' : colors.text, fontFamily: 'Cairo-Medium' }}>{item.name}</Text></AppButton>)}</View>
-        <AppButton disabled={saving} onPress={create} style={[styles.save, { backgroundColor: colors.primary }]}><Text style={styles.saveText}>{saving ? 'جاري الرفع...' : 'حفظ الإعلان'}</Text></AppButton>
+        <AppButton disabled={saving} onPress={create} style={[styles.save, { backgroundColor: colors.primary }]}><Text style={styles.saveText}>{saving ? `جاري رفع الصورة ${Math.round(imageProgress * 100)}%` : 'حفظ الإعلان'}</Text></AppButton>
       </View></View>
     </Modal>
   </View>;

@@ -124,6 +124,15 @@ export default function WalletScreen() {
   const effectiveBalance = wallet?.balance ?? 0;
   const isBlocked = effectiveBalance <= 0;
 
+  if (profile?.role !== 'technician') {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.bg, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+        <Text style={[styles.message, { color: colors.subtext, textAlign: 'center' }]}>هذه المحفظة متاحة للفنيين فقط.</Text>
+        <AppButton onPress={() => router.replace('/(tabs)' as any)} style={{ marginTop: 16 }}><Text style={{ color: colors.primary, fontFamily: 'Cairo-Bold' }}>العودة</Text></AppButton>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>

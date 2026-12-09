@@ -164,6 +164,7 @@ export interface Invoice {
   commission_amount: number;
   status: InvoiceStatus;
   locked: boolean;
+  payment_method?: 'cash' | 'wallet';
   created_at: string;
   paid_at: string | null;
 }
@@ -190,6 +191,21 @@ export interface LedgerEntry {
   amount: number;
   balance_before: number;
   balance_after: number;
+  description: string;
+  created_at: string;
+}
+
+export interface CustomerWalletTransaction {
+  id: string;
+  customer_id: string;
+  type: 'recharge' | 'agent_recharge' | 'invoice_payment' | 'refund' | 'admin_adjustment';
+  amount: number;
+  balance_before: number;
+  balance_after: number;
+  invoice_id: string | null;
+  recharge_request_id: string | null;
+  agent_operation_id: string | null;
+  idempotency_key: string;
   description: string;
   created_at: string;
 }
@@ -247,7 +263,8 @@ export interface AppSettings {
 
 export interface RechargeRequest {
   id: string;
-  technician_id: string;
+  technician_id: string | null;
+  customer_id?: string | null;
   company: RechargeCompany;
   voucher_value: number;
   voucher_code: string;
@@ -258,4 +275,5 @@ export interface RechargeRequest {
   created_at: string;
   updated_at: string;
   technician?: Profile;
+  customer?: Profile;
 }

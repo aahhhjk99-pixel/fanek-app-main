@@ -6,7 +6,7 @@ import {
 import { AppButton } from '@/components/AppButton';
 import * as Location from 'expo-location';
 import {
-  ChevronLeft, MapPin, Phone, MessageCircle, CheckCircle, XCircle,
+  ChevronLeft, MapPin, Phone, MessageCircle, CheckCircle, XCircle, Wallet as WalletIcon,
   Wrench, FileText, Navigation, Clock, AlertTriangle, ShieldCheck, Star, Send, Tag,
 } from 'lucide-react-native';
 import { ActivityIndicator } from 'react-native';
@@ -54,6 +54,7 @@ export default function OrderDetailScreen() {
   const [submittingRating, setSubmittingRating] = useState(false);
   const [hasSubmittedReview, setHasSubmittedReview] = useState(false);
   const [submittingPayment, setSubmittingPayment] = useState(false);
+  const [submittingWalletPayment, setSubmittingWalletPayment] = useState(false);
   const [respondingPriceMod, setRespondingPriceMod] = useState(false);
 
   const loadOrder = useCallback(async () => {
@@ -290,6 +291,28 @@ export default function OrderDetailScreen() {
       loadOrder();
     }
     setSubmittingPayment(false);
+  };
+
+  const payInvoiceFromWallet = async () => {
+    if (!invoice) return;
+    setSubmittingWalletPayment(true);
+    try {
+      const { data, error } = await supabase.rpc('pay_invoice_from_customer_wallet', { p_invoice_id: invoice.id });
+      if (error) throw error;
+      const result = data as { success?: boolean; already_paid?: boolean; error?: string; required?: number; available?: number; shortfall?: number } | null;
+      if (result?.error === 'insufficient_balance') {
+        show(`رصيد المحفظة غير كافٍ. المطلوب ${formatCurrency(Number(result.required || invoice.total))}، والمتاح ${formatCurrency(Number(result.available || 0))}.`, 'error');
+        return;
+      }
+      if (!result?.success) throw new Error(result?.error === 'invoice_not_payable' ? 'هذه الفاتورة غير متاحة للدفع حالياً.' : 'تعذر إتمام الدفع من المحفظة.');
+      show(result.already_paid ? 'الفاتورة مدفوعة مسبقاً من المحفظة.' : 'تم دفع الفاتورة من المحفظة بنجاح.', 'success');
+      if (profile?.role === 'customer') setShowRatingModal(true);
+      await loadOrder();
+    } catch (err: any) {
+      show(err.message || 'تعذر إتمام الدفع من المحفظة.', 'error');
+    } finally {
+      setSubmittingWalletPayment(false);
+    }
   };
 
   const handleOpenDispute = async () => {
@@ -575,6 +598,14 @@ export default function OrderDetailScreen() {
         {/* ===== أزرار الزبون بعد إصدار الفاتورة ===== */}
         {isCustomer && invoice && ['invoice_issued', 'awaiting_payment', 'work_done'].includes(order.status) && (
           <View style={{ gap: 10, marginBottom: 12 }}>
+            <AppButton
+              style={[styles.statusActionBtn, { backgroundColor: colors.primary }, submittingWalletPayment && { opacity: 0.6 }]}
+              onPress={payInvoiceFromWallet}
+              disabled={submittingWalletPayment || submittingPayment}
+            >
+              {submittingWalletPayment ? <ActivityIndicator color="#fff" size="small" /> : <WalletIcon color="#fff" size={18} />}
+              <Text style={styles.statusActionBtnText}>{submittingWalletPayment ? 'جاري الدفع...' : `الدفع من المحفظة · ${formatCurrency(invoice.total)}`}</Text>
+            </AppButton>
             <AppButton
               style={[styles.statusActionBtn, { backgroundColor: colors.success }, submittingPayment && { opacity: 0.6 }]}
               onPress={confirmPayment}

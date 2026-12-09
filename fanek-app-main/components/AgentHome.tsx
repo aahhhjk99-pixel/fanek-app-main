@@ -8,6 +8,14 @@ import { supabase } from '@/lib/supabase';
 
 type AgentSummary = { shop_name: string; region: string; status: string; commission_rate: number; daily_limit: number; operation_limit: number };
 type Technician = { id: string; full_name: string | null; phone: string | null; employee_code: string | null };
+type Customer = { id: string; full_name: string | null; phone: string | null };
+
+function createRequestId() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
+    const random = Math.floor(Math.random() * 16);
+    return (character === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+  });
+}
 
 export default function AgentHome() {
   const { profile } = useAuth();
@@ -19,6 +27,10 @@ export default function AgentHome() {
   const [technicians, setTechnicians] = useState<Technician[]>([]);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const rechargeRequestIds = useRef<Record<string, string>>({});
+  const [customerQuery, setCustomerQuery] = useState('');
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [customerAmounts, setCustomerAmounts] = useState<Record<string, string>>({});
+  const customerRequestIds = useRef<Record<string, { amount: number; id: string }>>({});
 
   const load = useCallback(async () => {
     if (!profile?.id) return;
@@ -51,6 +63,33 @@ export default function AgentHome() {
     await load();
     Alert.alert('تم الشحن', `تم شحن ${technician.full_name || 'الفني'} بمبلغ ${amount.toFixed(2)}.`);
   };
+  const searchCustomers = async () => {
+    const term = customerQuery.trim();
+    if (term.length < 2) return setCustomers([]);
+    const { data, error } = await supabase.rpc('find_customers_for_agent', { p_query: term });
+    if (error) return Alert.alert('تعذر البحث', error.message);
+    setCustomers((data || []) as Customer[]);
+  };
+  const rechargeCustomer = async (customer: Customer) => {
+    const amount = Number(customerAmounts[customer.id]);
+    if (!Number.isFinite(amount) || amount <= 0) return Alert.alert('قيمة غير صحيحة', 'أدخل مبلغًا موجبًا.');
+    if (balance != null && amount > balance) return Alert.alert('الرصيد غير كافٍ', 'لا يمكن شحن الزبون بأكثر من رصيد الوكيل.');
+    const previousRequest = customerRequestIds.current[customer.id];
+    const requestId = previousRequest?.amount === amount ? previousRequest.id : createRequestId();
+    customerRequestIds.current[customer.id] = { amount, id: requestId };
+    const { data, error } = await supabase.rpc('agent_topup_customer', {
+      p_customer_id: customer.id,
+      p_amount: amount,
+      p_request_id: requestId,
+    });
+    if (error) return Alert.alert('تعذر تنفيذ الشحن', error.message);
+    const result = data as { success?: boolean; new_balance?: number } | null;
+    if (!result?.success) return Alert.alert('تعذر تنفيذ الشحن', 'لم يتم تسجيل العملية؛ حدّث الصفحة وتحقق من رصيد الوكيل.');
+    setCustomerAmounts((current) => ({ ...current, [customer.id]: '' }));
+    delete customerRequestIds.current[customer.id];
+    await load();
+    Alert.alert('تم الشحن', `تمت إضافة ${amount.toFixed(2)} د.ل إلى محفظة ${customer.full_name || 'الزبون'}.`);
+  };
 
   if (!profile) return <View style={styles.center}><ActivityIndicator color={colors.primary} /></View>;
 
@@ -73,6 +112,12 @@ export default function AgentHome() {
         <Text style={[styles.meta, { color: colors.subtext }]}>ابحث باسم الفني أو هاتفه أو كود الموظف.</Text>
         <View style={[styles.search, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder }]}><Search color={colors.subtext} size={18} /><TextInput value={query} onChangeText={setQuery} onSubmitEditing={searchTechnicians} placeholder="اسم الفني أو الكود" placeholderTextColor={colors.subtext} style={[styles.searchInput, { color: colors.text }]} /><AppButton onPress={searchTechnicians}><Text style={[styles.searchButton, { color: colors.primary }]}>بحث</Text></AppButton></View>
         {technicians.map((technician) => <View key={technician.id} style={[styles.techRow, { borderTopColor: colors.border }]}><View style={{ flex: 1 }}><Text style={[styles.name, { color: colors.text }]}>{technician.full_name || 'فني'}</Text><Text style={[styles.meta, { color: colors.subtext }]}>الكود: {technician.employee_code || '—'} · {technician.phone || '—'}</Text></View><TextInput value={amounts[technician.id] || ''} onChangeText={(v) => setAmounts((current) => ({ ...current, [technician.id]: v }))} keyboardType="decimal-pad" placeholder="المبلغ" placeholderTextColor={colors.subtext} style={[styles.amount, { color: colors.text, borderColor: colors.inputBorder }]} /><AppButton style={[styles.send, { backgroundColor: colors.primary }]} onPress={() => recharge(technician)}><Send color="#fff" size={16} /></AppButton></View>)}
+      </View>
+      <View style={[styles.rechargeCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>شحن محفظة زبون</Text>
+        <Text style={[styles.meta, { color: colors.subtext }]}>ابحث باسم الزبون أو رقم هاتف الحساب.</Text>
+        <View style={[styles.search, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder }]}><Search color={colors.subtext} size={18} /><TextInput value={customerQuery} onChangeText={setCustomerQuery} onSubmitEditing={searchCustomers} placeholder="اسم الزبون أو هاتفه" placeholderTextColor={colors.subtext} style={[styles.searchInput, { color: colors.text }]} /><AppButton onPress={searchCustomers}><Text style={[styles.searchButton, { color: colors.primary }]}>بحث</Text></AppButton></View>
+        {customers.map((customer) => <View key={customer.id} style={[styles.techRow, { borderTopColor: colors.border }]}><View style={{ flex: 1 }}><Text style={[styles.name, { color: colors.text }]}>{customer.full_name || 'زبون'}</Text><Text style={[styles.meta, { color: colors.subtext }]}>{customer.phone || '—'}</Text></View><TextInput value={customerAmounts[customer.id] || ''} onChangeText={(v) => setCustomerAmounts((current) => ({ ...current, [customer.id]: v }))} keyboardType="decimal-pad" placeholder="المبلغ" placeholderTextColor={colors.subtext} style={[styles.amount, { color: colors.text, borderColor: colors.inputBorder }]} /><AppButton style={[styles.send, { backgroundColor: colors.primary }]} onPress={() => rechargeCustomer(customer)}><Send color="#fff" size={16} /></AppButton></View>)}
       </View>
       <View style={[styles.notice, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}><Text style={[styles.noticeText, { color: colors.text }]}>عمليات الشحن والتحويل والاعتماد المالي تتم عبر الدوال المحمية وصلاحيات الإدارة فقط.</Text></View>
     </ScrollView>

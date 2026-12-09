@@ -14,7 +14,7 @@ import { useToast } from '@/lib/toast';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { CURRENCY } from '@/lib/constants';
 import { reportNativeScroll } from '@/lib/tab-bar-scroll';
-import type { Wallet, LedgerEntry, RechargeRequest, RechargeCompany } from '@/types/database';
+import type { Wallet, LedgerEntry, RechargeRequest, RechargeCompany, CustomerWalletTransaction } from '@/types/database';
 
 const VOUCHER_VALUES = [5, 10, 20, 50, 100];
 
@@ -25,6 +25,8 @@ export default function WalletTabScreen() {
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [recharges, setRecharges] = useState<RechargeRequest[]>([]);
+  const [customerBalance, setCustomerBalance] = useState(0);
+  const [customerTransactions, setCustomerTransactions] = useState<CustomerWalletTransaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -42,8 +44,17 @@ export default function WalletTabScreen() {
     }
     try {
       if (profile.role === 'customer') {
-        setLoading(false);
-        setRefreshing(false);
+        const { error: ensureError } = await supabase.rpc('ensure_customer_wallet');
+        if (ensureError) throw ensureError;
+        const [{ data: walletData, error: walletError }, { data: transactionData, error: transactionError }, { data: rechargeData, error: rechargeError }] = await Promise.all([
+          supabase.from('customer_wallets').select('balance').eq('customer_id', profile.id).maybeSingle(),
+          supabase.from('customer_wallet_transactions').select('*').eq('customer_id', profile.id).order('created_at', { ascending: false }).limit(50),
+          supabase.from('recharge_requests').select('*').eq('customer_id', profile.id).order('created_at', { ascending: false }).limit(10),
+        ]);
+        if (walletError || transactionError || rechargeError) throw walletError || transactionError || rechargeError;
+        setCustomerBalance(Number(walletData?.balance || 0));
+        setCustomerTransactions((transactionData as CustomerWalletTransaction[]) || []);
+        setRecharges((rechargeData as RechargeRequest[]) || []);
         return;
       }
       const { data: walletData, error: walletError } = await supabase
@@ -104,14 +115,24 @@ export default function WalletTabScreen() {
     }
     setSubmitting(true);
     try {
-      const { error } = await supabase.from('recharge_requests').insert({
-        technician_id: profile.id,
-        company: selectedCompany,
-        voucher_value: selectedValue,
-        voucher_code: voucherCode.trim(),
-        status: 'pending',
-      });
-      if (error) throw new Error(error.message);
+      if (profile.role === 'customer') {
+        const { data, error } = await supabase.rpc('create_customer_recharge_request', {
+          p_company: selectedCompany,
+          p_voucher_value: selectedValue,
+          p_voucher_code: voucherCode.trim(),
+        });
+        if (error) throw new Error(error.message);
+        if (!(data as { success?: boolean } | null)?.success) throw new Error('تعذر إنشاء طلب الشحن');
+      } else {
+        const { error } = await supabase.from('recharge_requests').insert({
+          technician_id: profile.id,
+          company: selectedCompany,
+          voucher_value: selectedValue,
+          voucher_code: voucherCode.trim(),
+          status: 'pending',
+        });
+        if (error) throw new Error(error.message);
+      }
       show('تم إرسال طلب الشحن للمراجعة', 'success');
       setShowTopup(false);
       setVoucherCode('');
@@ -141,19 +162,49 @@ export default function WalletTabScreen() {
         <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
           <Text style={[styles.headerTitle, { color: colors.text }]}>محفظة الزبون</Text>
         </View>
-        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)} scrollEventThrottle={16}>
+        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}>
           <View style={[styles.customerCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
             <View style={[styles.customerIcon, { backgroundColor: colors.primaryLight }]}><WalletIcon color={colors.primary} size={28} /></View>
             <Text style={[styles.customerTitle, { color: colors.text }]}>محفظة الزبون</Text>
-            <Text style={[styles.customerBalance, { color: colors.primary }]}>0 د.ل</Text>
-            <Text style={[styles.customerHint, { color: colors.subtext }]}>تُستخدم محفظتك لمتابعة المدفوعات والمبالغ المستردة الخاصة بطلبات الصيانة.</Text>
+            <Text style={[styles.customerBalance, { color: colors.primary }]}>{formatCurrency(customerBalance)}</Text>
+            <Text style={[styles.customerHint, { color: colors.subtext }]}>رصيدك متاح لدفع فواتير الصيانة مباشرة من التطبيق.</Text>
           </View>
-          <AppButton style={[styles.customerAction, { backgroundColor: colors.primary }]} onPress={() => router.push('/(tabs)/orders' as any)}>
-            <Receipt color="#fff" size={19} /><Text style={styles.topupBtnText}>عرض طلباتي ومدفوعاتي</Text>
+          <AppButton style={[styles.customerAction, { backgroundColor: colors.primary }]} onPress={handleOpenTopup}>
+            <Plus color="#fff" size={19} /><Text style={styles.topupBtnText}>شحن المحفظة ببطاقات ليبيانا أو المدار</Text>
           </AppButton>
+          <View style={[styles.customerCard, { backgroundColor: colors.cardBg, borderColor: colors.border, alignItems: 'flex-start', padding: 16 }]}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>الشحن عبر وكيل فنّيك</Text>
+            <Text style={[styles.customerHint, { color: colors.subtext, textAlign: 'right' }]}>اطلب من الوكيل شحن محفظتك باستخدام رقم هاتف حسابك. لا تحتاج إلى رمز فني أو رمز وكيل.</Text>
+          </View>
+          <AppButton style={[styles.customerAction, { backgroundColor: colors.cardBg, borderWidth: 1, borderColor: colors.border }]} onPress={() => router.push('/(tabs)/orders' as any)}>
+            <Receipt color={colors.primary} size={19} /><Text style={[styles.topupBtnText, { color: colors.text }]}>عرض طلباتي ومدفوعاتي</Text>
+          </AppButton>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>طلبات شحن البطاقات</Text>
+          {recharges.length === 0 ? <Text style={[styles.emptyText, { color: colors.subtext }]}>لا توجد طلبات شحن حالياً</Text> : recharges.map((request) => (
+            <View key={request.id} style={[styles.rechargeCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+              <View style={{ flex: 1 }}><Text style={[styles.rechargeCompany, { color: colors.text }]}>{companyLabel(request.company)} · {formatCurrency(request.voucher_value)}</Text><Text style={[styles.rechargeDate, { color: colors.subtext }]}>{formatDateTime(request.created_at)}</Text></View>
+              <Text style={[styles.rechargeStatusText, { color: rechargeStatusColors[request.status] }]}>{rechargeStatusLabels[request.status]}</Text>
+            </View>
+          ))}
           <Text style={[styles.sectionTitle, { color: colors.text }]}>سجل المحفظة</Text>
-          <Text style={[styles.emptyText, { color: colors.subtext }]}>لا توجد حركات مالية للعرض حالياً</Text>
+          {loading ? <ActivityIndicator color={colors.primary} /> : customerTransactions.length === 0 ? <Text style={[styles.emptyText, { color: colors.subtext }]}>لا توجد حركات مالية للعرض حالياً</Text> : customerTransactions.map((entry) => {
+            const positive = entry.amount > 0;
+            const labels: Record<string, string> = { recharge: 'شحن بطاقة', agent_recharge: 'شحن من وكيل فنّيك', invoice_payment: 'دفع فاتورة', refund: 'استرداد', admin_adjustment: 'تسوية إدارية' };
+            return <View key={entry.id} style={[styles.ledgerCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}><View style={[styles.ledgerIcon, { backgroundColor: positive ? '#dcfce7' : '#fee2e2' }]}><Text style={[styles.ledgerIconText, { color: positive ? '#16a34a' : '#ef4444' }]}>{positive ? '+' : '−'}</Text></View><View style={{ flex: 1 }}><Text style={[styles.ledgerType, { color: colors.text }]}>{labels[entry.type] || entry.type}</Text><Text style={[styles.ledgerDate, { color: colors.subtext }]}>{formatDateTime(entry.created_at)}</Text><Text style={[styles.ledgerDesc, { color: colors.subtext }]} numberOfLines={1}>{entry.description}</Text></View><View style={{ alignItems: 'flex-end' }}><Text style={[styles.ledgerAmount, { color: positive ? '#16a34a' : '#ef4444' }]}>{positive ? '+' : ''}{formatCurrency(Math.abs(entry.amount))}</Text><Text style={[styles.ledgerBalance, { color: colors.subtext }]}>{formatCurrency(entry.balance_after)}</Text></View></View>;
+          })}
         </ScrollView>
+        <Modal visible={showTopup} animationType="slide" transparent onRequestClose={handleCloseTopup}>
+          <View style={styles.modalOverlay}><View style={[styles.modalContent, { backgroundColor: colors.cardBg }]}>
+            <View style={styles.modalHeader}><Text style={[styles.modalTitle, { color: colors.text }]}>طلب شحن المحفظة</Text><AppButton onPress={handleCloseTopup} variant="ghost"><Text style={[styles.modalClose, { color: colors.subtext }]}>إغلاق</Text></AppButton></View>
+            <Text style={[styles.modalLabel, { color: colors.text }]}>اختر شركة الاتصالات</Text>
+            <View style={styles.companyRow}>{(['libyana', 'al_madar'] as RechargeCompany[]).map((item) => <AppButton key={item} style={[styles.companyBtn, { borderColor: selectedCompany === item ? colors.primary : colors.border }, selectedCompany === item && { backgroundColor: colors.primary }]} onPress={() => setSelectedCompany(item)} variant="outline"><Smartphone color={selectedCompany === item ? '#fff' : colors.primary} size={19} /><Text style={[styles.companyBtnText, { color: selectedCompany === item ? '#fff' : colors.text }]}>{companyLabel(item)}</Text></AppButton>)}</View>
+            <Text style={[styles.modalLabel, { color: colors.text }]}>قيمة البطاقة</Text>
+            <View style={styles.valuesRow}>{VOUCHER_VALUES.map((value) => <AppButton key={value} style={[styles.valueBtn, { borderColor: selectedValue === value ? colors.primary : colors.border }, selectedValue === value && { backgroundColor: colors.primary }]} onPress={handleSelectVoucherValue(value)} variant="outline"><Text style={[styles.valueBtnText, { color: selectedValue === value ? '#fff' : colors.text }]}>{value} {CURRENCY}</Text></AppButton>)}</View>
+            <TextInput value={voucherCode} onChangeText={setVoucherCode} placeholder="كود بطاقة التعبئة" placeholderTextColor={colors.subtext} keyboardType="number-pad" style={[styles.codeInput, { backgroundColor: colors.bg, color: colors.text, borderColor: colors.border }]} />
+            <Text style={[styles.modalNote, { color: colors.subtext }]}>يُضاف الرصيد بعد مراجعة واعتماد طلب الشحن من الإدارة.</Text>
+            <AppButton style={[styles.submitBtn, { backgroundColor: colors.primary }, submitting && styles.submitBtnDisabled]} onPress={submitTopup} disabled={submitting}>{submitting ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.submitBtnText}>إرسال طلب الشحن</Text>}</AppButton>
+          </View></View>
+        </Modal>
       </View>
     );
   }
