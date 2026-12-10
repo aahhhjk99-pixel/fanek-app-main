@@ -32,6 +32,13 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    const webhookSecret = Deno.env.get("WEBHOOK_SECRET");
+    if (!webhookSecret || req.headers.get("x-webhook-secret") !== webhookSecret) {
+      return new Response(JSON.stringify({ error: "unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!supabaseUrl || !serviceRoleKey) throw new Error("إعدادات Supabase السرية غير مكتملة");

@@ -6,12 +6,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 serve(async (req) => {
   try {
     const secret = Deno.env.get("WEBHOOK_SECRET");
-    if (secret) {
-      const got = req.headers.get("x-webhook-secret");
-      if (got !== secret) {
-        return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
-      }
-    }
+    const got = req.headers.get("x-webhook-secret");
+    if (!secret || got !== secret) return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
     const payload = await req.json();
     // متوقع من Database Webhook: record = صف notifications
     const record = payload.record || payload;

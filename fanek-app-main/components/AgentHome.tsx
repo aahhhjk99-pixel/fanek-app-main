@@ -60,7 +60,7 @@ export default function AgentHome() {
     const amount = Number(amounts[technician.id]);
     if (!Number.isFinite(amount) || amount <= 0) return Alert.alert('قيمة غير صحيحة', 'أدخل مبلغًا موجبًا.');
     if (balance != null && amount > balance) return Alert.alert('الرصيد غير كافٍ', 'لا يمكن شحن الفني بأكثر من رصيد الوكيل.');
-    const requestKey = rechargeRequestIds.current[technician.id] || `agent-${technician.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const requestKey = rechargeRequestIds.current[technician.id] || createRequestId();
     rechargeRequestIds.current[technician.id] = requestKey;
     const { error } = await supabase.rpc('agent_recharge_technician', { p_technician_id: technician.id, p_amount: amount, p_request_id: requestKey, p_note: `شحن للفني ${technician.full_name || technician.employee_code || technician.id}` });
     if (error) return Alert.alert('تعذر تنفيذ الشحن', error.message);
