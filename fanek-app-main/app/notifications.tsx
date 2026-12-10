@@ -37,10 +37,13 @@ export default function NotificationsScreen() {
       setLoading(false);
       return;
     }
+    const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
+    const targetType = profile?.role === 'technician' ? 'technicians' : profile?.role === 'customer' ? 'customers' : null;
+    const audienceFilter = targetType ? `recipient_id.eq.${user.id},and(recipient_id.is.null,target_type.eq.${targetType})` : `recipient_id.eq.${user.id}`;
     const { data } = await supabase
       .from('notifications')
       .select('id,title,body,created_at,read_at,type')
-      .eq('recipient_id', user.id)
+      .or(audienceFilter)
       .order('created_at', { ascending: false })
       .limit(100);
     setRows((data as NotificationRow[]) || []);

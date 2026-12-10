@@ -10,7 +10,7 @@ export default function NotificationBell() {
   const { colors } = useTheme();
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const refreshUnread = useCallback(async (userId: string, mounted: () => boolean) => {
+  const refreshUnread = useCallback(async (userId: string, _targetType: string | null, mounted: () => boolean) => {
     const { count } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('recipient_id', userId).is('read_at', null);
     if (mounted()) setUnreadCount(count ?? 0);
   }, []);
@@ -21,12 +21,14 @@ export default function NotificationBell() {
     const setup = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!active || !user) return;
+      const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
+      const targetType = profile?.role === 'technician' ? 'technicians' : profile?.role === 'customer' ? 'customers' : null;
       const isMounted = () => active;
-      await refreshUnread(user.id, isMounted);
+      await refreshUnread(user.id, targetType, isMounted);
       if (!active) return;
       channel = supabase.channel(`notifications-bell-${user.id}`)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${user.id}` }, () => { void refreshUnread(user.id, isMounted); })
-        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${user.id}` }, () => { void refreshUnread(user.id, isMounted); })
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, () => { void refreshUnread(user.id, targetType, isMounted); })
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications' }, () => { void refreshUnread(user.id, targetType, isMounted); })
         .subscribe();
     };
     void setup();
