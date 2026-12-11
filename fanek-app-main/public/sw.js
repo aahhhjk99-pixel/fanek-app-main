@@ -20,7 +20,10 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
   const orderId = data.orderId || data.order_id;
-  const target = orderId ? `/order/${encodeURIComponent(orderId)}` : '/notifications';
+  const basePath = self.location.pathname.replace(/\/sw\.js$/, '');
+  const target = orderId
+    ? `${basePath}/order/${encodeURIComponent(orderId)}`
+    : `${basePath}/notifications`;
   const absoluteUrl = new URL(target, self.location.origin).href;
   event.waitUntil((async () => {
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });

@@ -6,6 +6,11 @@ export const WEB_PUSH_VAPID_PUBLIC_KEY =
   process.env.EXPO_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY ||
   'BE56lgbrU8Hqjw3WtXny0PNDTkMhMAfCiC0oyiBhGtWYl5c5XS9I3tEmI4vkvUul6ihk9ulKfP0JYf-PTU0I8QY';
 
+function getWebBasePath(): string {
+  if (typeof window === 'undefined') return '';
+  return window.location.pathname.startsWith('/fanek-app-main') ? '/fanek-app-main' : '';
+}
+
 export function isWebPushSupported(): boolean {
   return Platform.OS === 'web' && typeof window !== 'undefined' &&
     'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -23,7 +28,8 @@ function urlBase64ToUint8Array(value: string): Uint8Array {
 export async function registerWebServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!isWebPushSupported()) return null;
   try {
-    return await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    const basePath = getWebBasePath();
+    return await navigator.serviceWorker.register(`${basePath}/sw.js`, { scope: `${basePath}/` });
   } catch (error) {
     console.warn('Web Push: تعذر تسجيل Service Worker', error);
     return null;
