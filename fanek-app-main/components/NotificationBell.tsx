@@ -33,13 +33,18 @@ export default function NotificationBell() {
       const isMounted = () => active;
       await refreshUnread(user.id, targetType, isMounted);
       if (!active) return;
+      const pollTimer = setInterval(() => {
+        void refreshUnread(user.id, targetType, isMounted);
+      }, 3000);
       channel = supabase.channel(`notifications-bell-${user.id}`)
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, () => { void refreshUnread(user.id, targetType, isMounted); })
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications' }, () => { void refreshUnread(user.id, targetType, isMounted); })
         .subscribe();
+      return () => clearInterval(pollTimer);
     };
-    void setup();
-    return () => { active = false; if (channel) void supabase.removeChannel(channel); };
+    let stopPolling: (() => void) | undefined;
+    void setup().then((cleanup) => { stopPolling = cleanup; });
+    return () => { active = false; stopPolling?.(); if (channel) void supabase.removeChannel(channel); };
   }, [refreshUnread]);
 
   useFocusEffect(

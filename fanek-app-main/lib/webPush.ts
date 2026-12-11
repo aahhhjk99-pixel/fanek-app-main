@@ -29,7 +29,12 @@ export async function registerWebServiceWorker(): Promise<ServiceWorkerRegistrat
   if (!isWebPushSupported()) return null;
   try {
     const basePath = getWebBasePath();
-    return await navigator.serviceWorker.register(`${basePath}/sw.js`, { scope: `${basePath}/` });
+    const registration = await navigator.serviceWorker.register(`${basePath}/sw.js`, {
+      scope: `${basePath}/`,
+      updateViaCache: 'none',
+    });
+    await registration.update();
+    return registration;
   } catch (error) {
     console.warn('Web Push: تعذر تسجيل Service Worker', error);
     return null;
