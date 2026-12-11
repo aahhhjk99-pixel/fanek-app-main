@@ -1,12 +1,18 @@
 /* FANEK Web Push Service Worker */
 self.addEventListener('push', (event) => {
   let payload = {};
-  try { payload = event.data ? event.data.json() : {}; } catch (_) {}
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (_) {
+    payload = event.data ? { body: event.data.text() } : {};
+  }
+  if (!payload || typeof payload !== 'object') payload = {};
+  const scopeUrl = new URL(self.registration.scope);
   const title = payload.title || 'فنّيك';
   const options = {
     body: payload.body || 'لديك إشعار جديد',
-    icon: '/assets/images/icon.png',
-    badge: '/assets/images/favicon.png',
+    icon: new URL('assets/images/icon.png', scopeUrl).href,
+    badge: new URL('assets/images/favicon.png', scopeUrl).href,
     dir: 'rtl',
     lang: 'ar',
     tag: payload.notificationId || 'fanek-notification',
@@ -27,11 +33,17 @@ self.addEventListener('notificationclick', (event) => {
   const absoluteUrl = new URL(target, self.location.origin).href;
   event.waitUntil((async () => {
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of clients) {
-      if ('focus' in client) {
-        await client.focus();
-        if ('navigate' in client) await client.navigate(absoluteUrl);
-        return;
+    const basePath = new URL(self.registration.scope).pathname;
+    const appClient = clients.find((client) => client.url.startsWith(new URL(basePath, self.location.origin).href));
+    if (appClient && 'focus' in appClient) {
+      await appClient.focus();
+      if ('navigate' in appClient) {
+        try {
+          await appClient.navigate(absoluteUrl);
+          return;
+        } catch (_) {
+          // Open a fresh app window below if the existing client cannot navigate.
+        }
       }
     }
     if (self.clients.openWindow) await self.clients.openWindow(absoluteUrl);
