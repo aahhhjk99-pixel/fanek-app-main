@@ -8,19 +8,23 @@ self.addEventListener('push', (event) => {
   }
   if (!payload || typeof payload !== 'object') payload = {};
   const scopeUrl = new URL(self.registration.scope);
-  const title = payload.title || 'فنّيك';
+  const title = payload.title || 'إشعار جديد من فنيك';
+  const notificationId = payload.notificationId || `fanek-${Date.now()}`;
+  const notificationData = payload.data && typeof payload.data === 'object' ? payload.data : {};
   const options = {
     body: payload.body || 'لديك إشعار جديد',
     icon: new URL('assets/images/icon.png', scopeUrl).href,
     badge: new URL('assets/images/favicon.png', scopeUrl).href,
     dir: 'rtl',
     lang: 'ar',
-    tag: payload.notificationId || 'fanek-notification',
+    tag: notificationId,
     renotify: true,
     silent: false,
     vibrate: [200, 100, 200],
-    requireInteraction: false,
-    data: payload.data || {},
+    requireInteraction: true,
+    timestamp: Date.now(),
+    data: { ...notificationData, notificationId },
+    actions: [{ action: 'open', title: 'فتح الإشعار' }],
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
