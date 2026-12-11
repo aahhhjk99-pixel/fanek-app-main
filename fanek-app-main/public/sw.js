@@ -17,6 +17,9 @@ self.addEventListener('push', (event) => {
     lang: 'ar',
     tag: payload.notificationId || 'fanek-notification',
     renotify: true,
+    silent: false,
+    vibrate: [200, 100, 200],
+    requireInteraction: false,
     data: payload.data || {},
   };
   event.waitUntil(self.registration.showNotification(title, options));

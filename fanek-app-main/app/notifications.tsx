@@ -47,11 +47,13 @@ export default function NotificationsScreen() {
       .order('created_at', { ascending: false })
       .limit(100);
     setRows((data as NotificationRow[]) || []);
+    const readAt = new Date().toISOString();
     await supabase
       .from('notifications')
-      .update({ read_at: new Date().toISOString() })
-      .eq('recipient_id', user.id)
+      .update({ read_at: readAt })
+      .or(audienceFilter)
       .is('read_at', null);
+    setRows((current) => current.map((row) => ({ ...row, read_at: row.read_at || readAt })));
     setLoading(false);
   }, []);
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Bell } from 'lucide-react-native';
 import { Text, View, StyleSheet } from 'react-native';
 import { AppButton } from '@/components/AppButton';
@@ -10,8 +10,15 @@ export default function NotificationBell() {
   const { colors } = useTheme();
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const refreshUnread = useCallback(async (userId: string, _targetType: string | null, mounted: () => boolean) => {
-    const { count } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('recipient_id', userId).is('read_at', null);
+  const refreshUnread = useCallback(async (userId: string, targetType: string | null, mounted: () => boolean) => {
+    const audienceFilter = targetType
+      ? `recipient_id.eq.${userId},and(recipient_id.is.null,target_type.eq.${targetType})`
+      : `recipient_id.eq.${userId}`;
+    const { count } = await supabase
+      .from('notifications')
+      .select('id', { count: 'exact', head: true })
+      .or(audienceFilter)
+      .is('read_at', null);
     if (mounted()) setUnreadCount(count ?? 0);
   }, []);
 
@@ -34,6 +41,21 @@ export default function NotificationBell() {
     void setup();
     return () => { active = false; if (channel) void supabase.removeChannel(channel); };
   }, [refreshUnread]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      const loadUnread = async () => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!active || !user) return;
+        const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
+        const targetType = profile?.role === 'technician' ? 'technicians' : profile?.role === 'customer' ? 'customers' : null;
+        await refreshUnread(user.id, targetType, () => active);
+      };
+      void loadUnread();
+      return () => { active = false; };
+    }, [refreshUnread]),
+  );
 
   const label =
     unreadCount > 0
