@@ -9,7 +9,7 @@ import {
 import { AppButton } from '@/components/AppButton';
 import {
   User, Phone, MapPin, LogOut, ChevronLeft, Shield, Wallet,
-  FileText, Settings, Moon, Sun, Trash2,
+  FileText, Settings, Moon, Sun, Trash2, Bell,
 } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
@@ -17,14 +17,22 @@ import { supabase } from '@/lib/supabase';
 import { formatDate } from '@/lib/format';
 import { BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
 import { reportNativeScroll } from '@/lib/tab-bar-scroll';
+import { disableWebPush, enableWebPush, hasWebPushSubscription, isWebPushSupported } from '@/lib/webPush';
 
 export default function ProfileScreen() {
   const { profile, signOut, refreshProfile, deleteAccount } = useAuth();
   const { colors, mode, toggle } = useTheme();
   const [hapticsOn, setHapticsOn] = useState(true);
+  const [webPushOn, setWebPushOn] = useState(false);
+  const [webPushBusy, setWebPushBusy] = useState(false);
   useEffect(() => {
     setHapticsOn(isHapticsEnabled());
   }, []);
+  useEffect(() => {
+    if (Platform.OS === 'web' && profile?.id) {
+      hasWebPushSubscription().then(setWebPushOn).catch(() => setWebPushOn(false));
+    }
+  }, [profile?.id]);
   const { show } = useToast();
   const [editing, setEditing] = useState(false);
   const [fullName, setFullName] = useState(profile?.full_name || '');
@@ -249,10 +257,40 @@ export default function ProfileScreen() {
           <Text style={[styles.menuText, { color: colors.text }]}>
             {mode === 'light' ? 'الوضع الداكن' : 'الوضع الفاتح'}
           </Text>
-          <View style={[styles.toggleIndicator, { backgroundColor: mode === 'dark' ? colors.primary : colors.inputBg }]}>
+          <View style={[styles.toggleIndicator, { backgroundColor: mode === 'dark' ? colors.primary : colors.inputBg }] }>
             <View style={[styles.toggleDot, { alignSelf: mode === 'dark' ? 'flex-end' : 'flex-start', backgroundColor: colors.cardBg }]} />
           </View>
         </AppButton>
+
+        {Platform.OS === 'web' && isWebPushSupported() && (
+          <AppButton
+            style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+            disabled={webPushBusy}
+            onPress={async () => {
+              setWebPushBusy(true);
+              try {
+                if (webPushOn) {
+                  const result = await disableWebPush(profile.id);
+                  if (!result.ok) show('تعذر إيقاف إشعارات المتصفح', 'error');
+                  else { setWebPushOn(false); show('تم إيقاف إشعارات المتصفح', 'success'); }
+                } else {
+                  const result = await enableWebPush(profile.id);
+                  if (!result.ok) {
+                    show(result.reason === 'denied' ? 'تم رفض إذن الإشعارات من المتصفح' : 'تعذر تفعيل إشعارات المتصفح', 'error');
+                  } else { setWebPushOn(true); show('تم تفعيل إشعارات المتصفح', 'success'); }
+                }
+              } finally { setWebPushBusy(false); }
+            }}
+          >
+            <Bell color={webPushOn ? colors.success : colors.primary} size={22} />
+            <Text style={[styles.menuText, { color: colors.text }]}>
+              {webPushBusy ? 'جاري التحديث...' : webPushOn ? 'إيقاف إشعارات المتصفح' : 'تفعيل إشعارات المتصفح'}
+            </Text>
+            <View style={[styles.toggleIndicator, { backgroundColor: webPushOn ? colors.success : colors.inputBg }]}>
+              <View style={[styles.toggleDot, { alignSelf: webPushOn ? 'flex-end' : 'flex-start', backgroundColor: colors.cardBg }]} />
+            </View>
+          </AppButton>
+        )}
 
         {profile.role === 'technician' && (
           <AppButton style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => router.push('/wallet' as any)}>

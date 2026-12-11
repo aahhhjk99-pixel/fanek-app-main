@@ -18,6 +18,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import { supabase } from '@/lib/supabase';
 import { registerForPushNotificationsAsync } from '@/lib/notifications';
+import { registerWebServiceWorker } from '@/lib/webPush';
 
 // تفعيل اتجاه اللغة العربية
 try {
@@ -53,23 +54,10 @@ export default function RootLayout() {
     }
   }, [fontsLoaded, fontError]);
 
-  // تهيئة إشعارات OneSignal للمتصفح والويب تلقائياً
+  // تسجيل Service Worker فقط؛ طلب إذن الإشعارات يتم من زر واضح داخل الحساب.
   useEffect(() => {
     if (Platform.OS === 'web') {
-      (window as any).OneSignalDeferred = (window as any).OneSignalDeferred || [];
-      (window as any).OneSignalDeferred.push(async function(OneSignal: any) {
-        await OneSignal.init({
-          appId: "5290c04a-cf2c-4fd1-9ab5-d3c819acb8eb",
-        });
-      });
-
-      if (!document.getElementById('onesignal-sdk')) {
-        const script = document.createElement('script');
-        script.id = 'onesignal-sdk';
-        script.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
-        script.async = true;
-        document.head.appendChild(script);
-      }
+      registerWebServiceWorker().catch(() => {});
     }
   }, []);
 
@@ -117,12 +105,12 @@ export default function RootLayout() {
     const setupNotifications = async () => {
       try {
         const { data } = await supabase.auth.getUser();
-        if (data?.user?.id) {
+        if (data?.user?.id && Platform.OS !== 'web') {
           await registerForPushNotificationsAsync(data.user.id);
         }
 
         const authListener = supabase.auth.onAuthStateChange((_event, session) => {
-          if (session?.user?.id) {
+          if (session?.user?.id && Platform.OS !== 'web') {
             registerForPushNotificationsAsync(session.user.id).catch(() => {});
           }
         });

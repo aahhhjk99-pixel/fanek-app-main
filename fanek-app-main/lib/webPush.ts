@@ -1,0 +1,88 @@
+import { Platform } from 'react-native';
+import { supabase } from '@/lib/supabase';
+
+// Public key only. The VAPID private key is never shipped to the client.
+export const WEB_PUSH_VAPID_PUBLIC_KEY =
+  process.env.EXPO_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY ||
+  'BE56lgbrU8Hqjw3WtXny0PNDTkMhMAfCiC0oyiBhGtWYl5c5XS9I3tEmI4vkvUul6ihk9ulKfP0JYf-PTU0I8QY';
+
+export function isWebPushSupported(): boolean {
+  return Platform.OS === 'web' && typeof window !== 'undefined' &&
+    'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+
+function urlBase64ToUint8Array(value: string): Uint8Array {
+  const padding = '='.repeat((4 - (value.length % 4)) % 4);
+  const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = window.atob(base64);
+  const bytes = new Uint8Array(raw.length);
+  for (let index = 0; index < raw.length; index += 1) bytes[index] = raw.charCodeAt(index);
+  return bytes;
+}
+
+export async function registerWebServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  if (!isWebPushSupported()) return null;
+  try {
+    return await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+  } catch (error) {
+    console.warn('Web Push: تعذر تسجيل Service Worker', error);
+    return null;
+  }
+}
+
+export async function getWebPushSubscription(): Promise<PushSubscription | null> {
+  if (!isWebPushSupported()) return null;
+  const registration = await registerWebServiceWorker();
+  return registration?.pushManager.getSubscription() ?? null;
+}
+
+export async function enableWebPush(userId: string): Promise<{ ok: boolean; reason?: string }> {
+  if (!userId) return { ok: false, reason: 'missing_user' };
+  if (!isWebPushSupported()) return { ok: false, reason: 'unsupported' };
+  if (!WEB_PUSH_VAPID_PUBLIC_KEY) return { ok: false, reason: 'missing_public_key' };
+
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') return { ok: false, reason: permission };
+
+  const registration = await registerWebServiceWorker();
+  if (!registration) return { ok: false, reason: 'service_worker' };
+
+  const applicationServerKey = urlBase64ToUint8Array(WEB_PUSH_VAPID_PUBLIC_KEY);
+  const subscription = await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: applicationServerKey.buffer as ArrayBuffer,
+  });
+  const json = subscription.toJSON();
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) {
+    return { ok: false, reason: 'invalid_subscription' };
+  }
+
+  const { error } = await supabase.from('web_push_subscriptions').upsert({
+    user_id: userId,
+    endpoint: json.endpoint,
+    p256dh: json.keys.p256dh,
+    auth: json.keys.auth,
+    user_agent: navigator.userAgent,
+  }, { onConflict: 'user_id,endpoint' });
+  if (error) {
+    console.error('Web Push: فشل حفظ الاشتراك', error.message);
+    return { ok: false, reason: 'database' };
+  }
+  return { ok: true };
+}
+
+export async function disableWebPush(userId: string): Promise<{ ok: boolean; reason?: string }> {
+  if (!userId || !isWebPushSupported()) return { ok: false, reason: 'unsupported' };
+  const subscription = await getWebPushSubscription();
+  if (!subscription) return { ok: true };
+  const endpoint = subscription.endpoint;
+  const { error } = await supabase.from('web_push_subscriptions')
+    .delete().eq('user_id', userId).eq('endpoint', endpoint);
+  if (error) return { ok: false, reason: 'database' };
+  await subscription.unsubscribe();
+  return { ok: true };
+}
+
+export async function hasWebPushSubscription(): Promise<boolean> {
+  return Boolean(await getWebPushSubscription());
+}
