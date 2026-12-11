@@ -1,0 +1,36 @@
+{
+  "name": "FANEK | فنيك",
+  "short_name": "FANEK",
+  "description": "منصة فنيك للخدمات الفنية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/fanek-app-main/",
+  "scope": "/fanek-app-main/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "portrait",
+  "theme_color": "#0A0E17",
+  "background_color": "#0A0E17",
+  "icons": [
+    {
+      "src": "/fanek-app-main/assets/images/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/fanek-app-main/assets/images/favicon.png",
+      "sizes": "48x48",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "الإشعارات",
+      "short_name": "الإشعارات",
+      "url": "/fanek-app-main/notifications",
+      "icons": [{ "src": "/fanek-app-main/assets/images/favicon.png", "sizes": "48x48", "type": "image/png" }]
+    }
+  ]
+}

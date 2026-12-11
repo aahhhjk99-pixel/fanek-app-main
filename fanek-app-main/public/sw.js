@@ -34,7 +34,12 @@ self.addEventListener('push', (event) => {
     data: { ...notificationData, notificationId },
     actions: [{ action: 'open', title: 'فتح الإشعار' }],
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(title, options),
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      clients.forEach((client) => client.postMessage({ type: 'fanek-push', title, body: options.body }));
+    }),
+  ]));
 });
 
 self.addEventListener('notificationclick', (event) => {

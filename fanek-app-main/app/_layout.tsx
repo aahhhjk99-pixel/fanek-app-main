@@ -62,6 +62,20 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+    const basePath = window.location.pathname.startsWith('/fanek-app-main') ? '/fanek-app-main' : '';
+    const audio = new Audio(`${basePath}/sounds/fanek-notification.wav`);
+    audio.preload = 'auto';
+    const onPushMessage = (event: MessageEvent<{ type?: string }>) => {
+      if (event.data?.type !== 'fanek-push') return;
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+    };
+    navigator.serviceWorker.addEventListener('message', onPushMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onPushMessage);
+  }, []);
+
+  useEffect(() => {
     const routeFromData = (data: Record<string, unknown> | undefined) => {
       const orderId = data?.orderId ?? data?.order_id;
       if (typeof orderId === 'string' && orderId) {
@@ -145,6 +159,11 @@ export default function RootLayout() {
             <Head>
               <link rel="apple-touch-icon" href="./assets/images/icon.png" />
               <link rel="icon" href="./assets/images/favicon.png" />
+              <link rel="manifest" href="/fanek-app-main/manifest.webmanifest" />
+              <meta name="theme-color" content="#0A0E17" />
+              <meta name="mobile-web-app-capable" content="yes" />
+              <meta name="apple-mobile-web-app-capable" content="yes" />
+              <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
             </Head>
           )}
           <Stack screenOptions={{
