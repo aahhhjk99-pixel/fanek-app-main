@@ -71,7 +71,8 @@ export default function NotificationBell() {
     <AppButton
       accessibilityLabel={label}
       onPress={() => router.push('/notifications' as any)}
-      style={styles.button}
+      variant="secondary"
+      style={[styles.button, { backgroundColor: colors.inputBg, borderColor: colors.border }]}
       haptic="light"
     >
       <Bell color={colors.text} size={21} />
@@ -89,7 +90,7 @@ export default function NotificationBell() {
 }
 
 const styles = StyleSheet.create({
-  button: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+  button: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0 },
   badge: { position: 'absolute', top: 0, right: 0, minWidth: 17, height: 17, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   badgeText: { color: '#fff', fontSize: 10, fontFamily: 'Cairo-Bold' },
 });

@@ -149,7 +149,7 @@ export default function LoginScreen() {
       {/* مرجع بصري مستوحى من التصميم المرفق: بطاقة داكنة وشعار متحرك دون نسخ الرسم */}
       <LinearGradient colors={mode === 'dark' ? ['#101B32', '#0A1222', '#070B14'] : ['#E0F2FE', '#F8FAFC', '#FFFFFF']} style={styles.header}>
         <View style={styles.headerTopRow}>
-          <AppButton onPress={() => router.back()} style={styles.backBtn}>
+          <AppButton variant="secondary" onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: colors.inputBg, borderColor: colors.border }]} accessibilityLabel="رجوع">
             <ChevronRight color={colors.primary} size={24} />
           </AppButton>
           <Text style={[styles.headerTitle, { color: colors.text }]}>تسجيل الدخول</Text>
@@ -215,6 +215,7 @@ export default function LoginScreen() {
               secureTextEntry={!passwordVisible}
             />
             <AppButton
+              variant="ghost"
               style={styles.passwordToggle}
               onPress={() => setPasswordVisible((visible) => !visible)}
               accessibilityLabel={passwordVisible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
@@ -285,7 +286,7 @@ const styles = StyleSheet.create({
   },
   headerTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerSpacer: { width: 32 },
-  backBtn: { padding: 4 },
+  backBtn: { width: 44, height: 44, paddingHorizontal: 0, borderRadius: 22 },
   headerTitle: { fontFamily: 'Cairo-Bold', fontSize: 20 },
   headerContent: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 8, paddingTop: 14 },
   headerLogoHalo: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center', borderRadius: 56, backgroundColor: 'rgba(212,175,55,0.12)' },
@@ -363,7 +364,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   passwordInputGroup: { position: 'relative' },
-  passwordToggle: { position: 'absolute', left: 8, top: 7, width: 38, height: 38, padding: 0, zIndex: 2 },
+  passwordToggle: { position: 'absolute', left: 6, top: 6, width: 44, height: 44, paddingHorizontal: 0, borderRadius: 22, zIndex: 2 },
   phoneField: {
     flex: 1,
     fontFamily: 'Cairo-Regular',

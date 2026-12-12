@@ -152,13 +152,21 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider>
-      <View style={{ flex: 1 }}>
-        <View style={{ flex: 1, zIndex: 1 }}>
+      <View style={{ flex: 1, width: '100%', minWidth: 0, overflow: 'hidden' }}>
+        <View style={{ flex: 1, width: '100%', minWidth: 0, zIndex: 1 }}>
       <AuthProvider>
         <ToastProvider>
           <InstallPWA />
           {Platform.OS === 'web' && (
             <Head>
+              <style>{`
+                html, body, #root {
+                  width: 100%; min-width: 0; max-width: 100%;
+                  margin: 0; padding: 0; overflow-x: hidden;
+                }
+                #root { display: flex; flex: 1; }
+                *, *::before, *::after { box-sizing: border-box; }
+              `}</style>
               <link rel="apple-touch-icon" href="/fanek-app-main/icons/apple-touch-icon.png" />
               <link rel="icon" href="/fanek-app-main/icons/favicon.png" />
               <link rel="manifest" href="/fanek-app-main/manifest.webmanifest" />
