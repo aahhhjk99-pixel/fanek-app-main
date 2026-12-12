@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { useTheme } from '@/lib/theme-context';
+import { Space, States, Typography } from '@/lib/design-system';
 
 /** شريط يظهر عند انقطاع الشبكة — بدون مكتبات إلزامية */
 export function OfflineBanner() {
@@ -34,13 +35,27 @@ export function OfflineBanner() {
   if (!offline) return null;
 
   return (
-    <View style={[styles.bar, { backgroundColor: colors.warning }]} accessibilityLiveRegion="polite">
-      <Text style={styles.text}>لا يوجد اتصال بالإنترنت — بعض البيانات قد تكون غير محدّثة</Text>
+    <View
+      style={[styles.bar, { backgroundColor: colors.warning }]}
+      accessibilityLiveRegion="polite"
+      accessibilityRole="alert"
+    >
+      <Text style={styles.text}>
+        {States.offline.title} — {States.offline.description}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { paddingVertical: 8, paddingHorizontal: 12 },
-  text: { color: '#0A0E17', fontFamily: 'Cairo-Medium', fontSize: 12, textAlign: 'center' },
+  bar: {
+    paddingVertical: Space.sm,
+    paddingHorizontal: Space.md,
+  },
+  text: {
+    color: '#0A0E17',
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: Typography.size.sm,
+    textAlign: 'center',
+  },
 });

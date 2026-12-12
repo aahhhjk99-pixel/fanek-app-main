@@ -10,7 +10,7 @@ import {
   TextStyle,
 } from 'react-native';
 import { useTheme } from '@/lib/theme-context';
-import { Radius } from '@/lib/design-system';
+import { ComponentTokens, Radius, Typography } from '@/lib/design-system';
 
 type Props = TextInputProps & {
   containerStyle?: StyleProp<ViewStyle>;
@@ -21,6 +21,7 @@ type Props = TextInputProps & {
 
 /**
  * حقل إدخال موحّد بدون هالة تركيز مزعجة (خصوصاً على الويب).
+ * يستخدم توكنات Design System.
  */
 export const AppInput = forwardRef<TextInput, Props>(function AppInput(
   { containerStyle, inputStyle, leftSlot, rightSlot, onFocus, onBlur, style, ...props },
@@ -37,6 +38,8 @@ export const AppInput = forwardRef<TextInput, Props>(function AppInput(
           backgroundColor: liquidGlass ? 'rgba(28, 38, 59, 0.55)' : colors.inputBg,
           borderColor: focused ? colors.primary : colors.inputBorder,
           borderWidth: focused ? 1.5 : 1,
+          minHeight: ComponentTokens.input.height,
+          borderRadius: ComponentTokens.input.borderRadius,
         },
         containerStyle,
       ]}
@@ -61,7 +64,11 @@ export const AppInput = forwardRef<TextInput, Props>(function AppInput(
         underlineColorAndroid="transparent"
         style={[
           styles.input,
-          { color: colors.text },
+          {
+            color: colors.text,
+            fontFamily: Typography.fontFamily.regular,
+            fontSize: ComponentTokens.input.fontSize,
+          },
           inputStyle,
           style,
           Platform.OS === 'web' ? ({ outlineWidth: 0, outline: 'none' } as any) : null,
@@ -76,15 +83,11 @@ const styles = StyleSheet.create({
   wrap: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    borderRadius: Radius.md,
-    minHeight: 52,
     paddingHorizontal: 12,
     marginBottom: 12,
   },
   input: {
     flex: 1,
-    fontFamily: 'Cairo-Regular',
-    fontSize: 15,
     paddingVertical: 12,
     textAlign: 'right',
     backgroundColor: 'transparent',

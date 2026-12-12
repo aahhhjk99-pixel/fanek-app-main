@@ -8,9 +8,11 @@ import {
   ViewStyle,
   StyleProp,
   PressableProps,
+  Text,
 } from 'react-native';
 import { useTheme } from '@/lib/theme-context';
 import { haptics } from '@/lib/haptics';
+import { ComponentTokens, Typography } from '@/lib/design-system';
 
 export type AppButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
 
@@ -23,6 +25,7 @@ interface AppButtonProps extends Omit<PressableProps, 'onPress' | 'style'> {
   haptic?: 'none' | 'light' | 'medium' | 'success';
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
+  size?: 'md' | 'sm';
 }
 
 function getAccessibleText(children: React.ReactNode): string {
@@ -40,12 +43,12 @@ function getAccessibleText(children: React.ReactNode): string {
 }
 
 /**
- * زر موحّد بدون حدود مزعجة افتراضياً.
+ * زر موحّد — يستخدم توكنات Design System.
  * التحميل يظهر فقط عند تمرير loading={true} من الخارج.
  */
 export function AppButton({
   children,
-  variant = 'ghost',
+  variant = 'primary',
   loading = false,
   disabled = false,
   accessibilityLabel,
@@ -53,6 +56,7 @@ export function AppButton({
   activeOpacity = 0.88,
   haptic = 'light',
   style,
+  size = 'md',
   ...props
 }: AppButtonProps) {
   const { colors } = useTheme();
@@ -96,6 +100,8 @@ export function AppButton({
     },
   };
 
+  const height = size === 'sm' ? ComponentTokens.button.heightSm : ComponentTokens.button.height;
+
   return (
     <Pressable
       {...props}
@@ -107,14 +113,57 @@ export function AppButton({
       accessibilityState={{ disabled: !!(disabled || loading), busy: loading }}
       style={({ pressed }) => [
         styles.base,
+        {
+          minHeight: height,
+          borderRadius: ComponentTokens.button.borderRadius,
+          paddingHorizontal: size === 'sm' ? 14 : 18,
+        },
         variantStyles[variant],
         pressed && !disabled && { opacity: activeOpacity, transform: [{ scale: 0.98 }] },
         (disabled || loading) && styles.disabled,
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={variant === 'outline' || variant === 'ghost' ? colors.primary : '#fff'} /> : children}
+      {loading ? (
+        <ActivityIndicator
+          color={variant === 'outline' || variant === 'ghost' ? colors.primary : '#fff'}
+        />
+      ) : (
+        children
+      )}
     </Pressable>
+  );
+}
+
+/** نص جاهز داخل الزر الأساسي */
+export function AppButtonText({
+  children,
+  variant = 'primary',
+  style,
+}: {
+  children: React.ReactNode;
+  variant?: AppButtonVariant;
+  style?: any;
+}) {
+  const { colors } = useTheme();
+  const color =
+    variant === 'outline' || variant === 'ghost' || variant === 'secondary'
+      ? colors.primary
+      : '#FFFFFF';
+  return (
+    <Text
+      style={[
+        {
+          fontFamily: Typography.fontFamily.bold,
+          fontSize: Typography.size.md,
+          color,
+          textAlign: 'center',
+        },
+        style,
+      ]}
+    >
+      {children}
+    </Text>
   );
 }
 
@@ -122,10 +171,7 @@ const styles = StyleSheet.create({
   base: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  pressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.98 }],
+    flexDirection: 'row',
   },
   disabled: {
     opacity: 0.5,
