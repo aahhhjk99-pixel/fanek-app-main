@@ -84,13 +84,11 @@ export default function NotificationsScreen() {
         {loading ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
         ) : rows.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <Bell color={colors.subtext} size={40} />
-            <Text style={[styles.empty, { color: colors.subtext }]}>PLACEHOLDER_EMPTY حالياً</Text>
-            <Text style={[styles.emptyHint, { color: colors.subtext }]}>
-              ستظهر هنا تنبيهات الطلبات والعروض والرسائل من الإدارة
-            </Text>
-          </View>
+          <EmptyState
+            icon="🔔"
+            title="لا توجد إشعارات حالياً"
+            description="ستظهر هنا تنبيهات الطلبات والعروض والرسائل من الإدارة"
+          />
         ) : (
           rows.map((row) => {
             const unread = !row.read_at;
