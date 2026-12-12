@@ -221,6 +221,11 @@ export default function TechnicianHome() {
                 </View>
               )}
             </View>
+            {!!profile?.specialty && (
+              <Text style={[styles.greeting, { color: colors.subtext, marginTop: 2 }]}>
+                التخصص: {profile.specialty}
+              </Text>
+            )}
           </View>
           <View style={styles.headerRight}>
             <NotificationBell />
