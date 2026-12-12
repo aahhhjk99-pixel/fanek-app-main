@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   body: { padding: Space.lg, paddingBottom: Space.xl },
   emptyBox: { alignItems: 'center', paddingVertical: 60 },
   emptyText: { fontFamily: 'Cairo-Regular', fontSize: 15 },
-  orderCard: { borderRadius: Radius.lg, padding: Space.lg, marginBottom: Space.md, borderWidth: 1 },
+  orderCard: { flexDirection: 'column', borderRadius: Radius.lg, padding: Space.lg, marginBottom: Space.md, borderWidth: 1 },
   orderHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
   orderIconBox: { width: 40, height: 40, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
   orderService: { fontFamily: 'Cairo-SemiBold', fontSize: 15 },

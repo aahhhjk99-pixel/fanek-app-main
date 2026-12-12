@@ -48,7 +48,7 @@ function getAccessibleText(children: React.ReactNode): string {
  */
 export function AppButton({
   children,
-  variant = 'primary',
+  variant = 'ghost',
   loading = false,
   disabled = false,
   accessibilityLabel,

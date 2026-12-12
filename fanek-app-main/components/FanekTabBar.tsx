@@ -46,7 +46,7 @@ export function FanekTabBar({ state, descriptors, navigation }: Props) {
       style={[
         styles.float,
         {
-          paddingBottom: insets.bottom,
+          bottom: Math.max(insets.bottom, 12),
           backgroundColor: 'transparent',
           transform: [{ translateY: translate }],
         },
@@ -90,7 +90,7 @@ export function FanekTabBar({ state, descriptors, navigation }: Props) {
 
 const styles = StyleSheet.create({
   float: {
-    position: 'relative',
+    position: 'absolute',
     left: 0,
     right: 0,
     borderRadius: 0,
@@ -98,9 +98,9 @@ const styles = StyleSheet.create({
     paddingBottom: 0,
   },
   bar: {
-    minHeight: 68,
-    borderRadius: 18,
-    borderWidth: 1,
+    height: 68,
+    borderRadius: 22,
+    borderWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',

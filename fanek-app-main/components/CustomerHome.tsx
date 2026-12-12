@@ -591,7 +591,7 @@ const styles = StyleSheet.create({
   categoryChip: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, marginLeft: 8 },
   categoryText: { fontFamily: 'Cairo-Medium', fontSize: 13 },
   servicesGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 16 },
-  serviceCard: { borderRadius: 16, padding: 14, borderWidth: 1, marginBottom: 12, minHeight: 160, alignItems: 'stretch' },
+  serviceCard: { flexDirection: 'column', borderRadius: 16, padding: 14, borderWidth: 1, marginBottom: 12, minHeight: 160, alignItems: 'stretch' },
   serviceIconBox: { width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginBottom: 10, alignSelf: 'flex-end' },
   serviceName: { fontFamily: 'Cairo-Bold', fontSize: 15, textAlign: 'right', marginTop: 10, marginBottom: 4 },
   servicePrice: { fontFamily: 'Cairo-Regular', fontSize: 12, marginBottom: 8, textAlign: 'right' },
