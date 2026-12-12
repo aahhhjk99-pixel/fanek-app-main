@@ -162,4 +162,4 @@ export const Motion = {
 
 
 /** @deprecated Prefer imports from @/lib/design-system for new code */
-export { Space, Radius, Typography, Shadow, Brand, ComponentTokens, States, Motion, Touch } from '@/lib/design-system';
+export { Space, Radius, Typography, Shadow, Brand, ComponentTokens, States, Touch } from '@/lib/design-system';
