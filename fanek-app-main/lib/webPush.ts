@@ -11,9 +11,12 @@ function getWebBasePath(): string {
   return window.location.pathname.startsWith('/fanek-app-main') ? '/fanek-app-main' : '';
 }
 
+export function isServiceWorkerSupported(): boolean {
+  return Platform.OS === 'web' && typeof window !== 'undefined' && 'serviceWorker' in navigator;
+}
+
 export function isWebPushSupported(): boolean {
-  return Platform.OS === 'web' && typeof window !== 'undefined' &&
-    'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  return isServiceWorkerSupported() && 'PushManager' in window && 'Notification' in window;
 }
 
 function urlBase64ToUint8Array(value: string): Uint8Array {
@@ -26,17 +29,18 @@ function urlBase64ToUint8Array(value: string): Uint8Array {
 }
 
 export async function registerWebServiceWorker(): Promise<ServiceWorkerRegistration | null> {
-  if (!isWebPushSupported()) return null;
+  // تسجيل SW للتثبيت والعمل دون اتصال — لا يشترط دعم Push
+  if (!isServiceWorkerSupported()) return null;
   try {
     const basePath = getWebBasePath();
     const registration = await navigator.serviceWorker.register(`${basePath}/sw.js`, {
-      scope: `${basePath}/`,
+      scope: `${basePath}/` || '/',
       updateViaCache: 'none',
     });
-    await registration.update();
+    await registration.update().catch(() => undefined);
     return registration;
   } catch (error) {
-    console.warn('Web Push: تعذر تسجيل Service Worker', error);
+    console.warn('PWA: تعذر تسجيل Service Worker', error);
     return null;
   }
 }

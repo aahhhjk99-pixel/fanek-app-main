@@ -19,6 +19,7 @@ import * as Notifications from 'expo-notifications';
 import { supabase } from '@/lib/supabase';
 import { registerForPushNotificationsAsync } from '@/lib/notifications';
 import { registerWebServiceWorker } from '@/lib/webPush';
+import { InstallPWA } from '@/components/InstallPWA';
 
 // تفعيل اتجاه اللغة العربية
 try {
@@ -155,10 +156,11 @@ export default function RootLayout() {
         <View style={{ flex: 1, zIndex: 1 }}>
       <AuthProvider>
         <ToastProvider>
+          <InstallPWA />
           {Platform.OS === 'web' && (
             <Head>
-              <link rel="apple-touch-icon" href="./assets/images/icon.png" />
-              <link rel="icon" href="./assets/images/favicon.png" />
+              <link rel="apple-touch-icon" href="/fanek-app-main/icons/apple-touch-icon.png" />
+              <link rel="icon" href="/fanek-app-main/icons/favicon.png" />
               <link rel="manifest" href="/fanek-app-main/manifest.webmanifest" />
               <meta name="theme-color" content="#0A0E17" />
               <meta name="mobile-web-app-capable" content="yes" />

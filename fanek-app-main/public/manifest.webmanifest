@@ -1,36 +1,71 @@
 {
+  "id": "/fanek-app-main/",
   "name": "FANEK | فنيك",
-  "short_name": "FANEK",
-  "description": "منصة فنيك للخدمات الفنية",
+  "short_name": "فنيك",
+  "description": "منصة فنيك للخدمات الفنية المنزلية — اطلب فني، تابع الطلب، وادفع بأمان",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/fanek-app-main/",
+  "start_url": "/fanek-app-main/?source=pwa",
   "scope": "/fanek-app-main/",
   "display": "standalone",
-  "display_override": ["window-controls-overlay", "standalone"],
-  "orientation": "portrait",
+  "display_override": ["standalone", "window-controls-overlay", "minimal-ui"],
+  "orientation": "portrait-primary",
   "theme_color": "#0A0E17",
   "background_color": "#0A0E17",
+  "categories": ["business", "utilities", "lifestyle"],
+  "prefer_related_applications": false,
   "icons": [
     {
-      "src": "/fanek-app-main/assets/images/icon.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/fanek-app-main/assets/images/favicon.png",
-      "sizes": "48x48",
+      "src": "/fanek-app-main/icons/icon-192.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/fanek-app-main/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/fanek-app-main/icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/fanek-app-main/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [
     {
+      "name": "طلباتي",
+      "short_name": "الطلبات",
+      "description": "عرض الطلبات الحالية",
+      "url": "/fanek-app-main/orders?source=pwa",
+      "icons": [{ "src": "/fanek-app-main/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
       "name": "الإشعارات",
-      "short_name": "الإشعارات",
-      "url": "/fanek-app-main/notifications",
-      "icons": [{ "src": "/fanek-app-main/assets/images/favicon.png", "sizes": "48x48", "type": "image/png" }]
+      "short_name": "إشعارات",
+      "description": "فتح مركز الإشعارات",
+      "url": "/fanek-app-main/notifications?source=pwa",
+      "icons": [{ "src": "/fanek-app-main/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "المحفظة",
+      "short_name": "المحفظة",
+      "description": "رصيد وعمليات المحفظة",
+      "url": "/fanek-app-main/wallet?source=pwa",
+      "icons": [{ "src": "/fanek-app-main/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
-  ]
+  ],
+  "screenshots": [],
+  "related_applications": [],
+  "launch_handler": {
+    "client_mode": ["navigate-existing", "auto"]
+  }
 }

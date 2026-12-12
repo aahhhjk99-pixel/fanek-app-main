@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Fanek",
+    "name": "فنيك",
     "slug": "fanek-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/images/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#000000"
+      "backgroundColor": "#0A0E17"
     },
     "ios": {
       "supportsTablet": true
@@ -32,7 +32,15 @@
     "web": {
       "bundler": "metro",
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/favicon.png",
+      "name": "فنيك",
+      "shortName": "فنيك",
+      "lang": "ar",
+      "themeColor": "#0A0E17",
+      "backgroundColor": "#0A0E17",
+      "display": "standalone",
+      "orientation": "portrait",
+      "preferRelatedApplications": false
     },
     "plugins": [
       "expo-router",
