@@ -74,10 +74,11 @@ export const Colors = {
 export const Spacing = {
   xs: 4,
   sm: 8,
-  md: 16,
-  lg: 24,
-  xl: 32,
-  xxl: 48,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  xxl: 32,
+  xxxl: 48,
 };
 
 export const FontSizes = {
@@ -92,17 +93,17 @@ export const FontSizes = {
 };
 
 export const Radii = {
-  xs: 6,
-  sm: 8,
-  md: 12,
+  xs: 8,
+  sm: 12,
+  md: 14,
   lg: 16,
   xl: 20,
-  xxl: 24,
+  xxl: 28,
   card: 16,
-  button: 12,
+  button: 14,
   chip: 999,
   pill: 999,
-  sheet: 24,
+  sheet: 28,
 };
 
 export const Shadows = {
@@ -158,3 +159,7 @@ export const Motion = {
     stiffness: 220,
   },
 };
+
+
+/** @deprecated Prefer imports from @/lib/design-system for new code */
+export { Space, Radius, Typography, Shadow, Brand, ComponentTokens, States, Motion, Touch } from '@/lib/design-system';
