@@ -141,7 +141,7 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.bg }]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={colors.bg} />
@@ -196,7 +196,7 @@ export default function LoginScreen() {
               value={phone}
               onChangeText={setPhone}
               placeholder="091XXXXXXX"
-              placeholderTextColor="#6B7280"
+              placeholderTextColor={colors.subtext}
               keyboardType="phone-pad"
             />
           </View>
@@ -211,7 +211,7 @@ export default function LoginScreen() {
               value={password}
               onChangeText={setPassword}
               placeholder="******"
-              placeholderTextColor="#6B7280"
+              placeholderTextColor={colors.subtext}
               secureTextEntry={!passwordVisible}
             />
             <AppButton
@@ -219,7 +219,7 @@ export default function LoginScreen() {
               onPress={() => setPasswordVisible((visible) => !visible)}
               accessibilityLabel={passwordVisible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
             >
-              {passwordVisible ? <EyeOff color="#94A3B8" size={19} /> : <Eye color="#94A3B8" size={19} />}
+              {passwordVisible ? <EyeOff color={colors.subtext} size={19} /> : <Eye color={colors.subtext} size={19} />}
             </AppButton>
           </View>
 
@@ -234,18 +234,18 @@ export default function LoginScreen() {
           onPress={() => setRememberMe(!rememberMe)}
           activeOpacity={0.7}
         >
-          <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
-            {rememberMe && <Check color="#0B0B0E" size={14} strokeWidth={3} />}
+          <View style={[styles.checkbox, { borderColor: colors.border }, rememberMe && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
+            {rememberMe && <Check color="#fff" size={14} strokeWidth={3} />}
           </View>
             <Text style={[styles.rememberMeText, { color: colors.text }]}>تذكرني دائماً</Text>
         </AppButton>
 
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {error ? <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text> : null}
 
         {/* Submit Button */}
         <Animated.View style={{ opacity: formOpacity, transform: [{ translateY: buttonEntrance }] }}>
         <AppButton
-          style={[styles.loginBtn, loading && styles.loginBtnDisabled]}
+          style={[styles.loginBtn, { backgroundColor: colors.primary }, loading && styles.loginBtnDisabled]}
           onPress={handleLogin}
           disabled={loading}
           activeOpacity={0.8}

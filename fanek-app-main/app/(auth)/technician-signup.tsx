@@ -5,7 +5,6 @@ import {
   Platform, Linking,
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
-import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronRight, Phone, MapPin, Check, MessageCircle } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { CURRENCY, PROMO_TECHNICIAN_BONUS, COMMISSION_RATE, TERMS_TEXT, BRAND_NAME, BRAND_LOGO, SERVICE_CATEGORIES } from '@/lib/constants';
@@ -123,7 +122,7 @@ export default function TechnicianSignupScreen() {
       <View style={[styles.container, { backgroundColor: colors.bg }]}>
         <View style={styles.termsHeader}>
           <AppButton onPress={() => setShowTerms(false)} style={styles.backBtn}>
-            <ChevronRight color="#fff" size={24} />
+            <ChevronRight color={colors.text} size={24} />
           </AppButton>
           <Text style={styles.termsTitle}>الشروط والأحكام</Text>
         </View>
@@ -133,7 +132,7 @@ export default function TechnicianSignupScreen() {
             style={[styles.agreeBtn, agreed && styles.agreeBtnActive]}
             onPress={() => { setAgreed(true); setShowTerms(false); }}
           >
-            <Check color="#000" size={20} />
+            <Check color={colors.text} size={20} />
             <Text style={styles.agreeBtnText}>موافق على الشروط</Text>
           </AppButton>
         </ScrollView>
@@ -144,21 +143,21 @@ export default function TechnicianSignupScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       {/* التدرج الذهبي مع البرونزي النحاسي للفني */}
-      <LinearGradient colors={['#D4AF37', '#B45309']} style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
         <AppButton onPress={() => router.back()} style={styles.backBtn}>
-          <ChevronRight color="#000" size={24} />
+          <ChevronRight color={colors.text} size={24} />
         </AppButton>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Image source={require('../../assets/images/icon.png')} style={{ width: 28, height: 28 }} resizeMode="contain" />
-          <Text style={styles.headerTitle}>{BRAND_NAME} {BRAND_LOGO}</Text>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>{BRAND_NAME} {BRAND_LOGO}</Text>
         </View>
-      </LinearGradient>
+      </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Text style={[styles.pageTitle, { color: colors.text }]}>تسجيل فني جديد</Text>
         
-        <View style={[styles.promoCard, { backgroundColor: colors.promoBg, borderColor: '#D4AF37' }]}>
-          <Text style={[styles.promoTitle, { color: '#D4AF37' }]}>عرض الانطلاق للفنيين!</Text>
+        <View style={[styles.promoCard, { backgroundColor: colors.promoBg, borderColor: colors.accent }]}>
+          <Text style={[styles.promoTitle, { color: colors.accent }]}>عرض الانطلاق للفنيين!</Text>
           <Text style={[styles.promoDesc, { color: colors.promoText }]}>
             {PROMO_TECHNICIAN_BONUS} {CURRENCY} رصيد مجاني عند التوثيق • عمولة المنصة {COMMISSION_RATE}%
           </Text>
@@ -214,11 +213,11 @@ export default function TechnicianSignupScreen() {
                 style={[
                   styles.categoryChip,
                   { backgroundColor: colors.chipBg, borderColor: colors.border },
-                  specialty === cat.id && { backgroundColor: '#D4AF37', borderColor: '#D4AF37' },
+                  specialty === cat.id && { backgroundColor: '#D4AF37', borderColor: colors.accent },
                 ]}
                 onPress={() => setSpecialty(cat.id)}
               >
-                <Text style={[styles.categoryText, { color: colors.chipText }, specialty === cat.id && { color: '#000' }]}>
+                <Text style={[styles.categoryText, { color: colors.chipText }, specialty === cat.id && { color: colors.bg }]}>
                   {cat.name}
                 </Text>
               </AppButton>
@@ -232,16 +231,16 @@ export default function TechnicianSignupScreen() {
             style={[styles.locationBtn, { backgroundColor: colors.cardBg, borderColor: colors.inputBorder }]}
             onPress={getLocation}
           >
-            <MapPin color={lat ? '#D4AF37' : colors.subtext} size={20} />
+            <MapPin color={lat ? colors.accent : colors.subtext} size={20} />
             <Text style={[styles.locationText, { color: colors.text }]} numberOfLines={1}>
               {lat ? address : 'اضغط لتحديد موقعك'}
             </Text>
           </AppButton>
         </View>
 
-        <View style={[styles.whatsappCard, { backgroundColor: colors.cardBg, borderColor: '#D4AF37' }]}>
+        <View style={[styles.whatsappCard, { backgroundColor: colors.cardBg, borderColor: colors.accent }]}>
           <View style={styles.whatsappHeader}>
-            <MessageCircle color="#D4AF37" size={22} />
+            <MessageCircle color={colors.accent} size={22} />
             <Text style={[styles.whatsappTitle, { color: colors.text }]}>إرسال وثائق التوثيق والصور عبر الواتساب</Text>
           </View>
           <Text style={[styles.whatsappDesc, { color: colors.subtext }]}>
@@ -255,14 +254,14 @@ export default function TechnicianSignupScreen() {
               Linking.openURL(`https://wa.me/${formattedPhone}?text=${message}`);
             }}
           >
-            <MessageCircle color="#000" size={18} />
+            <MessageCircle color={colors.text} size={18} />
             <Text style={styles.whatsappBtnText}>إرسال الوثائق عبر الواتساب ({ADMIN_WHATSAPP})</Text>
           </AppButton>
         </View>
 
         <AppButton style={styles.termsRow} onPress={() => setShowTerms(true)}>
-          <View style={[styles.checkbox, agreed && [styles.checkboxActive, { backgroundColor: '#D4AF37', borderColor: '#D4AF37' }]]}>
-            {agreed && <Check color="#000" size={16} />}
+          <View style={[styles.checkbox, agreed && [styles.checkboxActive, { backgroundColor: '#D4AF37', borderColor: colors.accent }]]}>
+            {agreed && <Check color={colors.text} size={16} />}
           </View>
           <Text style={[styles.termsTextSmall, { color: colors.text }]}>
             أوافق على شروط العمل والعمولة ({COMMISSION_RATE}%)
@@ -288,6 +287,10 @@ export default function TechnicianSignupScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingTop: 50,
     paddingBottom: 20,
     paddingHorizontal: 16,

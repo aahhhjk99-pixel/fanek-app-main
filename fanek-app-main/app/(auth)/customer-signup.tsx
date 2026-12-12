@@ -4,16 +4,16 @@ import {
   View, Text, StyleSheet, ScrollView, TextInput, Platform, StatusBar, Image,
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
-import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronRight, Phone, MapPin, Check } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { CURRENCY, PROMO_CUSTOMER_DISCOUNT, TERMS_TEXT, BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
 import { useTheme } from '@/lib/theme-context';
 import * as Location from 'expo-location';
 import { getAuthEmailForPhone, isValidLibyaPhone, normalizeLibyaPhone } from '@/lib/phone';
+import { Radius, Space, Typography } from '@/lib/design-system';
 
 export default function CustomerSignupScreen() {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -68,7 +68,6 @@ export default function CustomerSignupScreen() {
       const normalizedPhone = normalizeLibyaPhone(phone);
       const email = getAuthEmailForPhone(normalizedPhone);
 
-      // 1. إنشاء حساب المصادقة وإمرارية البيانات في metadata
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email,
         password,
@@ -85,8 +84,6 @@ export default function CustomerSignupScreen() {
       }
 
       const user = authData.user;
-
-      // 2. إنشاء الملف الشخصي بـ insert فقط (لا upsert) حتى لا يُمنح العميل صلاحية تحديث حقول حساسة
       const { error: profileError } = await supabase.from('profiles').insert({
         id: user.id,
         full_name: fullName.trim(),
@@ -95,10 +92,9 @@ export default function CustomerSignupScreen() {
         location_lat: lat,
         location_lng: lng,
         location_address: address,
-              });
+      });
 
       if (profileError) throw new Error(profileError.message);
-
       router.replace('/(tabs)');
     } catch (err: any) {
       setError(err.message || 'حدث خطأ أثناء إنشاء الحساب');
@@ -109,22 +105,24 @@ export default function CustomerSignupScreen() {
 
   if (showTerms) {
     return (
-      <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#0B0B0E" />
-        <LinearGradient colors={['#16161A', '#0B0B0E']} style={styles.termsHeader}>
+      <View style={[styles.container, { backgroundColor: colors.bg }]}>
+        <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={colors.headerBg} />
+        <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
           <AppButton onPress={() => setShowTerms(false)} style={styles.backBtn}>
-            <ChevronRight color="#D4AF37" size={24} />
+            <ChevronRight color={colors.text} size={24} />
           </AppButton>
-          <Text style={styles.termsTitle}>الشروط والأحكام</Text>
-        </LinearGradient>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>الشروط والأحكام</Text>
+          <View style={{ width: 32 }} />
+        </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.termsBody} showsVerticalScrollIndicator={false}>
-          <Text style={styles.termsText}>{TERMS_TEXT}</Text>
+          <Text style={[styles.termsText, { color: colors.text }]}>{TERMS_TEXT}</Text>
           <AppButton
-            style={[styles.agreeBtn, agreed && styles.agreeBtnActive]}
+            variant="primary"
+            style={styles.agreeBtn}
             onPress={() => { setAgreed(true); setShowTerms(false); }}
           >
-            <Check color={agreed ? '#0B0B0E' : '#A1A1AA'} size={20} />
-            <Text style={[styles.agreeBtnText, agreed && styles.agreeBtnTextActive]}>موافق على الشروط</Text>
+            <Check color="#fff" size={20} />
+            <Text style={styles.agreeBtnText}>موافق على الشروط</Text>
           </AppButton>
         </ScrollView>
       </View>
@@ -132,96 +130,98 @@ export default function CustomerSignupScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0B0B0E" />
-      <LinearGradient colors={['#16161A', '#0B0B0E']} style={styles.header}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
+      <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={colors.headerBg} />
+      <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
         <AppButton onPress={() => router.back()} style={styles.backBtn}>
-          <ChevronRight color="#D4AF37" size={24} />
+          <ChevronRight color={colors.text} size={24} />
         </AppButton>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Image source={require('../../assets/images/icon.png')} style={{ width: 28, height: 28 }} resizeMode="contain" />
-          <Text style={styles.headerTitle}>{BRAND_NAME} {BRAND_LOGO}</Text>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>{BRAND_NAME} {BRAND_LOGO}</Text>
         </View>
-      </LinearGradient>
+        <View style={{ width: 32 }} />
+      </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <Text style={styles.pageTitle}>تسجيل زبون جديد</Text>
-        <View style={styles.promoCard}>
-          <Text style={styles.promoTitle}>عرض خاص!</Text>
-          <Text style={styles.promoDesc}>
+        <Text style={[styles.pageTitle, { color: colors.text }]}>تسجيل زبون جديد</Text>
+
+        <View style={[styles.promoCard, { backgroundColor: colors.promoBg, borderColor: colors.promoBorder }]}>
+          <Text style={[styles.promoTitle, { color: colors.promoTitle }]}>عرض خاص!</Text>
+          <Text style={[styles.promoDesc, { color: colors.promoText }]}>
             احصل على خصم {PROMO_CUSTOMER_DISCOUNT} {CURRENCY} على أول طلب صيانة
           </Text>
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>الاسم الكامل</Text>
+          <Text style={[styles.label, { color: colors.text }]}>الاسم الكامل</Text>
           <TextInput
-                underlineColorAndroid="transparent"
-            style={styles.input}
+            underlineColorAndroid="transparent"
+            style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }]}
             value={fullName}
             onChangeText={setFullName}
             placeholder="أدخل اسمك الكامل"
-            placeholderTextColor="#6B7280"
+            placeholderTextColor={colors.subtext}
           />
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>رقم الهاتف</Text>
-          <View style={styles.phoneInput}>
-            <Phone color="#D4AF37" size={20} style={{ marginLeft: 8 }} />
+          <Text style={[styles.label, { color: colors.text }]}>رقم الهاتف</Text>
+          <View style={[styles.phoneInput, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder }]}>
+            <Phone color={colors.primary} size={20} style={{ marginLeft: 8 }} />
             <TextInput
-                underlineColorAndroid="transparent"
-              style={styles.phoneField}
+              underlineColorAndroid="transparent"
+              style={[styles.phoneField, { color: colors.text }]}
               value={phone}
               onChangeText={setPhone}
               placeholder="091XXXXXXX"
-              placeholderTextColor="#6B7280"
+              placeholderTextColor={colors.subtext}
               keyboardType="phone-pad"
             />
           </View>
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>كلمة المرور</Text>
+          <Text style={[styles.label, { color: colors.text }]}>كلمة المرور</Text>
           <TextInput
-                underlineColorAndroid="transparent"
-            style={styles.input}
+            underlineColorAndroid="transparent"
+            style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }]}
             value={password}
             onChangeText={setPassword}
             placeholder="6 أحرف على الأقل"
-            placeholderTextColor="#6B7280"
+            placeholderTextColor={colors.subtext}
             secureTextEntry
           />
         </View>
 
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>الموقع الجغرافي</Text>
+          <Text style={[styles.label, { color: colors.text }]}>الموقع الجغرافي</Text>
           <AppButton
-            style={styles.locationBtn}
+            style={[styles.locationBtn, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder }]}
             onPress={getLocation}
           >
-            <MapPin color={lat ? '#D4AF37' : '#A1A1AA'} size={20} />
-            <Text style={styles.locationText} numberOfLines={1}>
+            <MapPin color={lat ? colors.primary : colors.subtext} size={20} />
+            <Text style={[styles.locationText, { color: colors.text }]} numberOfLines={1}>
               {lat ? address : 'اضغط لتحديد موقعك'}
             </Text>
           </AppButton>
         </View>
 
         <AppButton style={styles.termsRow} onPress={() => setShowTerms(true)}>
-          <View style={[styles.checkbox, agreed && styles.checkboxActive]}>
-            {agreed && <Check color="#0B0B0E" size={16} strokeWidth={3} />}
+          <View style={[styles.checkbox, { borderColor: colors.border }, agreed && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
+            {agreed && <Check color="#fff" size={16} strokeWidth={3} />}
           </View>
-          <Text style={styles.termsTextSmall}>
-            أوافق على الشروط والأحكام
-          </Text>
+          <Text style={[styles.termsTextSmall, { color: colors.text }]}>أوافق على الشروط والأحكام</Text>
         </AppButton>
 
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {error ? <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text> : null}
 
         <AppButton
-          style={[styles.signupBtn, loading && styles.signupBtnDisabled]}
+          variant="primary"
+          style={[styles.signupBtn, loading && { opacity: 0.7 }]}
           onPress={handleSignup}
           disabled={loading}
+          loading={loading}
         >
           <Text style={styles.signupBtnText}>
             {loading ? 'جاري الإنشاء...' : 'إنشاء الحساب'}
@@ -233,192 +233,91 @@ export default function CustomerSignupScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B0B0E' },
+  container: { flex: 1 },
   header: {
     paddingTop: 50,
-    paddingBottom: 20,
+    paddingBottom: 16,
     paddingHorizontal: 16,
+    borderBottomWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.25)',
+    justifyContent: 'space-between',
   },
-  backBtn: { padding: 4 },
-  headerTitle: {
-    fontFamily: 'Cairo-Bold',
-    fontSize: 18,
-    color: '#D4AF37',
-  },
+  backBtn: { padding: 4, minWidth: 40 },
+  headerTitle: { fontFamily: Typography.fontFamily.bold, fontSize: 18 },
+  body: { padding: Space.xl, paddingBottom: 40 },
   pageTitle: {
-    fontFamily: 'Cairo-Bold',
-    fontSize: 22,
-    color: '#D4AF37',
-    marginBottom: 16,
-    marginTop: 8,
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: Typography.size.xxl,
+    textAlign: 'right',
+    marginBottom: Space.lg,
   },
-  body: { padding: 24, paddingBottom: 40 },
   promoCard: {
-    backgroundColor: '#16161A',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 24,
     borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.35)',
+    borderRadius: Radius.lg,
+    padding: Space.lg,
+    marginBottom: Space.xl,
   },
-  promoTitle: {
-    fontFamily: 'Cairo-Bold',
-    fontSize: 16,
-    color: '#D4AF37',
-    marginBottom: 4,
-  },
-  promoDesc: {
-    fontFamily: 'Cairo-Regular',
-    fontSize: 14,
-    color: '#E4E4E7',
-  },
-  inputGroup: { marginBottom: 18 },
-  label: {
-    fontFamily: 'Cairo-Medium',
-    fontSize: 14,
-    color: '#E4E4E7',
-    marginBottom: 8,
-  },
+  promoTitle: { fontFamily: Typography.fontFamily.bold, fontSize: 16, textAlign: 'right' },
+  promoDesc: { fontFamily: Typography.fontFamily.regular, fontSize: 13, textAlign: 'right', marginTop: 4, lineHeight: 20 },
+  inputGroup: { marginBottom: Space.lg },
+  label: { fontFamily: Typography.fontFamily.medium, fontSize: 14, marginBottom: 8, textAlign: 'right' },
   input: {
-    borderRadius: 12,
+    borderWidth: 1,
+    borderRadius: Radius.md,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    fontFamily: 'Cairo-Regular',
+    fontFamily: Typography.fontFamily.regular,
     fontSize: 16,
-    backgroundColor: '#16161A',
-    borderColor: 'rgba(212, 175, 55, 0.3)',
-    borderWidth: 1,
-    color: '#FFFFFF',
+    textAlign: 'right',
   },
   phoneInput: {
+    borderWidth: 1,
+    borderRadius: Radius.md,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: '#16161A',
-    borderColor: 'rgba(212, 175, 55, 0.3)',
-    borderWidth: 1,
+    paddingHorizontal: 12,
   },
   phoneField: {
     flex: 1,
-    fontFamily: 'Cairo-Regular',
+    paddingVertical: 14,
+    fontFamily: Typography.fontFamily.regular,
     fontSize: 16,
-    textAlign: 'left',
-    color: '#FFFFFF',
+    textAlign: 'right',
   },
   locationBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: '#16161A',
-    borderColor: 'rgba(212, 175, 55, 0.3)',
     borderWidth: 1,
-    gap: 10,
-  },
-  locationText: {
-    fontFamily: 'Cairo-Regular',
-    fontSize: 15,
-    color: '#E4E4E7',
-    flex: 1,
-  },
-  termsRow: {
+    borderRadius: Radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginBottom: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
   },
+  locationText: { flex: 1, fontFamily: Typography.fontFamily.regular, fontSize: 14, textAlign: 'right' },
+  termsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: Space.lg },
   checkbox: {
     width: 22,
     height: 22,
     borderRadius: 6,
-    borderWidth: 2,
-    borderColor: '#D4AF37',
+    borderWidth: 1.5,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
   },
-  checkboxActive: {
-    backgroundColor: '#D4AF37',
-  },
-  termsTextSmall: {
-    fontFamily: 'Cairo-Regular',
-    fontSize: 14,
-    color: '#E4E4E7',
-  },
-  errorText: {
-    fontFamily: 'Cairo-Regular',
-    fontSize: 14,
-    color: '#EF4444',
-    marginBottom: 16,
-    textAlign: 'center',
-  },
-  signupBtn: {
-    backgroundColor: '#D4AF37',
-    borderRadius: 16,
-    paddingVertical: 16,
-    alignItems: 'center',
-    shadowColor: '#D4AF37',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  signupBtnDisabled: { opacity: 0.6 },
-  signupBtnText: {
-    fontFamily: 'Cairo-Bold',
-    fontSize: 16,
-    color: '#0B0B0E',
-  },
-  termsHeader: {
-    paddingTop: 50,
-    paddingBottom: 20,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.25)',
-  },
-  termsTitle: {
-    fontFamily: 'Cairo-Bold',
-    fontSize: 20,
-    color: '#D4AF37',
-  },
-  termsBody: { padding: 24, paddingBottom: 40 },
-  termsText: {
-    fontFamily: 'Cairo-Regular',
-    fontSize: 15,
-    lineHeight: 26,
-    color: '#E4E4E7',
-  },
+  termsTextSmall: { fontFamily: Typography.fontFamily.regular, fontSize: 14, flex: 1, textAlign: 'right' },
+  errorText: { fontFamily: Typography.fontFamily.medium, fontSize: 13, textAlign: 'center', marginBottom: 12 },
+  signupBtn: { minHeight: 52, borderRadius: Radius.md },
+  signupBtnText: { color: '#fff', fontFamily: Typography.fontFamily.bold, fontSize: 16 },
+  termsBody: { padding: Space.xl, paddingBottom: 40 },
+  termsText: { fontFamily: Typography.fontFamily.regular, fontSize: 14, lineHeight: 24, textAlign: 'right' },
   agreeBtn: {
+    marginTop: Space.xl,
+    minHeight: 52,
+    borderRadius: Radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#27272A',
-    borderRadius: 16,
-    paddingVertical: 16,
-    marginTop: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.3)',
   },
-  agreeBtnActive: {
-    backgroundColor: '#D4AF37',
-  },
-  agreeBtnText: {
-    fontFamily: 'Cairo-Bold',
-    fontSize: 16,
-    color: '#A1A1AA',
-  },
-  agreeBtnTextActive: {
-    color: '#0B0B0E',
-  },
+  agreeBtnText: { color: '#fff', fontFamily: Typography.fontFamily.bold, fontSize: 15 },
 });
