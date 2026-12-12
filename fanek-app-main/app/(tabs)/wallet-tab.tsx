@@ -269,6 +269,13 @@ export default function WalletTabScreen() {
           <Text style={styles.topupBtnText}>شحن الرصيد عبر كارت تعبئة</Text>
         </AppButton>
 
+        <View style={[styles.agentHintCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+          <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 6 }]}>شحن عبر وكيل فنّيك</Text>
+          <Text style={[styles.customerHint, { color: colors.subtext, textAlign: 'right' }]}>
+            من الشاشة الرئيسية للفني أنشئ «رمز شحن للوكيل»، ثم أعطِ الرمز ورقم هاتفك للوكيل ليتم شحن محفظتك فوراً — بنفس نظام شحن الزبون.
+          </Text>
+        </View>
+
         {recharges.length > 0 && (
           <>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>طلبات الشحن</Text>
@@ -459,6 +466,7 @@ const styles = StyleSheet.create({
   statDivider: { width: 1, height: 36, backgroundColor: 'rgba(255,255,255,0.2)' },
   statLabel: { fontFamily: 'Cairo-Regular', fontSize: 12, color: 'rgba(255,255,255,0.8)', marginTop: 4 },
   statValue: { fontFamily: 'Cairo-Bold', fontSize: 15, color: '#ffffff', marginTop: 2 },
+  agentHintCard: { borderWidth: 1, borderRadius: 14, padding: 14, marginTop: 10 },
   topupBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, paddingVertical: 14, marginBottom: 24 },
   topupBtnText: { fontFamily: 'Cairo-Bold', fontSize: 15, color: '#fff' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
