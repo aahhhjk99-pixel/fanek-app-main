@@ -8,7 +8,10 @@ import {
   ClipboardList,
   DollarSign,
   Gift,
+  Image as ImageIcon,
   ListChecks,
+  MinusCircle,
+  Wallet,
   Settings,
   ShieldCheck,
   Store,
@@ -156,8 +159,11 @@ export default function AdminHome() {
         <ActionCard icon={<Users color={colors.accent} size={22} />} title="المستخدمون" hint="حسابات وصلاحيات" colors={colors} onPress={() => go('/admin/users')} />
         <ActionCard icon={<Store color="#B5A4FF" size={22} />} title="الوكلاء" hint={`${stats.agents} حسابات`} colors={colors} onPress={() => go('/admin/agents')} />
         <ActionCard icon={<Tag color="#72D59B" size={22} />} title="العروض" hint="خصومات وحملات" colors={colors} onPress={() => go('/admin/offers')} />
+        <ActionCard icon={<ImageIcon color="#F59E0B" size={22} />} title="البنرات" hint="إعلانات متحركة" colors={colors} onPress={() => go('/admin/banners')} />
         <ActionCard icon={<ListChecks color="#8AB4FF" size={22} />} title="الخدمات" hint="التصنيفات والأسعار" colors={colors} onPress={() => go('/admin/services')} />
         <ActionCard icon={<DollarSign color={colors.accent} size={22} />} title="المالية" hint={formatCurrency(stats.commission)} colors={colors} onPress={() => go('/admin/financials')} />
+        <ActionCard icon={<Wallet color="#22C55E" size={22} />} title="طلبات الشحن" hint="مراجعة الشحن" colors={colors} onPress={() => go('/admin/recharges')} />
+        <ActionCard icon={<MinusCircle color="#EF4444" size={22} />} title="الخصومات" hint="خصم من محافظ الفنيين" colors={colors} onPress={() => go('/admin/deductions')} />
         <ActionCard icon={<Settings color="#A8B2C5" size={22} />} title="الإعدادات" hint="الضمان والمعاينة" colors={colors} onPress={() => go('/admin/support-config')} />
       </View>
 
