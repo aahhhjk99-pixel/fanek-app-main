@@ -71,7 +71,7 @@ export default function TechnicianHome() {
       setActiveOrder(active as Order | null);
 
       const currentBalance = walletData?.balance ?? 0;
-      if (profile.technician_status === 'available' && currentBalance > 0) {
+      if ((profile as any).technician_enabled && profile.technician_status === 'available' && currentBalance > 0) {
         const { data: newOrders, error: ordersError } = await supabase
           .from('orders')
           .select(`*, service:services(*), customer:profiles!orders_customer_id_fkey(*)`)
@@ -93,6 +93,19 @@ export default function TechnicianHome() {
 
   useEffect(() => { loadData(); }, [loadData]);
 
+  useEffect(() => {
+    if (!profile?.id) return;
+    const channel = supabase
+      .channel(`technician-home-${profile.id}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${profile.id}` }, async () => {
+        await refreshProfile();
+        await loadData();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => { loadData(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [profile?.id, refreshProfile, loadData]);
+
   const handleRefresh = async () => {
     setRefreshing(true);
     await loadData();
@@ -100,15 +113,17 @@ export default function TechnicianHome() {
 
   const handleToggleStatus = async () => {
     if (!profile) return;
-    const newStatus = profile.technician_status === 'available' ? 'offline' : 'available';
-    if (isBlocked && newStatus === 'available') {
+    const enabled = Boolean((profile as any).technician_enabled);
+    const newEnabled = !enabled;
+    if (isBlocked && newEnabled) {
       Alert.alert('تنبيه', 'رصيد محفظتك غير كافٍ. لا يمكنك استقبال طلبات جديدة. يرجى شحن محفظتك أولاً.');
       return;
     }
     setStatusUpdating(true);
     try {
-      const { error } = await supabase.from('profiles').update({ technician_status: newStatus }).eq('id', profile.id);
+      const { data, error } = await supabase.rpc('set_technician_availability', { p_enabled: newEnabled });
       if (error) throw error;
+      if (!(data as any)?.success) throw new Error((data as any)?.message || 'تعذر تحديث الحالة');
       await refreshProfile();
     } catch {
       Alert.alert('تعذر تحديث الحالة', 'لم نتمكن من تغيير حالة الاتصال. حاول مرة أخرى.');
@@ -127,21 +142,12 @@ export default function TechnicianHome() {
 
     setAcceptingOrderId(order.id);
     try {
-      // لا نكتب distance_km هنا إن كان خارج الأعمدة المسموحة في RLS
       const { data: rpcRes, error: rpcErr } = await supabase.rpc('accept_order', { p_order_id: order.id });
       let accepted = null as { id: string } | null;
       let error = rpcErr;
       if (!rpcErr && rpcRes && (rpcRes as any).success) {
         accepted = { id: order.id };
         error = null;
-      } else {
-        const res = await supabase.from('orders').update({
-          technician_id: profile.id,
-          status: 'accepted',
-          accepted_at: new Date().toISOString(),
-        }).eq('id', order.id).eq('status', 'new').select('id').maybeSingle();
-        accepted = res.data as any;
-        error = res.error;
       }
 
       if (error) throw error;
@@ -151,10 +157,6 @@ export default function TechnicianHome() {
         return;
       }
 
-      const { error: statusError } = await supabase.from('profiles').update({ technician_status: 'busy' }).eq('id', profile.id);
-      if (statusError) {
-        Alert.alert('تم قبول الطلب', 'تم قبول الطلب، لكن تعذر تحديث حالة اتصالك. افتح الملف الشخصي للتحقق من الحالة.');
-      }
       await refreshProfile();
       await loadData();
       router.push(`/order/${order.id}` as any);
@@ -170,7 +172,7 @@ export default function TechnicianHome() {
     if (activeOrder) router.push(`/order/${activeOrder.id}` as any);
   };
 
-  const isAvailable = profile?.technician_status === 'available';
+  const isAvailable = Boolean((profile as any)?.technician_enabled) && profile?.technician_status === 'available';
 
   const requestAgentCode = async () => {
     if (!profile?.id) return;

@@ -118,7 +118,7 @@ export default function CreateRequestScreen() {
       });
 
       if (!rpcError && rpcResult && (rpcResult as any).success && (rpcResult as any).order_id) {
-        show('تم العثور على فني وتثبيت الطلب بنجاح!', 'success');
+        show('تم إرسال الطلب للفنيين القريبين بنجاح!', 'success');
         router.replace(`/order/${(rpcResult as any).order_id}` as any);
         return;
       }
@@ -142,64 +142,9 @@ export default function CreateRequestScreen() {
         return;
       }
 
-      // مسار احتياطي إن لم تُنشر create_order بعد
-      setSearchStatusText('جارٍ التحقق من الطلبات النشطة...');
-      const { data: activeOrders, error: activeErr } = await supabase
-        .from('orders')
-        .select('id, status')
-        .eq('customer_id', profile.id)
-        .not('status', 'in', '("completed","cancelled")');
-      if (activeErr) throw activeErr;
-      if (activeOrders && activeOrders.length > 0) {
-        show('لديك طلب نشط بالفعل، سيتم توجيهك إليه', 'error');
-        router.replace(`/order/${activeOrders[0].id}` as any);
-        return;
-      }
-
-      setSearchStatusText('جارٍ البحث عن أقرب فني مؤهل...');
-      const { data: nearestTech, error: techErr } = await supabase.rpc('find_nearest_technician', {
-        p_service_id: service.id,
-        p_customer_lat: customerLat,
-        p_customer_lng: customerLng,
-        p_max_distance_km: 35.0,
-      });
-      if (techErr) console.warn('RPC warning:', techErr.message);
-
-      let assignedTechId = null as string | null;
-      if (nearestTech && Array.isArray(nearestTech) && nearestTech.length > 0) {
-        assignedTechId = nearestTech[0].technician_id;
-      }
-      if (!assignedTechId) {
-        setSubmitting(false);
-        setSearchStatusText('اطلب الآن');
-        Alert.alert('اعتذار', 'لا يتوفر فني بالقرب منك حالياً، نأسف، يرجى المحاولة لاحقاً.');
-        return;
-      }
-
-      setSearchStatusText('جاري إنشاء وتثبيت الطلب...');
-      const { data: newOrder, error: orderErr } = await supabase
-        .from('orders')
-        .insert({
-          customer_id: profile.id,
-          service_id: service.id,
-          technician_id: assignedTechId,
-          status: 'accepted',
-          accepted_at: new Date().toISOString(),
-          location_lat: customerLat,
-          location_lng: customerLng,
-          location_address: orderAddress,
-          description: orderDescription,
-        })
-        .select('id')
-        .single();
-      if (orderErr) throw orderErr;
-      if (!newOrder) throw new Error('فشل إنشاء الطلب');
-      try {
-        await supabase.from('profiles').update({ technician_status: 'busy' }).eq('id', assignedTechId);
-      } catch (_) {}
-
-      show('تم العثور على فني وتثبيت الطلب بنجاح!', 'success');
-      router.replace(`/order/${newOrder.id}` as any);
+      // لا يوجد fallback لتعيين الطلب من العميل؛ ذلك يتجاوز القفل الذري
+      // والتوزيع والإشعارات الخادمية وقد ينتج طلباً مقبولاً بلا Push.
+      throw new Error('خدمة توزيع الطلبات غير متاحة حالياً. حاول مرة أخرى بعد قليل.');
     } catch (err: any) {
       show(err.message || 'حدث خطأ أثناء معالجة الطلب', 'error');
       setSubmitting(false);

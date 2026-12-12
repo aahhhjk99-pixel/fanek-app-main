@@ -37,6 +37,7 @@ export interface Profile {
   work_photos: string[];
   verification_status: VerificationStatus;
   technician_status: TechnicianStatus;
+  technician_enabled?: boolean;
   specialty: string;
   commission_rate: number;
   commission_exempt: boolean;

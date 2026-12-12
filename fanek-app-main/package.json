@@ -9,7 +9,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test:requirements": "node scripts/validate-final-requirements.mjs",
-    "test:wallet-media": "node scripts/validate-wallet-media.mjs"
+    "test:wallet-media": "node scripts/validate-wallet-media.mjs",
+    "test:durable-dispatch": "node scripts/test-durable-dispatch.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/cairo": "^0.4.2",

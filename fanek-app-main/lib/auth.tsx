@@ -110,6 +110,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [loadProfile]);
 
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    const channel = supabase
+      .channel(`profile-sync-${session.user.id}`)
+      .on('postgres_changes', {
+        event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${session.user.id}`,
+      }, (payload) => {
+        if (payload.new) setProfile(payload.new as Profile);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [session?.user?.id]);
+
   const signOut = useCallback(async () => {
     try {
       await supabase.auth.signOut();

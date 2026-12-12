@@ -4,13 +4,13 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { supabase } from '@/lib/supabase';
 
-/** عرض الإشعار حتى والتطبيق في المقدمة */
+/** إبقاء الإشعار في مركز النظام دون صوت أو Heads-up أثناء استخدام التطبيق. */
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldShowBanner: true,
+    shouldShowAlert: false,
+    shouldShowBanner: false,
     shouldShowList: true,
-    shouldPlaySound: true,
+    shouldPlaySound: false,
     shouldSetBadge: true,
   }),
 });
@@ -27,23 +27,23 @@ async function ensureAndroidChannels() {
   await Notifications.setNotificationChannelAsync(PUSH_CHANNELS.orders, {
     name: 'طلبات فنّيك',
     description: 'طلبات جديدة وتحديثات الحالة',
-    importance: Notifications.AndroidImportance.MAX,
-    vibrationPattern: [0, 400, 200, 400],
-    sound: 'default',
-    enableVibrate: true,
+    importance: Notifications.AndroidImportance.LOW,
+    vibrationPattern: [0],
+    sound: undefined,
+    enableVibrate: false,
     showBadge: true,
   });
 
   await Notifications.setNotificationChannelAsync(PUSH_CHANNELS.admin, {
     name: 'رسائل الإدارة',
-    importance: Notifications.AndroidImportance.HIGH,
-    sound: 'default',
+    importance: Notifications.AndroidImportance.LOW,
+    sound: undefined,
   });
 
   await Notifications.setNotificationChannelAsync(PUSH_CHANNELS.general, {
     name: 'إشعارات عامة',
-    importance: Notifications.AndroidImportance.DEFAULT,
-    sound: 'default',
+    importance: Notifications.AndroidImportance.LOW,
+    sound: undefined,
   });
 }
 
@@ -97,6 +97,13 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
       console.error('Push: فشل حفظ التوكن', error.message);
       return null;
     }
+    await supabase.from('push_tokens').upsert({
+      user_id: userId,
+      token,
+      platform: Platform.OS,
+      last_seen_at: new Date().toISOString(),
+      enabled: true,
+    }, { onConflict: 'user_id,token' });
     return token;
   } catch (err) {
     console.error('Push registration error:', err);
