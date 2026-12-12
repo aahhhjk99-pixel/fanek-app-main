@@ -16,6 +16,8 @@ import { EmptyState } from '@/components/EmptyState';
 import { AdBannerCarousel, AdBanner } from '@/components/AdBannerCarousel';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { reportNativeScroll } from '@/lib/tab-bar-scroll';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowDimensions } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { cacheGet, cacheSet, CacheTTL } from '@/lib/cache';
 import { getServiceIcon } from '@/components/ServiceIcon';
@@ -34,6 +36,9 @@ type DiagnosisResult = {
 export default function CustomerHome() {
   const { profile } = useAuth();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 600;
   const [services, setServices] = useState<Service[]>([]);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -228,7 +233,7 @@ export default function CustomerHome() {
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
+        <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border, paddingTop: insets.top + 10 }]}>
         <View style={styles.headerTop}>
           <View style={styles.headerUserText}>
             <Text style={[styles.greeting, { color: colors.subtext }]}>مرحباً،</Text>
@@ -262,7 +267,7 @@ export default function CustomerHome() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.body}
+        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         scrollEventThrottle={16}
         onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadData} colors={[colors.primary]} />}
@@ -401,7 +406,7 @@ export default function CustomerHome() {
               return (
                 <AppButton
                   key={service.id}
-                  style={[styles.serviceCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+                  style={[styles.serviceCard, { width: isTablet ? '31.5%' : '48%', backgroundColor: colors.cardBg, borderColor: colors.border }]}
                   onPress={() => handleOrderService(service)}
                   activeOpacity={0.85}
                 >
@@ -553,7 +558,7 @@ export default function CustomerHome() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingTop: 52, paddingBottom: 16, paddingHorizontal: 16, borderBottomWidth: 1 },
+  header: { paddingTop: 10, paddingBottom: 16, paddingHorizontal: 16, borderBottomWidth: 1 },
   headerTop: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
   headerUserText: { alignItems: 'flex-end' },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -564,7 +569,7 @@ const styles = StyleSheet.create({
   searchBox: { flexDirection: 'row-reverse', alignItems: 'center', borderRadius: 12, paddingVertical: 6, paddingHorizontal: 6 },
   searchInput: { flex: 1, fontFamily: 'Cairo-Regular', fontSize: 14, paddingVertical: 6 },
   scrollView: { flex: 1 },
-  body: { padding: 16, paddingBottom: 40 },
+  body: { padding: 16, paddingBottom: 24 },
   promoBanner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, borderRadius: 16, padding: 14, marginBottom: 16, borderWidth: 1 },
   activeOrderBanner: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, borderRadius: 14, borderWidth: 1, padding: 14, marginBottom: 14 },
   activeOrderTitle: { fontFamily: 'Cairo-Bold', fontSize: 14, textAlign: 'right' },
@@ -583,10 +588,10 @@ const styles = StyleSheet.create({
   sectionHeaderRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   viewOffersText: { fontFamily: 'Cairo-Medium', fontSize: 12 },
   categoriesScroll: { marginBottom: 20, marginHorizontal: -16, paddingHorizontal: 16 },
-  categoryChip: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, borderWidth: 1, marginLeft: 8 },
+  categoryChip: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, marginLeft: 8 },
   categoryText: { fontFamily: 'Cairo-Medium', fontSize: 13 },
   servicesGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 16 },
-  serviceCard: { width: '48%', borderRadius: 16, padding: 16, borderWidth: 1, marginBottom: 12, minHeight: 160, alignItems: 'stretch' },
+  serviceCard: { borderRadius: 16, padding: 14, borderWidth: 1, marginBottom: 12, minHeight: 160, alignItems: 'stretch' },
   serviceIconBox: { width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginBottom: 10, alignSelf: 'flex-end' },
   serviceName: { fontFamily: 'Cairo-Bold', fontSize: 15, textAlign: 'right', marginTop: 10, marginBottom: 4 },
   servicePrice: { fontFamily: 'Cairo-Regular', fontSize: 12, marginBottom: 8, textAlign: 'right' },

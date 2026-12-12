@@ -11,17 +11,19 @@ import { useToast } from '@/lib/toast';
 import { formatCurrency } from '@/lib/format';
 import type { Profile } from '@/types/database';
 
+type TechnicianWithBalance = Profile & { wallet_balance?: number | null };
+
 export default function AdminDeductionsScreen() {
   const { colors } = useTheme();
   const { show } = useToast();
 
-  const [technicians, setTechnicians] = useState<Profile[]>([]);
-  const [filteredTechs, setFilteredTechs] = useState<Profile[]>([]);
+  const [technicians, setTechnicians] = useState<TechnicianWithBalance[]>([]);
+  const [filteredTechs, setFilteredTechs] = useState<TechnicianWithBalance[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
   // Modal State
-  const [selectedTech, setSelectedTech] = useState<Profile | null>(null);
+  const [selectedTech, setSelectedTech] = useState<TechnicianWithBalance | null>(null);
   const [deductAmount, setDeductAmount] = useState('');
   const [deductReason, setDeductReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -35,8 +37,8 @@ export default function AdminDeductionsScreen() {
         .order('full_name', { ascending: true });
 
       if (error) throw error;
-      setTechnicians(data || []);
-      setFilteredTechs(data || []);
+      setTechnicians((data || []) as TechnicianWithBalance[]);
+      setFilteredTechs((data || []) as TechnicianWithBalance[]);
     } catch (err: any) {
       show('فشل تحميل قائمة الفنيين', 'error');
     } finally {
@@ -62,7 +64,7 @@ export default function AdminDeductionsScreen() {
     }
   };
 
-  const openDeductModal = (tech: Profile) => {
+  const openDeductModal = (tech: TechnicianWithBalance) => {
     setSelectedTech(tech);
     setDeductAmount('');
     setDeductReason('');
@@ -97,7 +99,7 @@ export default function AdminDeductionsScreen() {
     }
   };
 
-  const renderTechCard = ({ item }: { item: Profile }) => {
+  const renderTechCard = ({ item }: { item: TechnicianWithBalance }) => {
     const walletBalance = item.wallet_balance || 0;
 
     return (

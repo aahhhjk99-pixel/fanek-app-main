@@ -294,8 +294,6 @@ const styles = StyleSheet.create({
     paddingTop: 50,
     paddingBottom: 20,
     paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 12,
   },
   backBtn: { padding: 4 },

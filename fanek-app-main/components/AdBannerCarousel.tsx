@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, Image, NativeScrollEvent, NativeSyntheticEvent, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Image, NativeScrollEvent, NativeSyntheticEvent, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 export type AdBanner = {
   id: string;
@@ -12,13 +12,13 @@ export type AdBanner = {
 type Props = { banners: AdBanner[]; onPress?: (banner: AdBanner) => void };
 const SIDE_MARGIN = 16;
 const GAP = 10;
-const getItemWidth = () => Dimensions.get('window').width - SIDE_MARGIN * 2 + GAP;
-
 export function AdBannerCarousel({ banners, onPress }: Props) {
   const scrollRef = useRef<any>(null);
   const [index, setIndex] = useState(0);
   const looped = banners.length > 1 ? [banners[banners.length - 1], ...banners, banners[0]] : banners;
-  const itemWidth = getItemWidth();
+  const { width } = useWindowDimensions();
+  const cardWidth = Math.max(240, Math.min(width - SIDE_MARGIN * 2, 760));
+  const itemWidth = cardWidth + GAP;
 
   useEffect(() => {
     setIndex(0);
@@ -62,8 +62,8 @@ export function AdBannerCarousel({ banners, onPress }: Props) {
         scrollEventThrottle={16}
       >
         {looped.map((banner, itemIndex) => (
-          <Pressable key={`${banner.id}-${itemIndex}`} style={styles.card} onPress={() => onPress?.(banner)} accessibilityRole="button" accessibilityLabel={banner.title}>
-            <Image source={{ uri: banner.image_url }} style={styles.image} resizeMode="cover" />
+          <Pressable key={`${banner.id}-${itemIndex}`} style={[styles.card, { width: cardWidth }]} onPress={() => onPress?.(banner)} accessibilityRole="button" accessibilityLabel={banner.title}>
+            {banner.image_url ? <Image source={{ uri: banner.image_url }} style={styles.image} resizeMode="cover" /> : <View style={styles.fallback}><Image source={require('../assets/images/icon.png')} style={styles.fallbackIcon} /><Animated.Text style={styles.fallbackText}>FANEK</Animated.Text></View>}
           </Pressable>
         ))}
       </Animated.ScrollView>
@@ -79,8 +79,11 @@ export function AdBannerCarousel({ banners, onPress }: Props) {
 const styles = StyleSheet.create({
   wrapper: { marginBottom: 20 },
   content: { paddingHorizontal: SIDE_MARGIN },
-  card: { width: Dimensions.get('window').width - SIDE_MARGIN * 2, height: 168, marginRight: GAP, borderRadius: 16, overflow: 'hidden', backgroundColor: '#172033' },
+  card: { height: 168, marginRight: GAP, borderRadius: 16, overflow: 'hidden', backgroundColor: '#172033' },
   image: { width: '100%', height: '100%' },
+  fallback: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  fallbackIcon: { width: 42, height: 42, borderRadius: 10 },
+  fallbackText: { color: '#E5B84B', fontFamily: 'Cairo-Bold', fontSize: 14 },
   indicator: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 9 },
   dot: { height: 7, borderRadius: 5 },
   activeDot: { width: 24, backgroundColor: '#fff' },

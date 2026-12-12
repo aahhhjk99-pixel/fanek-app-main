@@ -14,10 +14,13 @@ import { getServiceIcon } from '@/components/ServiceIcon';
 import { EmptyState } from '@/components/EmptyState';
 import type { Order } from '@/types/database';
 import { reportNativeScroll } from '@/lib/tab-bar-scroll';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Radius, Space, Typography } from '@/lib/design-system';
 
 export default function OrdersScreen() {
   const { profile } = useAuth();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -152,6 +155,7 @@ export default function OrdersScreen() {
                 { backgroundColor: colors.chipBg, borderColor: colors.border },
                 filter === f.id && { backgroundColor: colors.primary, borderColor: colors.primary }
               ]}
+              size="sm"
               onPress={() => setFilter(f.id)}
               activeOpacity={0.7}
             >
@@ -164,7 +168,7 @@ export default function OrdersScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.body}
+        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
         scrollEventThrottle={16}
         onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadOrders} />}
@@ -276,15 +280,15 @@ export default function OrdersScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingTop: 50, paddingBottom: 12, paddingHorizontal: 16, borderBottomWidth: 1 },
-  headerTitle: { fontFamily: 'Cairo-Bold', fontSize: 22, marginBottom: 12 },
-  filterRow: { flexDirection: 'row', gap: 8 },
-  filterChip: { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1 },
-  filterText: { fontFamily: 'Cairo-Medium', fontSize: 13 },
-  body: { padding: 16, paddingBottom: 40 },
+  header: { paddingTop: 14, paddingBottom: 12, paddingHorizontal: 16, borderBottomWidth: 1 },
+  headerTitle: { fontFamily: Typography.fontFamily.bold, fontSize: Typography.size.xl, marginBottom: 12, textAlign: 'right' },
+  filterRow: { flexDirection: 'row-reverse', gap: Space.sm },
+  filterChip: { borderRadius: Radius.full, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 1 },
+  filterText: { fontFamily: Typography.fontFamily.medium, fontSize: Typography.size.sm },
+  body: { padding: Space.lg, paddingBottom: Space.xl },
   emptyBox: { alignItems: 'center', paddingVertical: 60 },
   emptyText: { fontFamily: 'Cairo-Regular', fontSize: 15 },
-  orderCard: { borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1 },
+  orderCard: { borderRadius: Radius.lg, padding: Space.lg, marginBottom: Space.md, borderWidth: 1 },
   orderHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
   orderIconBox: { width: 40, height: 40, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
   orderService: { fontFamily: 'Cairo-SemiBold', fontSize: 15 },
