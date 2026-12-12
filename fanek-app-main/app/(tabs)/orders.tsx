@@ -11,6 +11,7 @@ import { supabase } from '@/lib/supabase';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS } from '@/lib/constants';
 import { timeAgo } from '@/lib/format';
 import { getServiceIcon } from '@/components/ServiceIcon';
+import { EmptyState } from '@/components/EmptyState';
 import type { Order } from '@/types/database';
 import { reportNativeScroll } from '@/lib/tab-bar-scroll';
 
@@ -171,9 +172,11 @@ export default function OrdersScreen() {
         {loading ? (
           <Text style={[styles.emptyText, { color: colors.subtext }]}>جاري التحميل...</Text>
         ) : filteredOrders.length === 0 ? (
-          <View style={styles.emptyBox}>
-            <Text style={[styles.emptyText, { color: colors.subtext }]}>لا توجد طلبات</Text>
-          </View>
+          <EmptyState
+            icon="📋"
+            title="لا توجد طلبات"
+            description="عندما يتم إنشاء طلبات جديدة ستظهر هنا مع حالتها وتفاصيلها."
+          />
         ) : (
           filteredOrders.map((order) => {
             const Icon = getServiceIcon(order.service?.icon || 'wrench');

@@ -124,8 +124,22 @@ export default function ProfileScreen() {
 
   if (!profile) return null;
 
-  const roleLabel = profile.role === 'customer' ? 'زبون' : profile.role === 'technician' ? 'فني' : 'أدمن';
-  const roleColor = profile.role === 'customer' ? colors.primary : profile.role === 'technician' ? colors.success : colors.error;
+  const roleLabel =
+    profile.role === 'customer'
+      ? 'زبون'
+      : profile.role === 'technician'
+        ? 'فني'
+        : profile.role === 'agent'
+          ? 'وكيل'
+          : 'أدمن';
+  const roleColor =
+    profile.role === 'customer'
+      ? colors.primary
+      : profile.role === 'technician'
+        ? colors.success
+        : profile.role === 'agent'
+          ? colors.accent
+          : colors.error;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
