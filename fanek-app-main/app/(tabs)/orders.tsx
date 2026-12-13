@@ -226,7 +226,7 @@ export default function OrdersScreen() {
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                       activeOpacity={0.6}
                     >
-                      <Trash2 color="#ef4444" size={18} />
+                      <Trash2 color="#ef4444" size={22} />
                     </AppButton>
                   )}
 
@@ -259,7 +259,7 @@ export default function OrdersScreen() {
                       }}
                       activeOpacity={0.7}
                     >
-                      <MessageCircle color={colors.primary} size={16} />
+                      <MessageCircle color={colors.primary} size={22} />
                       <Text style={[styles.chatBtnText, { color: colors.primary }]}>محادثة</Text>
                     </AppButton>
                     {((profile?.role === 'customer' && order.technician) ||
@@ -275,7 +275,7 @@ export default function OrdersScreen() {
                         }}
                         activeOpacity={0.7}
                       >
-                        <Phone color={colors.success} size={16} />
+                        <Phone color={colors.success} size={22} />
                         <Text style={[styles.callBtnText, { color: colors.success }]}>اتصال</Text>
                       </AppButton>
                     )}

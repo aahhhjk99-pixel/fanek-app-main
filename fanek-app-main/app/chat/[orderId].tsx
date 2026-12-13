@@ -90,7 +90,15 @@ export default function ChatScreen() {
   }, [messages]);
 
   const sendMessage = async () => {
-    if (!input.trim() || !profile || !order || !otherParty || profile.role === 'admin' || sendingMessage) return;
+    if (!input.trim() || !profile || sendingMessage) return;
+    if (profile.role === 'admin') {
+      Alert.alert('تنبيه', 'حساب الإدارة للمشاهدة فقط ولا يمكنه إرسال رسائل.');
+      return;
+    }
+    if (!order || !otherParty) {
+      Alert.alert('تعذر الإرسال', 'لم يتم تحميل بيانات المحادثة بعد. اسحب للتحديث وحاول مجدداً.');
+      return;
+    }
     const text = input.trim();
     setInput('');
     setSendingMessage(true);
@@ -211,8 +219,8 @@ export default function ChatScreen() {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <AppButton onPress={() => router.back()} style={styles.backBtn}>
-          <ChevronLeft color={colors.text} size={24} />
+        <AppButton size="icon" onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="رجوع">
+          <ChevronLeft color={colors.text} size={28} />
         </AppButton>
         <View style={styles.headerInfo}>
           <Text style={[styles.headerName, { color: colors.text }]} numberOfLines={1}>
@@ -223,8 +231,8 @@ export default function ChatScreen() {
           </Text>
         </View>
         {profile?.role !== 'admin' && (
-          <AppButton onPress={handleCall} style={[styles.callBtn, { backgroundColor: colors.primaryLight }]}>
-            <Phone color={colors.primary} size={20} />
+          <AppButton size="icon" variant="secondary" onPress={handleCall} style={[styles.callBtn, { backgroundColor: colors.primaryLight }]} accessibilityLabel="اتصال">
+            <Phone color={colors.primary} size={24} />
           </AppButton>
         )}
       </View>
@@ -268,11 +276,14 @@ export default function ChatScreen() {
       <View style={[styles.inputBar, { backgroundColor: colors.headerBg, borderTopColor: colors.border }]}>
         <View style={{ alignItems: 'center' }}>
           <AppButton
+            size="icon"
+            variant="secondary"
             style={[styles.cameraBtn, { backgroundColor: colors.inputBg }]}
             onPress={pickAndSendImage}
             disabled={sendingImage || profile?.role === 'admin'}
+            accessibilityLabel="إرسال صورة"
           >
-            <Camera color={sendingImage ? colors.primary : colors.subtext} size={22} />
+            <Camera color={sendingImage ? colors.primary : colors.text} size={26} />
           </AppButton>
           {sendingImage ? <Text style={{ color: colors.primary, fontSize: 10 }}>{Math.round(uploadProgress * 100)}%</Text> : null}
         </View>
@@ -286,8 +297,16 @@ export default function ChatScreen() {
           multiline
           maxLength={500}
         />
-        <AppButton onPress={sendMessage} style={[styles.sendBtn, { backgroundColor: colors.primary }]} disabled={!input.trim() || sendingMessage || profile?.role === 'admin'}>
-          <Send color="#fff" size={20} />
+        <AppButton
+          size="icon"
+          variant="primary"
+          onPress={sendMessage}
+          loading={sendingMessage}
+          style={styles.sendBtn}
+          disabled={!input.trim() || sendingMessage || profile?.role === 'admin'}
+          accessibilityLabel="إرسال"
+        >
+          <Send color="#fff" size={26} />
         </AppButton>
       </View>
     </KeyboardAvoidingView>
@@ -301,7 +320,7 @@ const styles = StyleSheet.create({
   headerInfo: { flex: 1, alignItems: 'center' },
   headerName: { fontFamily: 'Cairo-Bold', fontSize: 16 },
   headerSub: { fontFamily: 'Cairo-Regular', fontSize: 12, marginTop: 2 },
-  callBtn: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center' },
+  callBtn: { width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center' },
   messagesContainer: { padding: 16, paddingBottom: 20 },
   emptyChat: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 100, gap: 12 },
   emptyText: { fontFamily: 'Cairo-Regular', fontSize: 14, textAlign: 'center' },
@@ -314,7 +333,7 @@ const styles = StyleSheet.create({
   messageText: { fontFamily: 'Cairo-Regular', fontSize: 14, lineHeight: 20 },
   messageImage: { width: 200, height: 200, borderRadius: 12, marginBottom: 4 },
   inputBar: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1 },
-  cameraBtn: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center' },
+  cameraBtn: { width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center' },
   input: { flex: 1, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10, fontFamily: 'Cairo-Regular', fontSize: 14, maxHeight: 100, borderWidth: 1 },
-  sendBtn: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center' },
+  sendBtn: { width: 52, height: 52, borderRadius: 26, justifyContent: 'center', alignItems: 'center' },
 });

@@ -367,7 +367,7 @@ export default function AgentHome() {
             ابحث برقم الهاتف أو الاسم أو كود الموظف، ثم أدخل المبلغ ورمز التأكيد إن وُجد
           </Text>
           <View style={[styles.search, { borderColor: colors.inputBorder }]}>
-            <Search color={colors.subtext} size={18} />
+            <Search color={colors.subtext} size={22} />
             <TextInput
               value={techQuery}
               onChangeText={setTechQuery}
@@ -416,7 +416,7 @@ export default function AgentHome() {
                   loading={techSubmittingId === technician.id}
                   disabled={techSubmittingId === technician.id}
                 >
-                  <Send color="#fff" size={16} />
+                  <Send color="#fff" size={22} />
                 </AppButton>
               </View>
             </View>
@@ -429,7 +429,7 @@ export default function AgentHome() {
             ابحث برقم الهاتف أو الاسم، تأكد من هوية الزبون، ثم أدخل المبلغ
           </Text>
           <View style={[styles.search, { borderColor: colors.inputBorder }]}>
-            <Search color={colors.subtext} size={18} />
+            <Search color={colors.subtext} size={22} />
             <TextInput
               value={customerQuery}
               onChangeText={setCustomerQuery}
@@ -467,7 +467,7 @@ export default function AgentHome() {
                   loading={customerSubmittingId === customer.id}
                   disabled={customerSubmittingId === customer.id}
                 >
-                  <Send color="#fff" size={16} />
+                  <Send color="#fff" size={22} />
                 </AppButton>
               </View>
             </View>

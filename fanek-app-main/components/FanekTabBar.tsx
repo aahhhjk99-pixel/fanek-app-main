@@ -76,7 +76,7 @@ export function FanekTabBar({ state, descriptors, navigation }: Props) {
           };
           return (
             <Pressable key={route.key} onPress={onPress} style={styles.item} accessibilityRole="button">
-              {options.tabBarIcon?.({ color, size: 22, focused })}
+              {options.tabBarIcon?.({ color, size: 26, focused })}
               <Text style={[styles.label, { color }]} numberOfLines={1}>
                 {label}
               </Text>

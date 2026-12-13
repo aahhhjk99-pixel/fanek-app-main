@@ -103,9 +103,12 @@ export const Brand = {
 export const ComponentTokens = {
   button: {
     height: 52,
-    heightSm: 40,
+    heightSm: 44,
+    heightIcon: 48,
     borderRadius: Radius.md,
     fontSize: Typography.size.md,
+    iconSize: 26,
+    iconSizeSm: 22,
   },
   input: {
     height: 52,

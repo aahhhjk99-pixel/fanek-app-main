@@ -123,7 +123,7 @@ export default function AdminHome() {
           <Text style={[styles.subtitle, { color: colors.subtext }]}>إدارة وتشغيل {BRAND_NAME} من مكان واحد</Text>
         </View>
         <AppButton style={[styles.bellButton, { backgroundColor: colors.cardBg, borderColor: colors.border }]} onPress={() => go('/admin/notifications')}>
-          <Bell color={colors.accent} size={21} />
+          <Bell color={colors.accent} size={26} />
           {stats.disputes > 0 ? <View style={[styles.notificationDot, { backgroundColor: colors.error }]} /> : null}
         </AppButton>
       </View>
@@ -131,7 +131,7 @@ export default function AdminHome() {
       <View style={[styles.heroCard, { backgroundColor: colors.primary, borderColor: colors.primaryDark }]}>
         <View style={styles.heroCopy}>
           <View style={styles.heroLabelRow}>
-            <ShieldCheck color={colors.accent} size={17} />
+            <ShieldCheck color={colors.accent} size={28} />
             <Text style={[styles.heroLabel, { color: colors.accent }]}>مركز القيادة</Text>
           </View>
           <Text style={[styles.heroTitle, { color: '#FFFFFF' }]}>كل ما يهمك عن التطبيق أمامك</Text>
@@ -145,10 +145,10 @@ export default function AdminHome() {
         <Text style={[styles.sectionHint, { color: colors.subtext }]}>تحديث مباشر</Text>
       </View>
       <View style={styles.statsGrid}>
-        <StatCard icon={<Users color="#8AB4FF" size={20} />} value={stats.customers} label="الزبائن" colors={colors} onPress={() => go('/admin/users')} />
-        <StatCard icon={<Wrench color="#72D59B" size={20} />} value={stats.technicians} label="الفنيون" colors={colors} onPress={() => go('/admin/users')} />
-        <StatCard icon={<ClipboardList color="#B5A4FF" size={20} />} value={stats.orders} label="كل الطلبات" colors={colors} onPress={() => go('/(tabs)/orders')} />
-        <StatCard icon={<TrendingUp color={colors.accent} size={20} />} value={stats.activeOrders} label="طلبات نشطة" colors={colors} onPress={() => go('/(tabs)/orders')} />
+        <StatCard icon={<Users color="#8AB4FF" size={26} />} value={stats.customers} label="الزبائن" colors={colors} onPress={() => go('/admin/users')} />
+        <StatCard icon={<Wrench color="#72D59B" size={26} />} value={stats.technicians} label="الفنيون" colors={colors} onPress={() => go('/admin/users')} />
+        <StatCard icon={<ClipboardList color="#B5A4FF" size={26} />} value={stats.orders} label="كل الطلبات" colors={colors} onPress={() => go('/(tabs)/orders')} />
+        <StatCard icon={<TrendingUp color={colors.accent} size={26} />} value={stats.activeOrders} label="طلبات نشطة" colors={colors} onPress={() => go('/(tabs)/orders')} />
       </View>
 
       <View style={styles.sectionHeader}>
@@ -156,34 +156,34 @@ export default function AdminHome() {
         <Text style={[styles.sectionHint, { color: colors.subtext }]}>إدارة كاملة</Text>
       </View>
       <View style={styles.actionsGrid}>
-        <ActionCard icon={<Users color={colors.accent} size={22} />} title="المستخدمون" hint="حسابات وصلاحيات" colors={colors} onPress={() => go('/admin/users')} />
-        <ActionCard icon={<Store color="#B5A4FF" size={22} />} title="الوكلاء" hint={`${stats.agents} حسابات`} colors={colors} onPress={() => go('/admin/agents')} />
-        <ActionCard icon={<Tag color="#72D59B" size={22} />} title="العروض" hint="خصومات وحملات" colors={colors} onPress={() => go('/admin/offers')} />
-        <ActionCard icon={<ImageIcon color="#F59E0B" size={22} />} title="البنرات" hint="إعلانات متحركة" colors={colors} onPress={() => go('/admin/banners')} />
-        <ActionCard icon={<ListChecks color="#8AB4FF" size={22} />} title="الخدمات" hint="التصنيفات والأسعار" colors={colors} onPress={() => go('/admin/services')} />
-        <ActionCard icon={<DollarSign color={colors.accent} size={22} />} title="المالية" hint={formatCurrency(stats.commission)} colors={colors} onPress={() => go('/admin/financials')} />
-        <ActionCard icon={<Wallet color="#22C55E" size={22} />} title="طلبات الشحن" hint="مراجعة الشحن" colors={colors} onPress={() => go('/admin/recharges')} />
-        <ActionCard icon={<MinusCircle color="#EF4444" size={22} />} title="الخصومات" hint="خصم من محافظ الفنيين" colors={colors} onPress={() => go('/admin/deductions')} />
-        <ActionCard icon={<Settings color="#A8B2C5" size={22} />} title="الإعدادات" hint="الضمان والمعاينة" colors={colors} onPress={() => go('/admin/support-config')} />
+        <ActionCard icon={<Users color={colors.accent} size={28} />} title="المستخدمون" hint="حسابات وصلاحيات" colors={colors} onPress={() => go('/admin/users')} />
+        <ActionCard icon={<Store color="#B5A4FF" size={28} />} title="الوكلاء" hint={`${stats.agents} حسابات`} colors={colors} onPress={() => go('/admin/agents')} />
+        <ActionCard icon={<Tag color="#72D59B" size={28} />} title="العروض" hint="خصومات وحملات" colors={colors} onPress={() => go('/admin/offers')} />
+        <ActionCard icon={<ImageIcon color="#F59E0B" size={28} />} title="البنرات" hint="إعلانات متحركة" colors={colors} onPress={() => go('/admin/banners')} />
+        <ActionCard icon={<ListChecks color="#8AB4FF" size={28} />} title="الخدمات" hint="التصنيفات والأسعار" colors={colors} onPress={() => go('/admin/services')} />
+        <ActionCard icon={<DollarSign color={colors.accent} size={28} />} title="المالية" hint={formatCurrency(stats.commission)} colors={colors} onPress={() => go('/admin/financials')} />
+        <ActionCard icon={<Wallet color="#22C55E" size={28} />} title="طلبات الشحن" hint="مراجعة الشحن" colors={colors} onPress={() => go('/admin/recharges')} />
+        <ActionCard icon={<MinusCircle color="#EF4444" size={28} />} title="الخصومات" hint="خصم من محافظ الفنيين" colors={colors} onPress={() => go('/admin/deductions')} />
+        <ActionCard icon={<Settings color="#A8B2C5" size={28} />} title="الإعدادات" hint="الضمان والمعاينة" colors={colors} onPress={() => go('/admin/support-config')} />
       </View>
 
       <View style={styles.alertsRow}>
         <AppButton style={[styles.alertCard, { backgroundColor: colors.cardBg, borderColor: stats.disputes > 0 ? '#6B2A2A' : colors.border }]} onPress={() => go('/admin/disputes')}>
-          <View style={[styles.alertIcon, { backgroundColor: stats.disputes > 0 ? '#4A1D24' : '#252118' }]}><AlertTriangle color={stats.disputes > 0 ? colors.error : colors.accent} size={19} /></View>
+          <View style={[styles.alertIcon, { backgroundColor: stats.disputes > 0 ? '#4A1D24' : '#252118' }]}><AlertTriangle color={stats.disputes > 0 ? colors.error : colors.accent} size={24} /></View>
           <View style={styles.alertCopy}><Text style={[styles.alertValue, { color: colors.text }]}>{stats.disputes}</Text><Text style={[styles.alertLabel, { color: colors.subtext }]}>نزاعات مفتوحة</Text></View>
           <ArrowLeft color={colors.subtext} size={18} />
         </AppButton>
         <AppButton style={[styles.alertCard, { backgroundColor: colors.cardBg, borderColor: stats.pendingTechnicians > 0 ? '#5A481C' : colors.border }]} onPress={() => go('/admin/users')}>
-          <View style={[styles.alertIcon, { backgroundColor: '#2D2818' }]}><Wrench color={colors.accent} size={19} /></View>
+          <View style={[styles.alertIcon, { backgroundColor: '#2D2818' }]}><Wrench color={colors.accent} size={24} /></View>
           <View style={styles.alertCopy}><Text style={[styles.alertValue, { color: colors.text }]}>{stats.pendingTechnicians}</Text><Text style={[styles.alertLabel, { color: colors.subtext }]}>فنيون بانتظار التوثيق</Text></View>
           <ArrowLeft color={colors.subtext} size={18} />
         </AppButton>
       </View>
 
       <AppButton style={[styles.offerBanner, { backgroundColor: colors.primaryLight, borderColor: colors.border }]} onPress={() => go('/admin/offers')}>
-        <View style={[styles.offerIcon, { backgroundColor: colors.primary }]}><Gift color="#FFFFFF" size={22} /></View>
+        <View style={[styles.offerIcon, { backgroundColor: colors.primary }]}><Gift color="#FFFFFF" size={28} /></View>
         <View style={styles.offerCopy}><Text style={[styles.offerTitle, { color: colors.text }]}>أنشئ عرضًا جديدًا</Text><Text style={[styles.offerText, { color: colors.subtext }]}>وصل عروضك للزبائن والفنيين</Text></View>
-        <ArrowLeft color={colors.primary} size={22} />
+        <ArrowLeft color={colors.primary} size={28} />
       </AppButton>
     </ScrollView>
   );

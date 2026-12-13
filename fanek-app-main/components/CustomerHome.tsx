@@ -250,7 +250,7 @@ export default function CustomerHome() {
           <View style={styles.headerRight}>
             <NotificationBell />
             <View style={[styles.brandBadge, { backgroundColor: colors.primaryLight }]}>
-              <Star color={colors.primary} size={14} fill={colors.primary} />
+              <Star color={colors.primary} size={18} fill={colors.primary} />
               <Text style={[styles.brandText, { color: colors.primary }]}>
                 {BRAND_NAME} {BRAND_LOGO}
               </Text>
@@ -291,7 +291,7 @@ export default function CustomerHome() {
         <View style={styles.sectionHeaderRow}>
           <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>العروض</Text>
           <AppButton onPress={() => router.push('/offers' as any)}>
-            <Text style={[styles.viewOffersText, { color: colors.primary }]}>عرض الكل <ChevronLeft color={colors.primary} size={14} /></Text>
+            <Text style={[styles.viewOffersText, { color: colors.primary }]}>عرض الكل <ChevronLeft color={colors.primary} size={18} /></Text>
           </AppButton>
         </View>
         {visibleOffers.map((offer) => (
@@ -346,7 +346,7 @@ export default function CustomerHome() {
           onPress={() => setDiagnosisModal(true)}
           activeOpacity={0.88}
         >
-          <BrainCircuit color="#fff" size={24} />
+          <BrainCircuit color="#fff" size={28} />
           <View style={{ flex: 1 }}>
             <Text style={styles.aiDiagnosisTitle}>تشخيص العطل بالذكاء الاصطناعي</Text>
             <Text style={styles.aiDiagnosisDesc}>صوّر العطل أو اصفه وسيحدد التطبيق التخصص المطلوب</Text>
@@ -392,7 +392,7 @@ export default function CustomerHome() {
                 ]}
                 onPress={() => setSelectedCategory(cat.id)}
               >
-                <Icon color={active ? '#fff' : cat.color} size={16} />
+                <Icon color={active ? '#fff' : cat.color} size={22} />
                 <Text style={[styles.categoryText, { color: colors.chipText }, active && { color: colors.chipActiveText }]}>
                   {cat.name}
                 </Text>
@@ -437,13 +437,13 @@ export default function CustomerHome() {
                   <Text style={[styles.servicePrice, { color: colors.subtext }]}>يُحدد بعد معاينة الفني</Text>
 
                   <View style={[styles.warrantyBadge, { backgroundColor: colors.success + '15' }]}>
-                    <ShieldCheck color={colors.success} size={14} />
+                    <ShieldCheck color={colors.success} size={18} />
                     <Text style={[styles.warrantyText, { color: colors.success }]}>ضمان 3 أيام</Text>
                   </View>
 
                   <View style={[styles.orderBtn, { backgroundColor: colors.iconBg }]}>
                     <Text style={[styles.orderBtnText, { color: colors.primary }]}>اطلب الآن</Text>
-                    <ChevronLeft color={colors.primary} size={16} />
+                    <ChevronLeft color={colors.primary} size={22} />
                   </View>
                 </AppButton>
               );
@@ -478,7 +478,7 @@ export default function CustomerHome() {
                       {tech.specialty || 'فني صيانة'}
                     </Text>
                     <View style={styles.techInfo}>
-                      <Star color={colors.accent} size={14} fill={colors.accent} />
+                      <Star color={colors.accent} size={18} fill={colors.accent} />
                       <Text style={[styles.techRating, { color: colors.accent }]}>
                         {tech.review_count ? `${tech.average_rating?.toFixed(1)} (${tech.review_count})` : 'جديد'}
                       </Text>

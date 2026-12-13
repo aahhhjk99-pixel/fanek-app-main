@@ -68,14 +68,14 @@ export default function NotificationBell() {
       : 'الإشعارات، لا يوجد جديد';
 
   return (
-    <AppButton
+    <AppButton size="icon"
       accessibilityLabel={label}
       onPress={() => router.push('/notifications' as any)}
       variant="secondary"
       style={[styles.button, { backgroundColor: colors.inputBg, borderColor: colors.border }]}
       haptic="light"
     >
-      <Bell color={colors.text} size={21} />
+      <Bell color={colors.text} size={26} />
       {unreadCount > 0 ? (
         <View
           style={[styles.badge, { backgroundColor: colors.error }]}

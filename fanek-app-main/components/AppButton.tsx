@@ -26,7 +26,7 @@ interface AppButtonProps extends Omit<PressableProps, 'onPress' | 'style'> {
   haptic?: 'none' | 'light' | 'medium' | 'success';
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
-  size?: 'md' | 'sm';
+  size?: 'md' | 'sm' | 'icon' | 'lg';
 }
 
 function getAccessibleText(children: React.ReactNode): string {
@@ -101,14 +101,22 @@ export function AppButton({
     },
   };
 
-  const height = size === 'sm' ? ComponentTokens.button.heightSm : ComponentTokens.button.height;
+  const isIcon = size === 'icon';
+  const height =
+    size === 'sm'
+      ? ComponentTokens.button.heightSm
+      : size === 'lg'
+        ? 56
+        : size === 'icon'
+          ? ComponentTokens.button.heightIcon
+          : ComponentTokens.button.height;
 
   return (
     <Pressable
       {...props}
       onPress={handlePress}
       disabled={disabled || loading}
-      hitSlop={props.hitSlop ?? 8}
+      hitSlop={props.hitSlop ?? (isIcon ? 12 : 8)}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || getAccessibleText(children) || 'إجراء'}
       accessibilityState={{ disabled: !!(disabled || loading), busy: loading }}
@@ -116,8 +124,10 @@ export function AppButton({
         styles.base,
         {
           minHeight: height,
-          borderRadius: ComponentTokens.button.borderRadius,
-          paddingHorizontal: size === 'sm' ? 14 : 18,
+          minWidth: isIcon ? height : undefined,
+          borderRadius: isIcon ? height / 2 : ComponentTokens.button.borderRadius,
+          paddingHorizontal: isIcon ? 0 : size === 'sm' ? 14 : 18,
+          paddingVertical: isIcon ? 0 : undefined,
         },
         variantStyles[variant],
         pressed && !disabled && { opacity: activeOpacity, transform: [{ scale: 0.98 }] },

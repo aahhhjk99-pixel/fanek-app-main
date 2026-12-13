@@ -299,7 +299,7 @@ export default function TechnicianHome() {
           <View style={styles.headerRight}>
             <NotificationBell />
             <View style={[styles.brandBadge, { backgroundColor: colors.primaryLight }]}>
-              <Star color={colors.primary} size={14} fill={colors.primary} />
+              <Star color={colors.primary} size={22} fill={colors.primary} />
               <Text style={[styles.brandText, { color: colors.primary }]}>{BRAND_NAME} {BRAND_LOGO}</Text>
             </View>
             <ThemeToggle compact />
@@ -366,7 +366,7 @@ export default function TechnicianHome() {
             {offer.image_url ? <Image source={{ uri: offer.image_url }} style={styles.offerBannerImage} resizeMode="cover" /> : null}
             <View style={styles.offerBannerContent}>
               <View style={styles.offerBannerTopRow}>
-                <Tag color={colors.accent} size={18} />
+                <Tag color={colors.accent} size={22} />
                 <Text style={styles.offerBannerTitle}>{offer.title}</Text>
               </View>
               <Text style={[styles.offerDescription, { color: colors.subtext }]}>
@@ -469,7 +469,7 @@ export default function TechnicianHome() {
                     </View>
                     <View style={[styles.orderDetails, { borderTopColor: colors.border }]}>
                       <View style={styles.orderDetailRow}>
-                        <MapPin color={colors.subtext} size={14} />
+                        <MapPin color={colors.subtext} size={22} />
                         <Text style={[styles.orderDetailText, { color: colors.subtext }]}>{order.location_address || 'غير محدد'}</Text>
                       </View>
                       {dist && (
@@ -482,7 +482,7 @@ export default function TechnicianHome() {
                       ) : null}
                     </View>
                     <View style={[styles.warrantyNote, { backgroundColor: colors.success + '12' }]}>
-                      <ShieldCheck color={colors.success} size={14} />
+                      <ShieldCheck color={colors.success} size={22} />
                       <Text style={[styles.warrantyNoteText, { color: colors.success }]}>يلتزم بضمان 3 أيام على الصيانة</Text>
                     </View>
                     <AppButton
@@ -492,7 +492,7 @@ export default function TechnicianHome() {
                       variant="secondary"
                       accessibilityLabel="قبول الطلب"
                     >
-                      <CheckCircle color="#fff" size={18} />
+                      <CheckCircle color="#fff" size={22} />
                       <Text style={styles.acceptBtnText}>قبول الطلب</Text>
                     </AppButton>
                   </View>
