@@ -60,3 +60,4 @@ CREATE INDEX IF NOT EXISTS idx_notifications_pending_web_push
   WHERE web_push_sent_at IS NULL;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.web_push_subscriptions TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.web_push_subscriptions TO service_role;
