@@ -160,44 +160,37 @@ export default function TechnicianHome() {
     try {
       const nextStatus = newEnabled ? 'available' : 'offline';
 
-      // مسار 1: RPC إن كانت منشورة على السيرفر
-      let done = false;
-      const { data, error } = await supabase.rpc('set_technician_availability', {
-        p_enabled: newEnabled,
-      });
+      // المسار الأساسي المتوافق مع قاعدة البيانات الحالية:
+      // نحدّث technician_status فقط — بدون أي إشارة لعمود technician_enabled
+      const { error: statusErr } = await supabase
+        .from('profiles')
+        .update({ technician_status: nextStatus })
+        .eq('id', profile.id);
 
-      if (!error && data && typeof data === 'object' && (data as any).success === false) {
-        // رسالة منطقية من السيرفر (رصيد / اعتماد...) — لا نكمل بمسار بديل
-        throw new Error((data as any).message || 'تعذر تحديث الحالة');
+      if (statusErr) throw statusErr;
+
+      // مسار اختياري: RPC إن وُجدت (نتجاهل أخطاء العمود/الدالة المفقودة)
+      try {
+        const { data, error: rpcErr } = await supabase.rpc('set_technician_availability', {
+          p_enabled: newEnabled,
+        });
+        if (!rpcErr && data && typeof data === 'object' && (data as any).success === false) {
+          // رجّع الحالة كما كانت لو السيرفر رفض منطقياً (رصيد/اعتماد)
+          await supabase
+            .from('profiles')
+            .update({ technician_status: enabled ? 'available' : 'offline' })
+            .eq('id', profile.id);
+          throw new Error((data as any).message || 'تعذر تحديث الحالة');
+        }
+      } catch (rpcCatch: any) {
+        const msg = String(rpcCatch?.message || '');
+        if (msg && !msg.includes('technician_enabled') && !msg.includes('schema cache') && !msg.includes('function') && !msg.includes('PGRST')) {
+          // فقط أخطاء منطق العمل تُعرض؛ أخطاء المخطط تُتجاهل لأن التحديث الأساسي نجح
+          if (msg.includes('الرصيد') || msg.includes('اعتماد') || msg.includes('نشط') || msg.includes('مصرح')) {
+            throw rpcCatch;
+          }
+        }
       }
-
-      if (!error && (!data || (data as any).success !== false)) {
-        done = true;
-      }
-
-      // مسار 2: تحديث technician_status فقط (متوافق مع قواعد البيانات القديمة بدون عمود technician_enabled)
-      if (!done) {
-        const msg = error?.message || '';
-        const recoverable =
-          !error ||
-          msg.includes('set_technician_availability') ||
-          msg.includes('Could not find the function') ||
-          msg.includes('technician_enabled') ||
-          msg.includes('schema cache') ||
-          error?.code === 'PGRST202' ||
-          error?.code === 'PGRST204' ||
-          error?.code === '42883';
-        if (!recoverable) throw error;
-
-        const { error: statusErr } = await supabase
-          .from('profiles')
-          .update({ technician_status: nextStatus } as any)
-          .eq('id', profile.id);
-        if (statusErr) throw statusErr;
-        done = true;
-      }
-
-      if (!done) throw new Error('تعذر تحديث الحالة');
 
       await refreshProfile();
       await loadData();
@@ -206,7 +199,18 @@ export default function TechnicianHome() {
         newEnabled ? 'أنت الآن متصل ويمكنك استقبال الطلبات.' : 'تم إيقاف استقبال الطلبات.',
       );
     } catch (e: any) {
-      notify('تعذر تحديث الحالة', e?.message || 'لم نتمكن من تغيير حالة الاتصال. حاول مرة أخرى.');
+      const msg = String(e?.message || '');
+      // لا نعرض أخطاء مخطط technician_enabled للمستخدم
+      if (msg.includes('technician_enabled') || msg.includes('schema cache')) {
+        await refreshProfile();
+        await loadData();
+        notify(
+          'تم تحديث الحالة',
+          newEnabled ? 'أنت الآن متصل ويمكنك استقبال الطلبات.' : 'تم إيقاف استقبال الطلبات.',
+        );
+      } else {
+        notify('تعذر تحديث الحالة', msg || 'لم نتمكن من تغيير حالة الاتصال. حاول مرة أخرى.');
+      }
     } finally {
       setStatusUpdating(false);
     }
