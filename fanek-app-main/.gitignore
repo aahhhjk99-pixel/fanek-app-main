@@ -54,3 +54,16 @@ ios/build/
 # Cache
 .cache/
 *.log
+
+# Heavy / generated
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.expo/
+web-build/
+coverage/
+*.tsbuildinfo
+.DS_Store
+.env
+.env*.local

@@ -13,6 +13,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import NotificationBell from '@/components/NotificationBell';
 import { ServiceCardSkeleton } from '@/components/ShimmerBox';
 import { EmptyState } from '@/components/EmptyState';
+import { UserAvatar } from '@/components/UserAvatar';
 import { AdBannerCarousel, AdBanner } from '@/components/AdBannerCarousel';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { reportNativeScroll } from '@/lib/tab-bar-scroll';
@@ -43,6 +44,7 @@ export default function CustomerHome() {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [topTechnicians, setTopTechnicians] = useState<Profile[]>([]);
   const [diagnosisModal, setDiagnosisModal] = useState(false);
@@ -57,6 +59,7 @@ export default function CustomerHome() {
 
   const loadData = useCallback(async () => {
     try {
+      setLoadError(null);
       const cachedServices = await cacheGet<Service[]>('services', CacheTTL.services);
       if (cachedServices?.length) setServices(cachedServices);
 
@@ -130,8 +133,9 @@ export default function CustomerHome() {
       } else {
         setActiveOrder(null);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error loading home data:', err);
+      setLoadError(err?.message || 'تعذر تحميل البيانات');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -232,12 +236,16 @@ export default function CustomerHome() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
+      <OfflineBanner />
       {/* Header */}
         <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border, paddingTop: insets.top + 10 }]}>
         <View style={styles.headerTop}>
-          <View style={styles.headerUserText}>
-            <Text style={[styles.greeting, { color: colors.subtext }]}>مرحباً،</Text>
-            <Text style={[styles.userName, { color: colors.text }]}>{profile?.full_name || 'زبون'}</Text>
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, flex: 1 }}>
+            <UserAvatar name={profile?.full_name} size={42} />
+            <View style={styles.headerUserText}>
+              <Text style={[styles.greeting, { color: colors.subtext }]}>مرحباً،</Text>
+              <Text style={[styles.userName, { color: colors.text }]}>{profile?.full_name || 'زبون'}</Text>
+            </View>
           </View>
           <View style={styles.headerRight}>
             <NotificationBell />
@@ -313,7 +321,6 @@ export default function CustomerHome() {
         )}
 
 
-                <OfflineBanner />
 
 {/* شريط الطلب النشط */}
         {activeOrder && (
@@ -346,6 +353,16 @@ export default function CustomerHome() {
           </View>
           <ChevronLeft color="#fff" size={20} />
         </AppButton>
+
+        {loadError ? (
+          <EmptyState
+            icon="⚠️"
+            title="تعذر تحميل البيانات"
+            description={loadError}
+            actionLabel="إعادة المحاولة"
+            onAction={() => { setRefreshing(true); loadData(); }}
+          />
+        ) : null}
 
         {/* Categories Horizontal Scroll */}
         <Text style={[styles.sectionTitle, { color: colors.text }]}>الأقسام</Text>

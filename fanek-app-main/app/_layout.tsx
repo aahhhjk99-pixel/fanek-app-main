@@ -18,7 +18,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import { supabase } from '@/lib/supabase';
 import { registerForPushNotificationsAsync } from '@/lib/notifications';
-import { registerWebServiceWorker } from '@/lib/webPush';
+import { registerWebServiceWorker, enableWebPush, isWebPushSupported } from '@/lib/webPush';
 import { InstallPWA } from '@/components/InstallPWA';
 
 // تفعيل اتجاه اللغة العربية
@@ -122,6 +122,9 @@ export default function RootLayout() {
         const { data } = await supabase.auth.getUser();
         if (data?.user?.id && Platform.OS !== 'web') {
           await registerForPushNotificationsAsync(data.user.id);
+          if (isWebPushSupported()) {
+            enableWebPush(data.user.id).catch(() => {});
+          }
         }
 
         const authListener = supabase.auth.onAuthStateChange((_event, session) => {

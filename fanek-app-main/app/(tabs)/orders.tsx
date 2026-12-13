@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, ScrollView, RefreshControl, Linking, Alert, Platform, Pressable,
+  View, Text, StyleSheet, FlatList, RefreshControl, Linking, Alert, Platform, Pressable,
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import { MessageCircle, Phone, Trash2 } from 'lucide-react-native';
@@ -25,11 +25,13 @@ export default function OrdersScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<string>('all');
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadOrders = useCallback(async () => {
     if (!profile) return;
 
     try {
+      setLoadError(null);
       // 1. جلب الطلبات المخفية الخاصة بهذا المستخدم فقط
       const { data: hiddenData } = await supabase
         .from('hidden_orders')
@@ -62,6 +64,7 @@ export default function OrdersScreen() {
       setOrders((data as Order[]) || []);
     } catch (err: any) {
       console.error('Error loading orders:', err);
+      setLoadError(err?.message || 'تعذر تحميل الطلبات');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -167,27 +170,37 @@ export default function OrdersScreen() {
         </View>
       </View>
 
-      <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}
+      <FlatList
+        data={loading || loadError ? [] : filteredOrders}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24, flexGrow: 1 }]}
         scrollEventThrottle={16}
         onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadOrders} />}
-      >
-        {loading ? (
-          <Text style={[styles.emptyText, { color: colors.subtext }]}>جاري التحميل...</Text>
-        ) : filteredOrders.length === 0 ? (
-          <EmptyState
-            icon="📋"
-            title="لا توجد طلبات"
-            description="عندما يتم إنشاء طلبات جديدة ستظهر هنا مع حالتها وتفاصيلها."
-          />
-        ) : (
-          filteredOrders.map((order) => {
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadOrders(); }} tintColor={colors.primary} />}
+        ListEmptyComponent={
+          loading ? (
+            <Text style={[styles.emptyText, { color: colors.subtext }]}>جاري التحميل...</Text>
+          ) : loadError ? (
+            <EmptyState
+              icon="⚠️"
+              title="تعذر تحميل الطلبات"
+              description={loadError}
+              actionLabel="إعادة المحاولة"
+              onAction={() => { setRefreshing(true); loadOrders(); }}
+            />
+          ) : (
+            <EmptyState
+              icon="📋"
+              title="لا توجد طلبات"
+              description="عندما يتم إنشاء طلبات جديدة ستظهر هنا مع حالتها وتفاصيلها."
+            />
+          )
+        }
+        renderItem={({ item: order }) => {
             const Icon = getServiceIcon(order.service?.icon || 'wrench');
             const statusColor = ORDER_STATUS_COLORS[order.status] || colors.primary;
             return (
               <Pressable
-                key={order.id}
                 style={[styles.orderCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
                 onPress={() => router.push(`/order/${order.id}` as any)}
               >
@@ -270,9 +283,8 @@ export default function OrdersScreen() {
                 )}
               </Pressable>
             );
-          })
-        )}
-      </ScrollView>
+        }}
+      />
     </View>
   );
 }

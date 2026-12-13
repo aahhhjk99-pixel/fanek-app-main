@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { ChevronLeft, Search, Star, MapPin } from 'lucide-react-native';
+import { ChevronLeft, Star, MapPin } from 'lucide-react-native';
 import { AppButton } from '@/components/AppButton';
+import { AppInput } from '@/components/AppInput';
+import { EmptyState } from '@/components/EmptyState';
+import { UserAvatar } from '@/components/UserAvatar';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
 import { supabase } from '@/lib/supabase';
 import { calculateDistance } from '@/lib/format';
 import type { Profile } from '@/types/database';
+import { Radius, Space, Typography } from '@/lib/design-system';
 
 type TechnicianRow = Profile & { average_rating: number; review_count: number };
 
@@ -18,9 +22,11 @@ export default function TechniciansScreen() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadTechnicians = useCallback(async () => {
     try {
+      setLoadError(null);
       const { data, error } = await supabase
         .from('technician_public_profiles')
         .select('*')
@@ -43,100 +49,154 @@ export default function TechniciansScreen() {
         values.push(Number(review.rating));
         ratings.set(review.reviewed_id, values);
       });
-      setTechnicians(rows.map((row) => {
-        const values = ratings.get(row.id) || [];
-        return {
-          ...row,
-          average_rating: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0,
-          review_count: values.length,
-        };
-      }));
-    } catch (error) {
+      setTechnicians(
+        rows.map((row) => {
+          const values = ratings.get(row.id) || [];
+          return {
+            ...row,
+            average_rating: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0,
+            review_count: values.length,
+          };
+        })
+      );
+    } catch (error: any) {
       console.error('Technicians loading error:', error);
+      setLoadError(error?.message || 'تعذر تحميل الفنيين');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
-  useEffect(() => { loadTechnicians(); }, [loadTechnicians]);
+  useEffect(() => {
+    loadTechnicians();
+  }, [loadTechnicians]);
 
   const visibleTechnicians = useMemo(() => {
     const query = search.trim();
     return technicians
-      .filter((technician) => !query || technician.full_name.includes(query) || technician.specialty?.includes(query))
+      .filter(
+        (technician) =>
+          !query ||
+          (technician.full_name || '').includes(query) ||
+          (technician.specialty || '').includes(query)
+      )
       .sort((a, b) => b.average_rating - a.average_rating);
-  }, [search, technicians]);
+  }, [technicians, search]);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <AppButton onPress={() => router.back()} accessibilityLabel="رجوع"><ChevronLeft color={colors.text} size={24} /></AppButton>
-        <Text style={[styles.title, { color: colors.text }]}>الفنيون القريبون</Text>
-        <View style={{ width: 32 }} />
+        <AppButton onPress={() => router.back()} accessibilityLabel="رجوع">
+          <ChevronLeft color={colors.text} size={24} />
+        </AppButton>
+        <Text style={[styles.title, { color: colors.text }]}>مقارنة الفنيين</Text>
+        <View style={{ width: 24 }} />
       </View>
-      <View style={[styles.searchBox, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder }]}>
-        <Search color={colors.subtext} size={19} />
-        <TextInput
-                underlineColorAndroid="transparent"
-          style={[styles.searchInput, { color: colors.text }]}
-          placeholder="ابحث بالاسم أو التخصص..."
-          placeholderTextColor={colors.subtext}
+
+      <View style={styles.searchWrap}>
+        <AppInput
           value={search}
           onChangeText={setSearch}
-          textAlign="right"
+          placeholder="ابحث بالاسم أو التخصص..."
+          containerStyle={{ marginBottom: 0 }}
         />
       </View>
-      <ScrollView
-        contentContainerStyle={styles.body}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadTechnicians(); }} />}
-      >
-        <Text style={[styles.helper, { color: colors.subtext }]}>قارن التقييم والمسافة قبل إنشاء طلب الخدمة.</Text>
-        {loading ? <Text style={[styles.empty, { color: colors.subtext }]}>جاري تحميل الفنيين...</Text> : null}
-        {!loading && visibleTechnicians.length === 0 ? <Text style={[styles.empty, { color: colors.subtext }]}>لا يوجد فنيون متاحون حاليًا</Text> : null}
-        {visibleTechnicians.map((technician) => {
-          const distance = profile?.location_lat && technician.location_lat && profile.location_lng && technician.location_lng
-            ? calculateDistance(profile.location_lat, profile.location_lng, technician.location_lat, technician.location_lng)
-            : null;
+
+      <FlatList
+        data={loading || loadError ? [] : visibleTechnicians}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.list}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              loadTechnicians();
+            }}
+            tintColor={colors.primary}
+          />
+        }
+        ListEmptyComponent={
+          loading ? (
+            <Text style={[styles.hint, { color: colors.subtext }]}>جاري التحميل...</Text>
+          ) : loadError ? (
+            <EmptyState
+              icon="⚠️"
+              title="تعذر التحميل"
+              description={loadError}
+              actionLabel="إعادة المحاولة"
+              onAction={() => {
+                setRefreshing(true);
+                loadTechnicians();
+              }}
+            />
+          ) : (
+            <EmptyState icon="🔧" title="لا يوجد فنيون متاحون" description="جرّب لاحقاً أو عدّل البحث." />
+          )
+        }
+        renderItem={({ item: technician }) => {
+          const dist =
+            profile?.location_lat && technician.location_lat
+              ? calculateDistance(
+                  profile.location_lat,
+                  profile.location_lng!,
+                  technician.location_lat,
+                  technician.location_lng!
+                )
+              : null;
           return (
-            <View key={technician.id} style={[styles.card, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
-              <View style={[styles.avatar, { backgroundColor: colors.iconBg }]}>
-                <Text style={[styles.avatarText, { color: colors.primary }]}>{technician.full_name?.charAt(0) || 'ف'}</Text>
-              </View>
-              <View style={styles.info}>
+            <View style={[styles.card, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+              <UserAvatar name={technician.full_name} size={48} />
+              <View style={{ flex: 1, gap: 4 }}>
                 <Text style={[styles.name, { color: colors.text }]}>{technician.full_name || 'فني'}</Text>
-                <Text style={[styles.specialty, { color: colors.subtext }]}>{technician.specialty || 'فني صيانة منزلية'}</Text>
-                <View style={styles.metaRow}>
-                  <View style={styles.metaItem}><Star color={colors.accent} size={15} fill={colors.accent} /><Text style={[styles.meta, { color: colors.accent }]}>{technician.review_count ? `${technician.average_rating.toFixed(1)} (${technician.review_count})` : 'جديد'}</Text></View>
-                  {distance !== null ? <View style={styles.metaItem}><MapPin color={colors.subtext} size={15} /><Text style={[styles.meta, { color: colors.subtext }]}>{distance} كم</Text></View> : null}
+                <Text style={[styles.meta, { color: colors.subtext }]}>{technician.specialty || 'تخصص عام'}</Text>
+                <View style={styles.row}>
+                  <Star color={colors.accent} size={14} fill={colors.accent} />
+                  <Text style={[styles.meta, { color: colors.text }]}>
+                    {technician.average_rating ? technician.average_rating.toFixed(1) : '—'} ({technician.review_count})
+                  </Text>
+                  {dist != null ? (
+                    <>
+                      <MapPin color={colors.subtext} size={14} />
+                      <Text style={[styles.meta, { color: colors.subtext }]}>{dist.toFixed(1)} كم</Text>
+                    </>
+                  ) : null}
                 </View>
               </View>
-              <View style={[styles.availableDot, { backgroundColor: colors.success }]} />
             </View>
           );
-        })}
-      </ScrollView>
+        }}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingTop: 50, paddingHorizontal: 16, paddingBottom: 14, borderBottomWidth: 1, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontFamily: 'Cairo-Bold', fontSize: 18 },
-  searchBox: { margin: 16, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderRadius: 12, flexDirection: 'row-reverse', alignItems: 'center', gap: 8 },
-  searchInput: { flex: 1, fontFamily: 'Cairo-Regular', fontSize: 14, paddingVertical: 4 },
-  body: { paddingHorizontal: 16, paddingBottom: 36 },
-  helper: { fontFamily: 'Cairo-Regular', fontSize: 12, textAlign: 'right', marginBottom: 12 },
-  empty: { fontFamily: 'Cairo-Regular', fontSize: 14, textAlign: 'center', marginTop: 36 },
-  card: { borderRadius: 18, borderWidth: 1, padding: 14, marginBottom: 12, flexDirection: 'row-reverse', alignItems: 'center', gap: 12 },
-  avatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontFamily: 'Cairo-Bold', fontSize: 20 },
-  info: { flex: 1, alignItems: 'flex-end' },
-  name: { fontFamily: 'Cairo-Bold', fontSize: 15 },
-  specialty: { fontFamily: 'Cairo-Regular', fontSize: 12, marginTop: 2 },
-  metaRow: { flexDirection: 'row-reverse', gap: 12, marginTop: 7 },
-  metaItem: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4 },
-  meta: { fontFamily: 'Cairo-Medium', fontSize: 11 },
-  availableDot: { width: 10, height: 10, borderRadius: 5 },
+  header: {
+    paddingTop: 50,
+    paddingBottom: 14,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  title: { fontFamily: Typography.fontFamily.bold, fontSize: 18 },
+  searchWrap: { paddingHorizontal: Space.lg, paddingTop: Space.md },
+  list: { padding: Space.lg, paddingBottom: 40, flexGrow: 1, gap: 10 },
+  card: {
+    borderWidth: 1,
+    borderRadius: Radius.lg,
+    padding: Space.lg,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 10,
+  },
+  name: { fontFamily: Typography.fontFamily.bold, fontSize: 15, textAlign: 'right' },
+  meta: { fontFamily: Typography.fontFamily.regular, fontSize: 12, textAlign: 'right' },
+  row: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4, marginTop: 2 },
+  hint: { textAlign: 'center', marginTop: 40, fontFamily: Typography.fontFamily.regular },
 });

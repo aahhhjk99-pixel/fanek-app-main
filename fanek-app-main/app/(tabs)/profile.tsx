@@ -7,6 +7,7 @@ import {
   View, Text, StyleSheet, ScrollView, Alert, TextInput, Platform,
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
+import { UserAvatar } from '@/components/UserAvatar';
 import {
   User, Phone, MapPin, LogOut, ChevronLeft, Shield, Wallet,
   FileText, Settings, Moon, Sun, Trash2, Bell,
@@ -154,11 +155,7 @@ export default function ProfileScreen() {
         onScroll={(e) => reportNativeScroll(e.nativeEvent.contentOffset.y)}
       >
         <View style={[styles.profileCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
-          <View style={[styles.avatar, { backgroundColor: roleColor + '20' }]}>
-            <Text style={[styles.avatarText, { color: roleColor }]}>
-              {profile.full_name ? profile.full_name.charAt(0) : 'U'}
-            </Text>
-          </View>
+          <UserAvatar name={profile.full_name} size={64} color={roleColor} />
           {!editing ? (
             <View style={{ flex: 1 }}>
               <Text style={[styles.profileName, { color: colors.text }]}>{profile.full_name}</Text>
