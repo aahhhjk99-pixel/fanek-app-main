@@ -46,7 +46,7 @@ serve(async (req) => {
         body,
         sound: "default",
         priority: "high",
-        channelId: "fanek-orders",
+        channelId: "fanek-orders-v2",
         data: { orderId, ...(typeof data === "object" ? data : {}) },
       }),
     });

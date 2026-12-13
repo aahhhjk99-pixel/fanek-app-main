@@ -52,7 +52,7 @@
           "icon": "./assets/images/icon.png",
           "color": "#2563EB",
           "sounds": [],
-          "defaultChannel": "fanek-orders"
+          "defaultChannel": "fanek-orders-v2"
         }
       ],
       [

@@ -32,7 +32,7 @@ Deno.serve(async (req: Request) => {
       return json({ skipped: true, reason: "no_expo_token" });
     }
 
-    const response = await fetch("https://exp.host/--/api/v2/push/send", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(tokens.map((to) => ({ to, title: record.title || "إشعار جديد", body: record.body || "لديك إشعار جديد من فانيك", sound: null, priority: "normal", channelId: "fanek-orders", data: { notificationId: record.id, ...(record.data || {}) } }))) });
+    const response = await fetch("https://exp.host/--/api/v2/push/send", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(tokens.map((to) => ({ to, title: record.title || "إشعار جديد", body: record.body || "لديك إشعار جديد من فانيك", sound: "default", priority: "high", channelId: "fanek-orders-v2", data: { notificationId: record.id, ...(record.data || {}) } }))) });
     const result = await response.json().catch(() => ({})) as { data?: ExpoReceipt[] };
     if (!response.ok) throw new Error(`expo_http_${response.status}`);
     const invalidTokens = (result.data || []).map((receipt, index) => receipt.status === "error" && receipt.details?.error === "DeviceNotRegistered" ? tokens[index] : null).filter((token): token is string => Boolean(token));

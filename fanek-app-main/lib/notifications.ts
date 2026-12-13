@@ -4,21 +4,21 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { supabase } from '@/lib/supabase';
 
-/** إبقاء الإشعار في مركز النظام دون صوت أو Heads-up أثناء استخدام التطبيق. */
+/** إظهار الإشعار في مركز النظام وكـ Heads-up حتى أثناء استخدام التطبيق. */
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: false,
-    shouldShowBanner: false,
+    shouldShowAlert: true,
+    shouldShowBanner: true,
     shouldShowList: true,
-    shouldPlaySound: false,
+    shouldPlaySound: true,
     shouldSetBadge: true,
   }),
 });
 
 export const PUSH_CHANNELS = {
-  orders: 'fanek-orders',
-  general: 'fanek-general',
-  admin: 'fanek-admin',
+  orders: 'fanek-orders-v2',
+  general: 'fanek-general-v2',
+  admin: 'fanek-admin-v2',
 } as const;
 
 async function ensureAndroidChannels() {
@@ -27,23 +27,23 @@ async function ensureAndroidChannels() {
   await Notifications.setNotificationChannelAsync(PUSH_CHANNELS.orders, {
     name: 'طلبات فنّيك',
     description: 'طلبات جديدة وتحديثات الحالة',
-    importance: Notifications.AndroidImportance.LOW,
-    vibrationPattern: [0],
-    sound: undefined,
-    enableVibrate: false,
+    importance: Notifications.AndroidImportance.HIGH,
+    vibrationPattern: [0, 250, 150, 250],
+    sound: 'default',
+    enableVibrate: true,
     showBadge: true,
   });
 
   await Notifications.setNotificationChannelAsync(PUSH_CHANNELS.admin, {
     name: 'رسائل الإدارة',
-    importance: Notifications.AndroidImportance.LOW,
-    sound: undefined,
+    importance: Notifications.AndroidImportance.HIGH,
+    sound: 'default',
   });
 
   await Notifications.setNotificationChannelAsync(PUSH_CHANNELS.general, {
     name: 'إشعارات عامة',
-    importance: Notifications.AndroidImportance.LOW,
-    sound: undefined,
+    importance: Notifications.AndroidImportance.HIGH,
+    sound: 'default',
   });
 }
 
