@@ -71,7 +71,7 @@ export default function TechnicianHome() {
       setActiveOrder(active as Order | null);
 
       const currentBalance = walletData?.balance ?? 0;
-      if ((Boolean((profile as any).technician_enabled) || profile.technician_status === 'available') && currentBalance > 0) {
+      if (profile.technician_status === 'available' && currentBalance > 0) {
         const { data: newOrders, error: ordersError } = await supabase
           .from('orders')
           .select(`*, service:services(*), customer:profiles!orders_customer_id_fkey(*)`)
@@ -132,7 +132,7 @@ export default function TechnicianHome() {
       return;
     }
 
-    const enabled = Boolean((profile as any).technician_enabled) || profile.technician_status === 'available';
+    const enabled = profile.technician_status === 'available';
     const newEnabled = !enabled;
 
     // حدّث المحفظة قبل الحكم على الرصيد
@@ -158,31 +158,46 @@ export default function TechnicianHome() {
 
     setStatusUpdating(true);
     try {
+      const nextStatus = newEnabled ? 'available' : 'offline';
+
+      // مسار 1: RPC إن كانت منشورة على السيرفر
+      let done = false;
       const { data, error } = await supabase.rpc('set_technician_availability', {
         p_enabled: newEnabled,
       });
 
-      // إن لم تكن الدالة منشورة بعد: تحديث مباشر كمسار احتياطي
-      if (error) {
-        const msg = error.message || '';
-        const missingFn =
-          msg.includes('set_technician_availability') ||
-          msg.includes('Could not find the function') ||
-          error.code === 'PGRST202' ||
-          error.code === '42883';
-        if (!missingFn) throw error;
-
-        const { error: updErr } = await supabase
-          .from('profiles')
-          .update({
-            technician_enabled: newEnabled,
-            technician_status: newEnabled ? 'available' : 'offline',
-          } as any)
-          .eq('id', profile.id);
-        if (updErr) throw updErr;
-      } else if (data && typeof data === 'object' && (data as any).success === false) {
+      if (!error && data && typeof data === 'object' && (data as any).success === false) {
+        // رسالة منطقية من السيرفر (رصيد / اعتماد...) — لا نكمل بمسار بديل
         throw new Error((data as any).message || 'تعذر تحديث الحالة');
       }
+
+      if (!error && (!data || (data as any).success !== false)) {
+        done = true;
+      }
+
+      // مسار 2: تحديث technician_status فقط (متوافق مع قواعد البيانات القديمة بدون عمود technician_enabled)
+      if (!done) {
+        const msg = error?.message || '';
+        const recoverable =
+          !error ||
+          msg.includes('set_technician_availability') ||
+          msg.includes('Could not find the function') ||
+          msg.includes('technician_enabled') ||
+          msg.includes('schema cache') ||
+          error?.code === 'PGRST202' ||
+          error?.code === 'PGRST204' ||
+          error?.code === '42883';
+        if (!recoverable) throw error;
+
+        const { error: statusErr } = await supabase
+          .from('profiles')
+          .update({ technician_status: nextStatus } as any)
+          .eq('id', profile.id);
+        if (statusErr) throw statusErr;
+        done = true;
+      }
+
+      if (!done) throw new Error('تعذر تحديث الحالة');
 
       await refreshProfile();
       await loadData();
@@ -237,9 +252,8 @@ export default function TechnicianHome() {
     if (activeOrder) router.push(`/order/${activeOrder.id}` as any);
   };
 
-  const isAvailable =
-    Boolean((profile as any)?.technician_enabled) ||
-    profile?.technician_status === 'available';
+  // يعتمد على technician_status أولاً — يعمل حتى لو عمود technician_enabled غير منشور بعد
+  const isAvailable = profile?.technician_status === 'available';
 
   const requestAgentCode = async () => {
     if (!profile?.id) return;
