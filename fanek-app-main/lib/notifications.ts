@@ -73,7 +73,13 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
     const { status: existing } = await Notifications.getPermissionsAsync();
     let status = existing;
     if (existing !== 'granted') {
-      const req = await Notifications.requestPermissionsAsync();
+      const req = await Notifications.requestPermissionsAsync({
+        ios: {
+          allowAlert: true,
+          allowBadge: true,
+          allowSound: true,
+        },
+      });
       status = req.status;
     }
     if (status !== 'granted') {

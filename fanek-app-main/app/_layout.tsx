@@ -116,6 +116,7 @@ export default function RootLayout() {
   // تسجيل الإشعارات بطريقة آمنة لا تسبب شاشة بيضاء في حال الفشل
   useEffect(() => {
     let listener: any;
+    let pushTokenListener: Notifications.EventSubscription | undefined;
 
     const setupNotifications = async () => {
       try {
@@ -125,6 +126,21 @@ export default function RootLayout() {
           if (isWebPushSupported()) {
             enableWebPush(data.user.id).catch(() => {});
           }
+        }
+
+        if (Platform.OS !== 'web') {
+          pushTokenListener = Notifications.addPushTokenListener(async (nextToken) => {
+            const { data: current } = await supabase.auth.getUser();
+            if (!current.user?.id || !nextToken?.data) return;
+            await supabase.from('profiles').update({ push_token: nextToken.data }).eq('id', current.user.id);
+            await supabase.from('push_tokens').upsert({
+              user_id: current.user.id,
+              token: nextToken.data,
+              platform: Platform.OS,
+              last_seen_at: new Date().toISOString(),
+              enabled: true,
+            }, { onConflict: 'user_id,token' });
+          });
         }
 
         const authListener = supabase.auth.onAuthStateChange((_event, session) => {
@@ -142,6 +158,7 @@ export default function RootLayout() {
 
     return () => {
       if (listener) listener.unsubscribe();
+      pushTokenListener?.remove();
     };
   }, []);
 
