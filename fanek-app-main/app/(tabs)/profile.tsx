@@ -257,7 +257,7 @@ export default function ProfileScreen() {
 
         {editing && (
           <View style={styles.editActions}>
-            <AppButton style={[styles.saveBtn, { backgroundColor: colors.primary }]} onPress={handleSave} disabled={saving}>
+            <AppButton variant="primary" style={styles.saveBtn} onPress={handleSave} disabled={saving} loading={saving}>
               <Text style={styles.saveBtnText}>{saving ? 'جاري...' : 'حفظ'}</Text>
             </AppButton>
             <AppButton style={[styles.cancelBtn, { backgroundColor: colors.inputBg }]} onPress={() => { setEditing(false); setPassword(''); }}>

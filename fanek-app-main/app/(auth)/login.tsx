@@ -25,6 +25,10 @@ import { BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
 
 const REMEMBERED_PHONE_KEY = 'fanek.remembered_phone';
 
+const webNoFocus = Platform.OS === 'web'
+  ? ({ outlineWidth: 0, outlineStyle: 'none', outlineColor: 'transparent', boxShadow: 'none' } as any)
+  : null;
+
 export default function LoginScreen() {
   const { colors, mode } = useTheme();
   const { show } = useToast();
@@ -192,7 +196,7 @@ export default function LoginScreen() {
           <View style={[styles.phoneInput, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
             <Phone color={colors.accent} size={20} style={{ marginLeft: 8 }} />
             <TextInput
-              style={[styles.phoneField, { color: colors.text }, Platform.OS === 'web' ? ({ outline: 'none' } as any) : null]}
+              style={[styles.phoneField, { color: colors.text }, webNoFocus]}
               value={phone}
               onChangeText={setPhone}
               placeholder="091XXXXXXX"
@@ -207,7 +211,7 @@ export default function LoginScreen() {
           <Text style={[styles.label, { color: colors.text }]}>كلمة المرور</Text>
           <View style={styles.passwordInputGroup}>
             <TextInput
-              style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }, Platform.OS === 'web' ? ({ outline: 'none' } as any) : null]}
+              style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }, webNoFocus]}
               value={password}
               onChangeText={setPassword}
               placeholder="******"
@@ -231,6 +235,7 @@ export default function LoginScreen() {
 
         {/* Remember Me */}
         <AppButton
+          variant="ghost"
           style={styles.rememberMeRow}
           onPress={() => setRememberMe(!rememberMe)}
           activeOpacity={0.7}
@@ -246,9 +251,11 @@ export default function LoginScreen() {
         {/* Submit Button */}
         <Animated.View style={{ opacity: formOpacity, transform: [{ translateY: buttonEntrance }] }}>
         <AppButton
-          style={[styles.loginBtn, { backgroundColor: colors.primary }, loading && styles.loginBtnDisabled]}
+          variant="primary"
+          style={[styles.loginBtn, loading && styles.loginBtnDisabled]}
           onPress={handleLogin}
           disabled={loading}
+          loading={loading}
           activeOpacity={0.8}
         >
           {loading ? (

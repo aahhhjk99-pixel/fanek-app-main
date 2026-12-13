@@ -38,15 +38,19 @@ export default function Root({ children }: PropsWithChildren) {
           dangerouslySetInnerHTML={{
             __html: `
               * { -webkit-tap-highlight-color: transparent; }
-              input, textarea, select, button {
+              *:focus, *:focus-visible, *:active {
                 outline: none !important;
                 box-shadow: none !important;
               }
-              input:focus, textarea:focus, select:focus {
+              input, textarea, select, button, [role="button"], [data-focusable="true"] {
                 outline: none !important;
                 box-shadow: none !important;
+                -webkit-tap-highlight-color: transparent;
               }
-              [data-focusable="true"]:focus, [role="button"]:focus {
+              input:focus, textarea:focus, select:focus, button:focus,
+              [role="button"]:focus, [data-focusable="true"]:focus,
+              input:focus-visible, textarea:focus-visible, button:focus-visible,
+              [role="button"]:focus-visible {
                 outline: none !important;
                 box-shadow: none !important;
               }

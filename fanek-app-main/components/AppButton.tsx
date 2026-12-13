@@ -9,6 +9,7 @@ import {
   StyleProp,
   PressableProps,
   Text,
+  Platform,
 } from 'react-native';
 import { useTheme } from '@/lib/theme-context';
 import { haptics } from '@/lib/haptics';
@@ -121,6 +122,9 @@ export function AppButton({
         variantStyles[variant],
         pressed && !disabled && { opacity: activeOpacity, transform: [{ scale: 0.98 }] },
         (disabled || loading) && styles.disabled,
+        Platform.OS === 'web'
+          ? ({ outlineWidth: 0, outlineStyle: 'none', outlineColor: 'transparent', boxShadow: 'none' } as any)
+          : null,
         style,
       ]}
     >

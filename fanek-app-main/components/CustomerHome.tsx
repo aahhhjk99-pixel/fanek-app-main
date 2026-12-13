@@ -334,7 +334,8 @@ export default function CustomerHome() {
 
         {/* AI Diagnosis Button */}
         <AppButton
-          style={[styles.aiDiagnosisBtn, { backgroundColor: colors.primary }]}
+          variant="primary"
+          style={[styles.aiDiagnosisBtn]}
           onPress={() => setDiagnosisModal(true)}
           activeOpacity={0.88}
         >
@@ -516,7 +517,8 @@ export default function CustomerHome() {
             </AppButton>
 
             <AppButton
-              style={[styles.diagnoseBtn, { backgroundColor: colors.primary }, (diagnosing || (!diagnosisText.trim() && !diagnosisImageBase64)) && styles.submitBtnDisabled]}
+              variant="primary"
+              style={[styles.diagnoseBtn, (diagnosing || (!diagnosisText.trim() && !diagnosisImageBase64)) && styles.submitBtnDisabled]}
               onPress={runDiagnosis}
               disabled={diagnosing || (!diagnosisText.trim() && !diagnosisImageBase64)}
             >

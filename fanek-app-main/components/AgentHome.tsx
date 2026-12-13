@@ -410,7 +410,8 @@ export default function AgentHome() {
                   maxLength={6}
                 />
                 <AppButton
-                  style={[styles.send, { backgroundColor: colors.primary }]}
+                  variant="primary"
+                  style={styles.send}
                   onPress={() => rechargeTechnician(technician)}
                   loading={techSubmittingId === technician.id}
                   disabled={techSubmittingId === technician.id}
@@ -460,7 +461,8 @@ export default function AgentHome() {
                   style={[styles.amount, { color: colors.text, borderColor: colors.inputBorder }]}
                 />
                 <AppButton
-                  style={[styles.send, { backgroundColor: colors.primary }]}
+                  variant="primary"
+                  style={styles.send}
                   onPress={() => rechargeCustomer(customer)}
                   loading={customerSubmittingId === customer.id}
                   disabled={customerSubmittingId === customer.id}

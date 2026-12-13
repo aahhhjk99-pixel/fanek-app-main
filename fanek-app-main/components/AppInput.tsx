@@ -71,7 +71,7 @@ export const AppInput = forwardRef<TextInput, Props>(function AppInput(
           },
           inputStyle,
           style,
-          Platform.OS === 'web' ? ({ outlineWidth: 0, outline: 'none' } as any) : null,
+          Platform.OS === 'web' ? ({ outlineWidth: 0, outlineStyle: 'none', outlineColor: 'transparent', boxShadow: 'none' } as any) : null,
         ]}
       />
       {leftSlot}

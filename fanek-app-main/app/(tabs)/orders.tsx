@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, ScrollView, RefreshControl, Linking, Alert, Platform,
+  View, Text, StyleSheet, ScrollView, RefreshControl, Linking, Alert, Platform, Pressable,
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import { MessageCircle, Phone, Trash2 } from 'lucide-react-native';
@@ -186,11 +186,10 @@ export default function OrdersScreen() {
             const Icon = getServiceIcon(order.service?.icon || 'wrench');
             const statusColor = ORDER_STATUS_COLORS[order.status] || colors.primary;
             return (
-              <AppButton
+              <Pressable
                 key={order.id}
                 style={[styles.orderCard, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
                 onPress={() => router.push(`/order/${order.id}` as any)}
-                activeOpacity={0.85}
               >
                 <View style={styles.orderHeader}>
                   <View style={[styles.orderIconBox, { backgroundColor: colors.iconBg }]}>
@@ -269,7 +268,7 @@ export default function OrdersScreen() {
                     )}
                   </View>
                 )}
-              </AppButton>
+              </Pressable>
             );
           })
         )}
