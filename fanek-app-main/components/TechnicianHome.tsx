@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, ScrollView, RefreshControl, Alert, Image,
+  View, Text, StyleSheet, ScrollView, RefreshControl, Alert, Image, Platform,
 } from 'react-native';
 import {
   MapPin, Star, ChevronLeft, Clock, AlertCircle, CheckCircle, Wrench, ShieldCheck, Tag,
@@ -71,7 +71,7 @@ export default function TechnicianHome() {
       setActiveOrder(active as Order | null);
 
       const currentBalance = walletData?.balance ?? 0;
-      if ((profile as any).technician_enabled && profile.technician_status === 'available' && currentBalance > 0) {
+      if ((Boolean((profile as any).technician_enabled) || profile.technician_status === 'available') && currentBalance > 0) {
         const { data: newOrders, error: ordersError } = await supabase
           .from('orders')
           .select(`*, service:services(*), customer:profiles!orders_customer_id_fkey(*)`)
@@ -111,22 +111,87 @@ export default function TechnicianHome() {
     await loadData();
   };
 
+  const notify = (title: string, message: string) => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.alert(`${title}\n${message}`);
+    } else {
+      Alert.alert(title, message);
+    }
+  };
+
   const handleToggleStatus = async () => {
-    if (!profile) return;
-    const enabled = Boolean((profile as any).technician_enabled);
-    const newEnabled = !enabled;
-    if (isBlocked && newEnabled) {
-      Alert.alert('تنبيه', 'رصيد محفظتك غير كافٍ. لا يمكنك استقبال طلبات جديدة. يرجى شحن محفظتك أولاً.');
+    if (!profile?.id || statusUpdating) return;
+
+    // اعتماد الحساب أولاً
+    if ((profile as any).verification_status && (profile as any).verification_status !== 'approved') {
+      notify('الحساب غير مفعّل', 'يجب اعتماد حسابك من الإدارة قبل تفعيل استقبال الطلبات.');
       return;
     }
+    if ((profile as any).account_status && (profile as any).account_status !== 'active') {
+      notify('الحساب غير نشط', 'حسابك غير نشط حالياً. تواصل مع الدعم.');
+      return;
+    }
+
+    const enabled = Boolean((profile as any).technician_enabled) || profile.technician_status === 'available';
+    const newEnabled = !enabled;
+
+    // حدّث المحفظة قبل الحكم على الرصيد
+    let balance = wallet?.balance ?? 0;
+    try {
+      const { data: walletRow } = await supabase
+        .from('wallets')
+        .select('balance')
+        .eq('technician_id', profile.id)
+        .maybeSingle();
+      if (walletRow?.balance != null) {
+        balance = Number(walletRow.balance);
+        setWallet((prev) => (prev ? { ...prev, balance } : prev));
+      }
+    } catch {
+      // نكمل بالمتوفّر محلياً
+    }
+
+    if (newEnabled && balance <= 0) {
+      notify('الرصيد غير كافٍ', 'اشحن محفظتك أولاً حتى تتمكن من استقبال الطلبات.');
+      return;
+    }
+
     setStatusUpdating(true);
     try {
-      const { data, error } = await supabase.rpc('set_technician_availability', { p_enabled: newEnabled });
-      if (error) throw error;
-      if (!(data as any)?.success) throw new Error((data as any)?.message || 'تعذر تحديث الحالة');
+      const { data, error } = await supabase.rpc('set_technician_availability', {
+        p_enabled: newEnabled,
+      });
+
+      // إن لم تكن الدالة منشورة بعد: تحديث مباشر كمسار احتياطي
+      if (error) {
+        const msg = error.message || '';
+        const missingFn =
+          msg.includes('set_technician_availability') ||
+          msg.includes('Could not find the function') ||
+          error.code === 'PGRST202' ||
+          error.code === '42883';
+        if (!missingFn) throw error;
+
+        const { error: updErr } = await supabase
+          .from('profiles')
+          .update({
+            technician_enabled: newEnabled,
+            technician_status: newEnabled ? 'available' : 'offline',
+          } as any)
+          .eq('id', profile.id);
+        if (updErr) throw updErr;
+      } else if (data && typeof data === 'object' && (data as any).success === false) {
+        throw new Error((data as any).message || 'تعذر تحديث الحالة');
+      }
+
       await refreshProfile();
-    } catch {
-      Alert.alert('تعذر تحديث الحالة', 'لم نتمكن من تغيير حالة الاتصال. حاول مرة أخرى.');
+      await loadData();
+      notify(
+        'تم تحديث الحالة',
+        newEnabled ? 'أنت الآن متصل ويمكنك استقبال الطلبات.' : 'تم إيقاف استقبال الطلبات.',
+      );
+    } catch (e: any) {
+      notify('تعذر تحديث الحالة', e?.message || 'لم نتمكن من تغيير حالة الاتصال. حاول مرة أخرى.');
     } finally {
       setStatusUpdating(false);
     }
@@ -172,7 +237,9 @@ export default function TechnicianHome() {
     if (activeOrder) router.push(`/order/${activeOrder.id}` as any);
   };
 
-  const isAvailable = Boolean((profile as any)?.technician_enabled) && profile?.technician_status === 'available';
+  const isAvailable =
+    Boolean((profile as any)?.technician_enabled) ||
+    profile?.technician_status === 'available';
 
   const requestAgentCode = async () => {
     if (!profile?.id) return;
@@ -239,8 +306,10 @@ export default function TechnicianHome() {
           </View>
         </View>
         <AppButton
+          variant="primary"
           onPress={handleToggleStatus}
           loading={statusUpdating}
+          disabled={statusUpdating}
           accessibilityLabel={isAvailable ? 'تغيير الحالة إلى غير متصل' : 'تغيير الحالة إلى متاح'}
           style={[
             styles.statusToggleBtn,
