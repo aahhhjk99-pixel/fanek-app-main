@@ -93,7 +93,7 @@ export default function LiveTrackingMap({
       {/* شريط حالة التتبع */}
       <View style={styles.statusBanner}>
         <Text style={styles.statusText}>
-          {orderStatus === 'en_route' ? '🚗 الفني متحرك في الطريق إليك الآن' : '📍 بانتظار تحرك الفني وتحديث الإحداثيات'}
+          {orderStatus === 'en_route' ? '🚗 الفني في الطريق على خريطة Google' : '📍 بانتظار تحرك الفني وتحديث الإحداثيات'}
         </Text>
       </View>
     </View>

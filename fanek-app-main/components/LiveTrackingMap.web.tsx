@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 interface LiveTrackingMapProps {
@@ -10,41 +10,42 @@ interface LiveTrackingMapProps {
 
 declare global {
   interface Window {
-    L?: any;
+    google?: any;
+    __fanekGoogleMapsPromise?: Promise<void>;
   }
 }
 
-let leafletLoading: Promise<void> | null = null;
+const GOOGLE_KEY =
+  (typeof process !== 'undefined' &&
+    (process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY || process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY)) ||
+  '';
 
-function loadLeaflet(): Promise<void> {
+function loadGoogleMaps(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
-  if (window.L) return Promise.resolve();
-  if (leafletLoading) return leafletLoading;
+  if (window.google?.maps) return Promise.resolve();
+  if (window.__fanekGoogleMapsPromise) return window.__fanekGoogleMapsPromise;
 
-  leafletLoading = new Promise((resolve, reject) => {
-    const cssId = 'leaflet-css-fanek';
-    if (!document.getElementById(cssId)) {
-      const link = document.createElement('link');
-      link.id = cssId;
-      link.rel = 'stylesheet';
-      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-      document.head.appendChild(link);
-    }
-
+  window.__fanekGoogleMapsPromise = new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    // بدون مفتاح: نستخدم التضمين الرسمي لخرائط Google (iframe) — ليس OpenStreetMap
+    if (!GOOGLE_KEY) {
+      resolve();
+      return;
+    }
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_KEY}&language=ar`;
     script.async = true;
     script.onload = () => resolve();
-    script.onerror = () => reject(new Error('leaflet_load_failed'));
+    script.onerror = () => reject(new Error('google_maps_load_failed'));
     document.body.appendChild(script);
   });
 
-  return leafletLoading;
+  return window.__fanekGoogleMapsPromise;
 }
 
 /**
- * خريطة مضمّنة داخل التطبيق (Leaflet + OpenStreetMap tiles)
- * تتحدّث لحظياً مع موقع الفني بدون فتح تطبيق خارجي.
+ * خريطة Google داخل التطبيق:
+ * - مع مفتاح API: خريطة تفاعلية + علامة سيارة تتحرك لحظياً
+ * - بدون مفتاح: تضمين Google Maps رسمي داخل الصفحة يتحدّث مع موقع الفني
  */
 export default function LiveTrackingMap({
   technicianLocation,
@@ -53,7 +54,7 @@ export default function LiveTrackingMap({
   orderStatus,
 }: LiveTrackingMapProps) {
   const reactId = useId().replace(/:/g, '');
-  const mapDomId = `fanek-live-map-${reactId}`;
+  const mapDomId = `fanek-gmap-${reactId}`;
   const mapRef = useRef<any>(null);
   const techMarkerRef = useRef<any>(null);
   const customerMarkerRef = useRef<any>(null);
@@ -61,7 +62,7 @@ export default function LiveTrackingMap({
 
   const statusLabel =
     orderStatus === 'en_route'
-      ? `الفني ${technicianName || ''} يتحرك الآن — تابع حركته على الخريطة`
+      ? `🚗 الفني ${technicianName || ''} في الطريق — شاهد حركته على الخريطة`
       : orderStatus === 'arrived'
         ? 'الفني وصل إلى موقعك'
         : orderStatus === 'in_progress'
@@ -70,94 +71,103 @@ export default function LiveTrackingMap({
             ? 'تم قبول الطلب — بانتظار انطلاق الفني'
             : 'بانتظار بث موقع الفني';
 
+  // رابط تضمين Google (دائماً خرائط Google)
+  const embedSrc = useMemo(() => {
+    if (technicianLocation && customerLocation) {
+      return `https://maps.google.com/maps?saddr=${technicianLocation.lat},${technicianLocation.lng}&daddr=${customerLocation.lat},${customerLocation.lng}&hl=ar&dirflg=d&output=embed`;
+    }
+    const c = technicianLocation || customerLocation;
+    if (!c) return null;
+    return `https://maps.google.com/maps?q=${c.lat},${c.lng}&hl=ar&z=16&output=embed`;
+  }, [technicianLocation?.lat, technicianLocation?.lng, customerLocation?.lat, customerLocation?.lng]);
+
+  // خريطة Google JS API عند توفر المفتاح
   useEffect(() => {
+    if (!GOOGLE_KEY) return;
     let cancelled = false;
 
     const setup = async () => {
       try {
-        await loadLeaflet();
-        if (cancelled || !window.L) return;
-
+        await loadGoogleMaps();
+        if (cancelled || !window.google?.maps) return;
         const el = document.getElementById(mapDomId);
         if (!el) return;
 
+        const center = technicianLocation || customerLocation || { lat: 32.8872, lng: 13.1913 };
+
         if (!mapRef.current) {
-          const center = technicianLocation || customerLocation || { lat: 32.8872, lng: 13.1913 };
-          const map = window.L.map(mapDomId, {
+          mapRef.current = new window.google.maps.Map(el, {
+            center: { lat: center.lat, lng: center.lng },
+            zoom: 15,
+            mapTypeControl: false,
+            streetViewControl: false,
+            fullscreenControl: true,
             zoomControl: true,
-            attributionControl: true,
-          }).setView([center.lat, center.lng], 15);
-
-          window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution: '&copy; OpenStreetMap',
-          }).addTo(map);
-
-          mapRef.current = map;
+          });
         }
 
         const map = mapRef.current;
-        const L = window.L;
 
-        // موقع الزبون (ثابت)
+        // منزل الزبون
         if (customerLocation) {
           if (!customerMarkerRef.current) {
-            customerMarkerRef.current = L.marker([customerLocation.lat, customerLocation.lng], {
+            customerMarkerRef.current = new window.google.maps.Marker({
+              map,
+              position: { lat: customerLocation.lat, lng: customerLocation.lng },
               title: 'موقع الخدمة',
-            })
-              .addTo(map)
-              .bindPopup('موقع الخدمة (الزبون)');
+              label: { text: '🏠', fontSize: '16px' },
+            });
           } else {
-            customerMarkerRef.current.setLatLng([customerLocation.lat, customerLocation.lng]);
+            customerMarkerRef.current.setPosition({
+              lat: customerLocation.lat,
+              lng: customerLocation.lng,
+            });
           }
         }
 
-        // موقع الفني (يتحرك)
+        // سيارة الفني
         if (technicianLocation) {
           if (!techMarkerRef.current) {
-            const icon = L.divIcon({
-              className: 'fanek-tech-marker',
-              html: `<div style="background:#2563EB;color:#fff;border-radius:999px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);font-size:16px;">🚗</div>`,
-              iconSize: [34, 34],
-              iconAnchor: [17, 17],
+            techMarkerRef.current = new window.google.maps.Marker({
+              map,
+              position: { lat: technicianLocation.lat, lng: technicianLocation.lng },
+              title: technicianName ? `الفني: ${technicianName}` : 'الفني',
+              label: { text: '🚗', fontSize: '18px' },
             });
-            techMarkerRef.current = L.marker([technicianLocation.lat, technicianLocation.lng], {
-              icon,
-              title: technicianName || 'الفني',
-            })
-              .addTo(map)
-              .bindPopup(`الفني: ${technicianName || 'متصل'}`);
           } else {
-            techMarkerRef.current.setLatLng([technicianLocation.lat, technicianLocation.lng]);
+            techMarkerRef.current.setPosition({
+              lat: technicianLocation.lat,
+              lng: technicianLocation.lng,
+            });
           }
         }
 
-        // خط بين الفني والزبون
+        // خط الطريق
         if (technicianLocation && customerLocation) {
-          const latlngs = [
-            [technicianLocation.lat, technicianLocation.lng],
-            [customerLocation.lat, customerLocation.lng],
+          const path = [
+            { lat: technicianLocation.lat, lng: technicianLocation.lng },
+            { lat: customerLocation.lat, lng: customerLocation.lng },
           ];
           if (!lineRef.current) {
-            lineRef.current = L.polyline(latlngs, { color: '#2563EB', weight: 4, opacity: 0.85 }).addTo(map);
+            lineRef.current = new window.google.maps.Polyline({
+              path,
+              geodesic: true,
+              strokeColor: '#2563EB',
+              strokeOpacity: 0.9,
+              strokeWeight: 4,
+              map,
+            });
           } else {
-            lineRef.current.setLatLngs(latlngs);
+            lineRef.current.setPath(path);
           }
-          try {
-            map.fitBounds(latlngs, { padding: [40, 40], maxZoom: 16 });
-          } catch {
-            map.setView([technicianLocation.lat, technicianLocation.lng], 15);
-          }
+          const bounds = new window.google.maps.LatLngBounds();
+          path.forEach((p) => bounds.extend(p));
+          map.fitBounds(bounds, 48);
         } else if (technicianLocation) {
-          map.panTo([technicianLocation.lat, technicianLocation.lng]);
-        } else if (customerLocation) {
-          map.panTo([customerLocation.lat, customerLocation.lng]);
+          map.panTo({ lat: technicianLocation.lat, lng: technicianLocation.lng });
         }
-
-        // إصلاح حجم الخريطة بعد الظهور
-        setTimeout(() => map.invalidateSize(), 80);
       } catch (e) {
-        console.warn('Live map setup failed', e);
+        console.warn('Google Map setup failed', e);
       }
     };
 
@@ -167,34 +177,55 @@ export default function LiveTrackingMap({
     };
   }, [mapDomId, technicianLocation, customerLocation, technicianName]);
 
-  useEffect(() => {
-    return () => {
-      try {
-        if (mapRef.current) {
-          mapRef.current.remove();
-          mapRef.current = null;
-          techMarkerRef.current = null;
-          customerMarkerRef.current = null;
-          lineRef.current = null;
-        }
-      } catch {
-        // ignore
-      }
-    };
-  }, []);
+  // بدون مفتاح: Google embed داخل الصفحة + شارة سيارة
+  if (!GOOGLE_KEY) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.title}>خريطة Google — تتبع الفني</Text>
+        <Text style={styles.status}>{statusLabel}</Text>
+        <View style={styles.mapShell}>
+          {embedSrc ? (
+            <iframe
+              key={embedSrc}
+              title="Google Maps"
+              src={embedSrc}
+              style={styles.iframe as any}
+              allowFullScreen
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+          ) : (
+            <View style={styles.placeholder}>
+              <Text style={styles.placeholderText}>بانتظار موقع الفني...</Text>
+            </View>
+          )}
+          {technicianLocation ? (
+            <View style={styles.carBadge} pointerEvents="none">
+              <Text style={styles.carBadgeText}>🚗 الفني يتحرك</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={styles.hint}>
+          الخريطة داخل التطبيق (Google). تتحدّث مع تحرّك الفني أثناء الطريق.
+        </Text>
+        {technicianLocation ? (
+          <Text style={styles.coordinate}>
+            آخر موقع: {technicianLocation.lat.toFixed(5)}, {technicianLocation.lng.toFixed(5)}
+          </Text>
+        ) : null}
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>تتبع الفني داخل التطبيق</Text>
+      <Text style={styles.title}>خريطة Google — تتبع الفني</Text>
       <Text style={styles.status}>{statusLabel}</Text>
       <View style={styles.mapShell}>
-        {/* حاوية الخريطة الحقيقية داخل الصفحة */}
-        <div id={mapDomId} style={{ width: '100%', height: '100%', borderRadius: 12 }} />
+        <div id={mapDomId} style={{ width: '100%', height: '100%' }} />
       </View>
       <Text style={styles.hint}>
-        {technicianLocation
-          ? 'الموقع يتحدّث تلقائياً أثناء تحرّك الفني — لا حاجة لفتح تطبيق خارجي'
-          : 'بانتظار بث موقع الفني... سيظهر على الخريطة فور انطلاقه'}
+        🚗 علامة السيارة تتحرك تلقائياً مع موقع الفني داخل التطبيق
       </Text>
       {technicianLocation ? (
         <Text style={styles.coordinate}>
@@ -220,10 +251,41 @@ const styles = StyleSheet.create({
   status: { color: '#38BDF8', fontFamily: 'Cairo-Medium', fontSize: 13, textAlign: 'center' },
   mapShell: {
     width: '100%',
-    height: 340,
+    height: 360,
     borderRadius: 12,
     overflow: 'hidden',
     backgroundColor: '#1E293B',
+    position: 'relative',
+  },
+  iframe: {
+    width: '100%',
+    height: '100%',
+    borderWidth: 0,
+  } as any,
+  placeholder: {
+    flex: 1,
+    height: 360,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  placeholderText: { color: '#94A3B8', fontFamily: 'Cairo-Regular', fontSize: 13 },
+  carBadge: {
+    position: 'absolute',
+    top: 10,
+    alignSelf: 'center',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  carBadgeText: {
+    backgroundColor: 'rgba(37,99,235,0.92)',
+    color: '#fff',
+    overflow: 'hidden',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    fontFamily: 'Cairo-Bold',
+    fontSize: 12,
   },
   hint: { color: '#94A3B8', fontFamily: 'Cairo-Regular', fontSize: 12, textAlign: 'center', lineHeight: 18 },
   coordinate: { color: '#64748B', fontFamily: 'Cairo-Regular', fontSize: 11, textAlign: 'center' },
