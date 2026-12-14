@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, StyleSheet, Text, Platform } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT } from 'react-native-maps';
 import { Car, Home } from 'lucide-react-native';
@@ -16,6 +16,21 @@ export default function LiveTrackingMap({
   technicianName,
   orderStatus,
 }: LiveTrackingMapProps) {
+  const mapRef = useRef<MapView | null>(null);
+
+  useEffect(() => {
+    if (!technicianLocation || !mapRef.current) return;
+    mapRef.current.animateToRegion(
+      {
+        latitude: technicianLocation.lat,
+        longitude: technicianLocation.lng,
+        latitudeDelta: 0.01,
+        longitudeDelta: 0.01,
+      },
+      600,
+    );
+  }, [technicianLocation?.lat, technicianLocation?.lng]);
+
   // إحداثيات افتراضية (مثلاً طرابلس، ليبيا) في حال لم يتم تحديد الموقع بعد
   const defaultRegion = {
     latitude: customerLocation?.lat || 32.8872,
@@ -27,6 +42,7 @@ export default function LiveTrackingMap({
   return (
     <View style={styles.container}>
       <MapView
+        ref={mapRef}
         provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
         style={styles.map}
         mapType="standard"

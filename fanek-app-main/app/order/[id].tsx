@@ -147,9 +147,9 @@ export default function OrderDetailScreen() {
         const permission = await Location.requestForegroundPermissionsAsync();
         if (cancelled || permission.status !== Location.PermissionStatus.GRANTED) return;
         subscription = await Location.watchPositionAsync({
-          accuracy: Location.Accuracy.High,
-          timeInterval: 5000,
-          distanceInterval: 10,
+          accuracy: Location.Accuracy.Balanced,
+          timeInterval: 3000,
+          distanceInterval: 5,
         }, async ({ coords }) => {
           if (cancelled) return;
           setTechLocation({ lat: coords.latitude, lng: coords.longitude });
@@ -512,6 +512,8 @@ export default function OrderDetailScreen() {
 
         {/* خريطة تتبع الفني الحية بالأقمار الصناعية عندما يكون الطلب نشطاً ومقبولاً */}
         {['accepted', 'en_route', 'arrived', 'in_progress'].includes(order.status) && (
+          <>
+          <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 8 }]}>الخريطة المباشرة داخل التطبيق</Text>
           <LiveTrackingMap
             customerLocation={
               order.location_lat && order.location_lng
@@ -522,6 +524,7 @@ export default function OrderDetailScreen() {
             technicianName={order.technician?.full_name}
             orderStatus={order.status}
           />
+          </>
         )}
 
         <View style={[styles.section, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
