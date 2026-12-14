@@ -27,24 +27,48 @@ type NotificationRow = {
   data?: Record<string, any> | null;
 };
 
+function parseData(raw: any): Record<string, any> {
+  if (!raw) return {};
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  return typeof raw === 'object' ? raw : {};
+}
+
+function extractOrderId(data: Record<string, any>): string | null {
+  const candidates = [data.orderId, data.order_id, data.orderID, data.id];
+  for (const value of candidates) {
+    if (typeof value === 'string' && value.length >= 8) return value;
+  }
+  return null;
+}
+
 function resolveNotificationRoute(row: NotificationRow): string {
-  const data = (row.data || {}) as Record<string, any>;
-  const type = String(data.type || row.type || '').toLowerCase();
-  const orderId = data.orderId || data.order_id || data.orderID;
+  const data = parseData(row.data);
+  const type = String(data.type || row.type || row.title || '').toLowerCase();
+  const orderId = extractOrderId(data);
   const path = data.path || data.route || data.url;
 
   if (typeof path === 'string' && path.startsWith('/')) return path;
-  if (typeof orderId === 'string' && orderId) return `/order/${orderId}`;
+  if (orderId) return `/order/${orderId}`;
 
-  if (type.includes('wallet') || type.includes('recharge') || type.includes('topup')) return '/wallet';
-  if (type.includes('chat') && orderId) return `/chat/${orderId}`;
-  if (type.includes('offer')) return '/offers';
-  if (type.includes('new_order') || type.includes('order')) {
-    return orderId ? `/order/${orderId}` : '/(tabs)/orders';
+  if (type.includes('wallet') || type.includes('recharge') || type.includes('topup') || type.includes('شحن')) {
+    return '/wallet';
   }
-  if (type.includes('review') || type.includes('rating')) return '/my-reviews';
+  if (type.includes('chat') && orderId) return `/chat/${orderId}`;
+  if (type.includes('offer') || type.includes('عرض')) return '/offers';
+  if (type.includes('new_order') || type.includes('طلب') || type.includes('order')) {
+    // إن لم يوجد orderId نرجع للرئيسية حيث تظهر الطلبات المتاحة
+    return '/(tabs)';
+  }
+  if (type.includes('review') || type.includes('rating') || type.includes('تقييم')) return '/my-reviews';
 
-  return '/(tabs)/orders';
+  return '/(tabs)';
 }
 
 function formatWhen(iso: string): string {

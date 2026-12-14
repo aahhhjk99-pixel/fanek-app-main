@@ -588,10 +588,18 @@ export default function OrderDetailScreen() {
 
   if (!order) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.bg, justifyContent: 'center', alignItems: 'center' }]}>
-        <Text style={{ color: colors.subtext }}>الطلب غير موجود</Text>
-        <AppButton onPress={() => router.back()} style={{ marginTop: 16 }}>
-          <Text style={{ color: colors.primary }}>رجوع</Text>
+      <View style={[styles.container, { backgroundColor: colors.bg, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+        <Text style={{ color: colors.text, fontFamily: 'Cairo-Bold', fontSize: 16, textAlign: 'center' }}>
+          تعذر فتح الطلب
+        </Text>
+        <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Regular', fontSize: 13, textAlign: 'center', marginTop: 8, lineHeight: 20 }}>
+          قد يكون الطلب أُلغي أو لم يعد متاحاً، أو تحتاج تحديث الصفحة.
+        </Text>
+        <AppButton variant="primary" onPress={() => loadOrder()} style={{ marginTop: 16, paddingHorizontal: 20 }}>
+          <Text style={{ color: '#fff', fontFamily: 'Cairo-Bold' }}>إعادة المحاولة</Text>
+        </AppButton>
+        <AppButton variant="ghost" onPress={() => router.replace('/(tabs)' as any)} style={{ marginTop: 10 }}>
+          <Text style={{ color: colors.primary, fontFamily: 'Cairo-Bold' }}>العودة للرئيسية</Text>
         </AppButton>
       </View>
     );

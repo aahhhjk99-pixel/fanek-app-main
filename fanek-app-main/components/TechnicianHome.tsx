@@ -70,16 +70,26 @@ export default function TechnicianHome() {
       if (activeError) throw activeError;
       setActiveOrder(active as Order | null);
 
-      const currentBalance = walletData?.balance ?? 0;
-      if (profile.technician_status === 'available' && currentBalance > 0) {
+      const currentBalance = Number(walletData?.balance ?? 0);
+      const canReceive =
+        profile.technician_status === 'available' ||
+        Boolean((profile as any).technician_enabled);
+
+      if (canReceive) {
+        // طلبات جديدة غير معيّنة — تظهر في الرئيسية حتى يقبلها الفني
         const { data: newOrders, error: ordersError } = await supabase
           .from('orders')
           .select(`*, service:services(*), customer:profiles!orders_customer_id_fkey(*)`)
           .eq('status', 'new')
+          .is('technician_id', null)
           .order('created_at', { ascending: false })
-          .limit(20);
-        if (ordersError) throw ordersError;
-        setAvailableOrders((newOrders as Order[]) || []);
+          .limit(30);
+        if (ordersError) {
+          console.warn('available orders', ordersError);
+          setAvailableOrders([]);
+        } else {
+          setAvailableOrders((newOrders as Order[]) || []);
+        }
       } else {
         setAvailableOrders([]);
       }
@@ -97,6 +107,8 @@ export default function TechnicianHome() {
     if (!profile?.id) return;
     const channel = supabase
       .channel(`technician-home-${profile.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, () => { void loadData(); })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders' }, () => { void loadData(); })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${profile.id}` }, async () => {
         await refreshProfile();
         await loadData();
