@@ -2,17 +2,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import {
   ActivityIndicator,
+  FlatList,
+  Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { Bell, ChevronLeft } from 'lucide-react-native';
+import { Bell, ChevronLeft, ChevronLeft as OpenIcon } from 'lucide-react-native';
 import { AppButton } from '@/components/AppButton';
 import { supabase } from '@/lib/supabase';
 import { EmptyState } from '@/components/EmptyState';
 import { useTheme } from '@/lib/theme-context';
+import { Radius, Space, Typography } from '@/lib/design-system';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type NotificationRow = {
   id: string;
@@ -44,8 +47,22 @@ function resolveNotificationRoute(row: NotificationRow): string {
   return '/(tabs)/orders';
 }
 
+function formatWhen(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString('ar-LY', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
 export default function NotificationsScreen() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [rows, setRows] = useState<NotificationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -92,63 +109,105 @@ export default function NotificationsScreen() {
       await supabase.from('notifications').update({ read_at: readAt }).eq('id', row.id);
       setRows((current) => current.map((r) => (r.id === row.id ? { ...r, read_at: readAt } : r)));
     }
-    const route = resolveNotificationRoute(row);
-    router.push(route as any);
+    router.push(resolveNotificationRoute(row) as any);
   };
+
+  const unreadCount = rows.filter((r) => !r.read_at).length;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border }]}>
-        <AppButton size="icon" onPress={() => router.back()} accessibilityLabel="رجوع">
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.headerBg,
+            borderBottomColor: colors.border,
+            paddingTop: Math.max(insets.top, 12) + 8,
+          },
+        ]}
+      >
+        <AppButton size="icon" variant="ghost" onPress={() => router.back()} accessibilityLabel="رجوع">
           <ChevronLeft color={colors.text} size={24} />
         </AppButton>
-        <Text style={[styles.title, { color: colors.text }]}>الإشعارات</Text>
+        <View style={styles.headerCenter}>
+          <Text style={[styles.title, { color: colors.text }]}>الإشعارات</Text>
+          {unreadCount > 0 ? (
+            <Text style={[styles.subtitle, { color: colors.subtext }]}>{unreadCount} غير مقروء</Text>
+          ) : null}
+        </View>
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.body}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-      >
-        {loading ? (
-          <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
-        ) : rows.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <EmptyState icon="🔔" title="لا توجد إشعارات" description="ستظهر هنا تنبيهات الطلبات والمحفظة." />
-          </View>
-        ) : (
-          rows.map((row) => (
-            <AppButton
-              key={row.id}
-              onPress={() => openNotification(row)}
-              style={[
-                styles.card,
-                {
-                  backgroundColor: colors.cardBg,
-                  borderColor: row.read_at ? colors.border : colors.primary,
-                  borderWidth: 1,
-                },
-              ]}
-              accessibilityLabel={row.title}
-            >
-              <View style={styles.cardTop}>
-                {!row.read_at ? <View style={[styles.dot, { backgroundColor: colors.primary }]} /> : null}
-                <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={2}>
-                  {row.title}
-                </Text>
-                <Bell color={colors.subtext} size={16} />
-              </View>
-              <Text style={[styles.cardBody, { color: colors.subtext }]} numberOfLines={3}>
-                {row.body}
-              </Text>
-              <Text style={[styles.date, { color: colors.subtext }]}>
-                {new Date(row.created_at).toLocaleString('ar-LY')}
-              </Text>
-              <Text style={[styles.openHint, { color: colors.primary }]}>اضغط للفتح ←</Text>
-            </AppButton>
-          ))
-        )}
-      </ScrollView>
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.primary} size="large" />
+        </View>
+      ) : (
+        <FlatList
+          data={rows}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={[styles.list, { paddingBottom: 40 + insets.bottom }]}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyWrap}>
+              <EmptyState
+                icon="🔔"
+                title="لا توجد إشعارات"
+                description="ستظهر هنا تنبيهات الطلبات والمحفظة والتقييمات."
+              />
+            </View>
+          }
+          renderItem={({ item: row }) => {
+            const unread = !row.read_at;
+            return (
+              <Pressable
+                onPress={() => openNotification(row)}
+                style={({ pressed }) => [
+                  styles.card,
+                  {
+                    backgroundColor: unread ? colors.primaryLight || colors.cardBg : colors.cardBg,
+                    borderColor: unread ? colors.primary : colors.border,
+                    opacity: pressed ? 0.92 : 1,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={row.title}
+              >
+                <View style={styles.cardHeader}>
+                  <View
+                    style={[
+                      styles.iconBubble,
+                      { backgroundColor: unread ? colors.primary : colors.inputBg || colors.border },
+                    ]}
+                  >
+                    <Bell color={unread ? '#fff' : colors.subtext} size={18} />
+                  </View>
+                  <View style={styles.cardHeaderText}>
+                    <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={2}>
+                      {row.title}
+                    </Text>
+                    <Text style={[styles.date, { color: colors.subtext }]}>{formatWhen(row.created_at)}</Text>
+                  </View>
+                  {unread ? <View style={[styles.unreadDot, { backgroundColor: colors.primary }]} /> : null}
+                </View>
+
+                {row.body ? (
+                  <Text style={[styles.cardBody, { color: colors.subtext }]} numberOfLines={3}>
+                    {row.body}
+                  </Text>
+                ) : null}
+
+                <View style={styles.cardFooter}>
+                  <Text style={[styles.openHint, { color: colors.primary }]}>افتح التفاصيل</Text>
+                  <OpenIcon color={colors.primary} size={16} />
+                </View>
+              </Pressable>
+            );
+          }}
+        />
+      )}
     </View>
   );
 }
@@ -156,22 +215,97 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
-    paddingTop: 50,
     paddingBottom: 14,
-    paddingHorizontal: 16,
+    paddingHorizontal: Space.lg,
     borderBottomWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  title: { fontFamily: 'Cairo-Bold', fontSize: 19 },
-  body: { padding: 16, gap: 10, paddingBottom: 40 },
-  card: { borderRadius: 14, padding: 14, alignItems: 'stretch' },
-  cardTop: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  cardTitle: { fontFamily: 'Cairo-Bold', fontSize: 15, textAlign: 'right', flex: 1 },
-  cardBody: { fontFamily: 'Cairo-Regular', fontSize: 13, marginTop: 6, textAlign: 'right', lineHeight: 20 },
-  date: { fontFamily: 'Cairo-Regular', fontSize: 11, marginTop: 8, textAlign: 'right' },
-  openHint: { fontFamily: 'Cairo-Bold', fontSize: 12, marginTop: 8, textAlign: 'left' },
-  emptyWrap: { alignItems: 'center', marginTop: 60, gap: 10, paddingHorizontal: 24 },
+  headerCenter: { flex: 1, alignItems: 'center', gap: 2 },
+  title: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 18,
+    textAlign: 'center',
+  },
+  subtitle: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 12,
+    textAlign: 'center',
+  },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  list: {
+    paddingHorizontal: Space.lg,
+    paddingTop: Space.lg,
+    gap: Space.md,
+    flexGrow: 1,
+  },
+  card: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    padding: Space.lg,
+    marginBottom: Space.md,
+  },
+  cardHeader: {
+    flexDirection: 'row-reverse',
+    alignItems: 'flex-start',
+    gap: Space.md,
+  },
+  iconBubble: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardHeaderText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
+  cardTitle: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 15,
+    textAlign: 'right',
+    lineHeight: 22,
+  },
+  date: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 11,
+    textAlign: 'right',
+  },
+  unreadDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    marginTop: 6,
+  },
+  cardBody: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 13,
+    textAlign: 'right',
+    lineHeight: 22,
+    marginTop: Space.md,
+  },
+  cardFooter: {
+    marginTop: Space.md,
+    paddingTop: Space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(148,163,184,0.35)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: 4,
+  },
+  openHint: {
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: 12,
+  },
+  emptyWrap: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 80,
+    paddingHorizontal: 24,
+  },
 });
