@@ -581,6 +581,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingTop: 10, paddingBottom: 16, paddingHorizontal: 16, borderBottomWidth: 1 },
   headerTop: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
+  headerUserBlock: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 },
   headerUserText: { alignItems: 'flex-end', flexShrink: 1, minWidth: 0 },
   headerRight: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, flexShrink: 0 },
   brandBadge: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 6 },

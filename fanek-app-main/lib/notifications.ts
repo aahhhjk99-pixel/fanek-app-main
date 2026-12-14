@@ -103,13 +103,17 @@ export async function registerForPushNotificationsAsync(userId: string): Promise
       console.error('Push: فشل حفظ التوكن', error.message);
       return null;
     }
-    await supabase.from('push_tokens').upsert({
+    const { error: deviceError } = await supabase.from('push_tokens').upsert({
       user_id: userId,
       token,
       platform: Platform.OS,
       last_seen_at: new Date().toISOString(),
       enabled: true,
     }, { onConflict: 'user_id,token' });
+    if (deviceError) {
+      console.error('Push: فشل حفظ جهاز الإشعارات', deviceError.message);
+      return null;
+    }
     return token;
   } catch (err) {
     console.error('Push registration error:', err);

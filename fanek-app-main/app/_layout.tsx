@@ -131,11 +131,14 @@ export default function RootLayout() {
     const setupNotifications = async () => {
       try {
         const { data } = await supabase.auth.getUser();
-        if (data?.user?.id && Platform.OS !== 'web') {
-          await registerForPushNotificationsAsync(data.user.id);
-          if (isWebPushSupported()) {
-            enableWebPush(data.user.id).catch(() => {});
+        if (data?.user?.id && Platform.OS === 'web') {
+          // لا نطلب الإذن تلقائياً خارج تفاعل المستخدم، لكن نعيد مزامنة
+          // الاشتراك الموجود حتى يستمر الإشعار بعد إغلاق المتصفح.
+          if (isWebPushSupported() && Notification.permission === 'granted') {
+            await enableWebPush(data.user.id);
           }
+        } else if (data?.user?.id) {
+          await registerForPushNotificationsAsync(data.user.id);
         }
 
         if (Platform.OS !== 'web') {
@@ -154,7 +157,11 @@ export default function RootLayout() {
         }
 
         const authListener = supabase.auth.onAuthStateChange((_event, session) => {
-          if (session?.user?.id && Platform.OS !== 'web') {
+          if (session?.user?.id && Platform.OS === 'web') {
+            if (isWebPushSupported() && Notification.permission === 'granted') {
+              enableWebPush(session.user.id).catch(() => {});
+            }
+          } else if (session?.user?.id) {
             registerForPushNotificationsAsync(session.user.id).catch(() => {});
           }
         });
