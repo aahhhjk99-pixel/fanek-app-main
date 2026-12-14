@@ -1,5 +1,5 @@
 /* FANEK PWA Service Worker — offline shell + web push */
-const CACHE_VERSION = 'fanek-pwa-v7';
+const CACHE_VERSION = 'fanek-pwa-v8';
 const APP_SHELL = [
   './',
   './index.html',

@@ -107,59 +107,83 @@ export default function OrderDetailScreen() {
 
   useEffect(() => { loadOrder(); }, [loadOrder]);
 
-  // تتبع موقع الفني Realtime
+  // تتبع موقع الفني: Realtime + polling (حتى لو قناة Realtime تأخرت)
   useEffect(() => {
     if (!order?.technician_id) return;
     const isActive = ['accepted', 'en_route', 'arrived', 'in_progress'].includes(order.status);
     if (!isActive) return;
 
-    if (profile?.role === 'customer') {
-      supabase.from('technician_locations')
-        .select('latitude, longitude')
-        .eq('technician_id', order.technician_id)
-        .maybeSingle()
-        .then(({ data }) => {
-          if (data?.latitude != null && data?.longitude != null) {
-            setTechLocation({ lat: Number(data.latitude), lng: Number(data.longitude) });
-          }
-        });
+    const techId = order.technician_id;
 
-      const channelName = `technician-location-${order.technician_id}_${Date.now()}`;
-      const channel = supabase.channel(channelName)
-        .on('postgres_changes', {
-          event: '*', schema: 'public', table: 'technician_locations',
-          filter: `technician_id=eq.${order.technician_id}`,
-        }, (payload) => {
-          const next = payload.new as { latitude?: number | null; longitude?: number | null };
-          if (next.latitude != null && next.longitude != null) {
-            setTechLocation({ lat: Number(next.latitude), lng: Number(next.longitude) });
-          }
-        })
+    const pullLocation = async () => {
+      const { data } = await supabase
+        .from('technician_locations')
+        .select('latitude, longitude, updated_at')
+        .eq('technician_id', techId)
+        .maybeSingle();
+      if (data?.latitude != null && data?.longitude != null) {
+        setTechLocation({ lat: Number(data.latitude), lng: Number(data.longitude) });
+      }
+    };
+
+    if (profile?.role === 'customer' || profile?.role === 'admin') {
+      void pullLocation();
+
+      const channel = supabase
+        .channel(`technician-location-${techId}-${id}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'technician_locations',
+            filter: `technician_id=eq.${techId}`,
+          },
+          (payload) => {
+            const next = payload.new as { latitude?: number | null; longitude?: number | null };
+            if (next?.latitude != null && next?.longitude != null) {
+              setTechLocation({ lat: Number(next.latitude), lng: Number(next.longitude) });
+            }
+          },
+        )
         .subscribe();
-      return () => { supabase.removeChannel(channel); };
+
+      // احتياطي كل 4 ثوانٍ — الزبون يشوف الحركة بدون تحديث يدوي
+      const poll = setInterval(() => {
+        void pullLocation();
+      }, 4000);
+
+      return () => {
+        clearInterval(poll);
+        void supabase.removeChannel(channel);
+      };
     }
 
-    if (profile?.role !== 'technician' || profile.id !== order.technician_id) return;
+    if (profile?.role !== 'technician' || profile.id !== techId) return;
+
     let cancelled = false;
     let subscription: Location.LocationSubscription | null = null;
     const startWatching = async () => {
       try {
         const permission = await Location.requestForegroundPermissionsAsync();
         if (cancelled || permission.status !== Location.PermissionStatus.GRANTED) return;
-        subscription = await Location.watchPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-          timeInterval: 3000,
-          distanceInterval: 5,
-        }, async ({ coords }) => {
-          if (cancelled) return;
-          setTechLocation({ lat: coords.latitude, lng: coords.longitude });
-          await supabase.from('technician_locations').upsert({
-            technician_id: profile.id,
-            latitude: coords.latitude,
-            longitude: coords.longitude,
-            updated_at: new Date().toISOString(),
-          });
-        });
+        subscription = await Location.watchPositionAsync(
+          {
+            accuracy: Location.Accuracy.Balanced,
+            timeInterval: 2500,
+            distanceInterval: 4,
+          },
+          async ({ coords }) => {
+            if (cancelled) return;
+            setTechLocation({ lat: coords.latitude, lng: coords.longitude });
+            await supabase.from('technician_locations').upsert({
+              technician_id: profile.id,
+              latitude: coords.latitude,
+              longitude: coords.longitude,
+              updated_at: new Date().toISOString(),
+            });
+          },
+        );
       } catch (error) {
         console.warn('Location error', error);
       }
@@ -169,20 +193,57 @@ export default function OrderDetailScreen() {
       cancelled = true;
       subscription?.remove();
     };
-  }, [order?.technician_id, order?.status, profile?.id, profile?.role]);
+  }, [order?.technician_id, order?.status, profile?.id, profile?.role, id]);
 
-  // الاشتراك اللحظي للطلب
+  // الاشتراك اللحظي لحالة الطلب + polling حتى يتغيّر الوضع عند الزبون فوراً
   useEffect(() => {
     if (!id) return;
-    const channelName = `order-detail-${id}_${Date.now()}`;
-    const channel = supabase.channel(channelName)
-      .on('postgres_changes',
+
+    const applyOrderPatch = (row: Record<string, any>) => {
+      if (!row || row.id !== id) return;
+      setOrder((current) => {
+        if (!current) return current;
+        const nextStatus = (row.status as OrderStatus) || current.status;
+        // تنبيه بسيط عند تغيّر الحالة
+        if (nextStatus && nextStatus !== current.status && profile?.role === 'customer') {
+          const label = ORDER_STATUS_LABELS[nextStatus] || nextStatus;
+          show(`تم تحديث حالة الطلب: ${label}`, 'success');
+        }
+        return {
+          ...current,
+          ...row,
+          status: nextStatus,
+          // الحفاظ على العلاقات المحمّلة
+          service: current.service,
+          customer: current.customer,
+          technician: current.technician,
+        } as Order;
+      });
+    };
+
+    const channel = supabase
+      .channel(`order-detail-${id}`)
+      .on(
+        'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'orders', filter: `id=eq.${id}` },
-        () => { loadOrder(); }
+        (payload) => {
+          if (payload.new) applyOrderPatch(payload.new as Record<string, any>);
+          // إعادة جلب كاملة للتفاصيل المرتبطة
+          void loadOrder();
+        },
       )
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [id, loadOrder]);
+
+    // polling احتياطي كل 5 ثوانٍ — ما عادش الزبون يحتاج يحدّث الصفحة
+    const poll = setInterval(() => {
+      void loadOrder();
+    }, 5000);
+
+    return () => {
+      clearInterval(poll);
+      void supabase.removeChannel(channel);
+    };
+  }, [id, loadOrder, profile?.role]);
 
   const updateStatus = async (status: OrderStatus) => {
     if (!order || !profile) return;
