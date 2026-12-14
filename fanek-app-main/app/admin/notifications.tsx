@@ -122,14 +122,25 @@ export default function AdminNotificationsScreen() {
         channelId: PUSH_CHANNELS.admin,
         data: { type: 'admin' },
       });
+      const recipientIds = (recipients || []).map((recipient) => recipient.id);
+      let webSubscriptionQuery = supabase
+        .from('web_push_subscriptions')
+        .select('id', { count: 'exact', head: true });
+      if (recipientIds.length > 0) {
+        webSubscriptionQuery = webSubscriptionQuery.in('user_id', recipientIds);
+      }
+      const { count: webSubscriptionCount } = await webSubscriptionQuery;
       let pushNote = '';
       if (messages.length > 0) {
         const pushResult = await sendExpoPushAsync(messages);
         pushNote = pushResult.ok
           ? ` وتم إرسال Push إلى ${messages.length} جهازاً.`
           : ' وحُفظ في التطبيق لكن فشل جزء من إرسال Push.';
-      } else {
-        pushNote = ' (لا توجد أجهزة مسجّلة بـ Push Token بعد).';
+      }
+      if (webSubscriptionCount && webSubscriptionCount > 0) {
+        pushNote += ` وسيتم إرسال إشعار الشاشة إلى ${webSubscriptionCount} اشتراك Web Push.`;
+      } else if (messages.length === 0) {
+        pushNote = ' (لا يوجد جهاز Android مسجّل ولا اشتراك Web Push لهذا الجمهور).';
       }
 
       showAlert('نجاح', `تم حفظ الإشعار.${pushNote}`);
