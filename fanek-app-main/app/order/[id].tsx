@@ -55,6 +55,7 @@ export default function OrderDetailScreen() {
   const [hasSubmittedReview, setHasSubmittedReview] = useState(false);
   const [submittingPayment, setSubmittingPayment] = useState(false);
   const [submittingWalletPayment, setSubmittingWalletPayment] = useState(false);
+  const [submittingInvoice, setSubmittingInvoice] = useState(false);
   const [respondingPriceMod, setRespondingPriceMod] = useState(false);
 
   const loadOrder = useCallback(async () => {
@@ -304,27 +305,33 @@ export default function OrderDetailScreen() {
   };
 
   const issueInvoice = async () => {
-    if (!order || !profile) return;
+    if (!order || !profile || submittingInvoice) return;
     const labor = parseFloat(laborCost) || 0;
     const parts = parseFloat(partsCost) || 0;
     if (labor <= 0 && parts <= 0) {
       show('أدخل التكلفة', 'error');
       return;
     }
-    const { data, error } = await supabase.rpc('issue_invoice', {
-      p_order_id: order.id,
-      p_labor_cost: labor,
-      p_parts_cost: parts,
-    });
+    setSubmittingInvoice(true);
+    try {
+      const { data, error } = await supabase.rpc('issue_invoice', {
+        p_order_id: order.id,
+        p_labor_cost: labor,
+        p_parts_cost: parts,
+      });
+      const result = data as { success?: boolean; message?: string } | null;
+      if (error) throw error;
+      if (!result?.success) throw new Error(result?.message || 'فشل إصدار الفاتورة');
 
-    if (error || !(data as { success?: boolean } | null)?.success) {
-      show(error?.message || 'فشل إصدار الفاتورة', 'error');
-    } else {
       show('تم إصدار الفاتورة وخصم العمولة بنجاح', 'success');
       setShowInvoiceForm(false);
       setLaborCost('');
       setPartsCost('');
-      loadOrder();
+      await loadOrder();
+    } catch (err: any) {
+      show(err?.message || 'فشل إصدار الفاتورة', 'error');
+    } finally {
+      setSubmittingInvoice(false);
     }
   };
 
@@ -806,8 +813,11 @@ export default function OrderDetailScreen() {
             <AppButton
               style={[styles.submitDisputeBtn, { backgroundColor: colors.primary }]}
               onPress={issueInvoice}
+              disabled={submittingInvoice}
             >
-              <Text style={styles.submitDisputeBtnText}>إصدار الفاتورة وخصم العمولة</Text>
+              <Text style={styles.submitDisputeBtnText}>
+                {submittingInvoice ? 'جارٍ إصدار الفاتورة...' : 'إصدار الفاتورة وخصم العمولة'}
+              </Text>
             </AppButton>
           </View>
         </View>

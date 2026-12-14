@@ -36,6 +36,15 @@ CREATE TABLE IF NOT EXISTS public.app_settings (
   updated_at timestamptz DEFAULT now()
 );
 
+-- The original support-settings table may already exist with a different
+-- shape. Keep its columns and add the financial settings columns safely.
+ALTER TABLE public.app_settings
+  ADD COLUMN IF NOT EXISTS key text,
+  ADD COLUMN IF NOT EXISTS value jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+CREATE UNIQUE INDEX IF NOT EXISTS app_settings_key_unique
+  ON public.app_settings (key);
+
 INSERT INTO public.app_settings (key, value) VALUES
   ('visit_fee', '15'::jsonb),
   ('fanek_hold_percent', '10'::jsonb),
