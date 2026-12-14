@@ -78,9 +78,19 @@ export default function RootLayout() {
 
   useEffect(() => {
     const routeFromData = (data: Record<string, unknown> | undefined) => {
-      const orderId = data?.orderId ?? data?.order_id;
+      const orderId = data?.orderId ?? data?.order_id ?? data?.data?.orderId ?? data?.data?.order_id;
+      const notifType = String(data?.type || data?.data?.type || '').toLowerCase();
       if (typeof orderId === 'string' && orderId) {
         router.push(`/order/${orderId}` as any);
+        return;
+      }
+      if (notifType.includes('wallet') || notifType.includes('recharge')) {
+        router.push('/wallet' as any);
+        return;
+      }
+      if (notifType.includes('review') || notifType.includes('rating')) {
+        router.push('/my-reviews' as any);
+        return;
         return;
       }
       const screen = data?.screen;

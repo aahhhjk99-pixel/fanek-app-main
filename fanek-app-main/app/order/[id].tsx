@@ -57,6 +57,7 @@ export default function OrderDetailScreen() {
   const [submittingWalletPayment, setSubmittingWalletPayment] = useState(false);
   const [submittingInvoice, setSubmittingInvoice] = useState(false);
   const [respondingPriceMod, setRespondingPriceMod] = useState(false);
+  const [acceptingNew, setAcceptingNew] = useState(false);
 
   const loadOrder = useCallback(async () => {
     if (!id) return;
@@ -244,6 +245,24 @@ export default function OrderDetailScreen() {
       void supabase.removeChannel(channel);
     };
   }, [id, loadOrder, profile?.role]);
+
+  const handleAcceptNewOrder = async () => {
+    if (!order || !profile || profile.role !== 'technician') return;
+    setAcceptingNew(true);
+    try {
+      const { data, error } = await supabase.rpc('accept_order', { p_order_id: order.id });
+      if (error) throw error;
+      if (data && typeof data === 'object' && (data as any).success === false) {
+        throw new Error((data as any).message || 'تعذر قبول الطلب');
+      }
+      show('تم قبول الطلب', 'success');
+      await loadOrder();
+    } catch (e: any) {
+      show(e?.message || 'تعذر قبول الطلب', 'error');
+    } finally {
+      setAcceptingNew(false);
+    }
+  };
 
   const updateStatus = async (status: OrderStatus) => {
     if (!order || !profile) return;
@@ -665,6 +684,17 @@ export default function OrderDetailScreen() {
         )}
 
         {/* ===== أزرار تقدم الحالة للفني ===== */}
+        {isTechnician && order.status === 'new' && !order.technician_id && (
+          <AppButton
+            style={[styles.statusActionBtn, { backgroundColor: colors.success }]}
+            onPress={handleAcceptNewOrder}
+            loading={acceptingNew}
+            accessibilityLabel="قبول الطلب"
+          >
+            <Text style={styles.statusActionBtnText}>قبول الطلب</Text>
+          </AppButton>
+        )}
+
         {isTechnician && order.status === 'accepted' && (
           <AppButton
             style={[styles.statusActionBtn, { backgroundColor: colors.primary }]}

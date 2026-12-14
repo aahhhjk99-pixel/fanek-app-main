@@ -412,18 +412,27 @@ export default function TechnicianHome() {
           </View>
         )}
 
-        <View style={[styles.walletMiniCard, { backgroundColor: colors.walletCardBg }]}>
+        <AppButton
+          onPress={handleOpenWallet}
+          style={[styles.walletMiniCard, { backgroundColor: colors.walletCardBg }]}
+          accessibilityLabel="فتح المحفظة"
+        >
           <View style={styles.walletInfo}>
             <Text style={[styles.walletLabel, { color: 'rgba(255,255,255,0.8)' }]}>رصيد المحفظة</Text>
             <Text style={[styles.walletBalance, { color: colors.walletCardText }]}>{formatCurrency(effectiveBalance)}</Text>
           </View>
-          <AppButton onPress={() => router.push('/my-reviews' as any)} variant="outline" accessibilityLabel="تقييماتي" style={{ marginBottom: 8 }}>
-            <Text style={{ color: colors.primary, fontFamily: 'Cairo-Bold' }}>⭐ تقييمات خدمتي</Text>
-          </AppButton>
-          <AppButton onPress={handleOpenWallet} variant="outline" accessibilityLabel="فتح المحفظة">
-            <ChevronLeft color={colors.walletCardText} size={20} />
-          </AppButton>
-        </View>
+          <ChevronLeft color={colors.walletCardText} size={22} />
+        </AppButton>
+
+        <AppButton
+          onPress={() => router.push('/my-reviews' as any)}
+          variant="secondary"
+          accessibilityLabel="تقييمات خدمتي"
+          style={[styles.reviewsEntry, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+        >
+          <Text style={{ color: colors.text, fontFamily: 'Cairo-Bold', fontSize: 14 }}>⭐ تقييمات خدمتي</Text>
+          <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Regular', fontSize: 12 }}>عرض ملاحظات الزبائن</Text>
+        </AppButton>
 
         {isBlocked && (
           <View style={[styles.blockedBanner, { backgroundColor: colors.blockedBg, borderColor: colors.blockedBorder }]}>
@@ -507,14 +516,12 @@ export default function TechnicianHome() {
                       <Text style={[styles.warrantyNoteText, { color: colors.success }]}>يلتزم بضمان 3 أيام على الصيانة</Text>
                     </View>
                     <AppButton
-                      style={[styles.acceptBtn, { backgroundColor: colors.success }]}
-                      onPress={() => handleAcceptOrder(order)}
-                      loading={acceptingOrderId === order.id}
-                      variant="secondary"
-                      accessibilityLabel="قبول الطلب"
+                      style={[styles.acceptBtn, { backgroundColor: colors.primary }]}
+                      onPress={() => router.push(`/order/${order.id}` as any)}
+                      variant="primary"
+                      accessibilityLabel="عرض الطلب من الإشعار"
                     >
-                      <CheckCircle color="#fff" size={22} />
-                      <Text style={styles.acceptBtnText}>قبول الطلب</Text>
+                      <Text style={styles.acceptBtnText}>عرض الطلب والرد</Text>
                     </AppButton>
                   </View>
                 );
@@ -584,6 +591,16 @@ const styles = StyleSheet.create({
   rejectedText: { flex: 1, fontFamily: 'Cairo-Regular', fontSize: 13, lineHeight: 20, textAlign: 'right' },
   levelBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   levelBadgeText: { fontFamily: 'Cairo-Bold', fontSize: 11, color: '#0A0E17' },
+  reviewsEntry: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: 2,
+  },
   walletMiniCard: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', borderRadius: 20, padding: 20, marginBottom: 16 },
   walletInfo: { alignItems: 'flex-end' },
   walletLabel: { fontFamily: 'Cairo-Regular', fontSize: 13, marginBottom: 4, textAlign: 'right' },
