@@ -25,6 +25,7 @@ export default function CreateRequestScreen() {
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [searchStatusText, setSearchStatusText] = useState('اطلب الآن');
+  const [searchSeconds, setSearchSeconds] = useState(0);
   const [address, setAddress] = useState(profile?.location_address || '');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
     profile?.location_lat && profile?.location_lng
@@ -97,9 +98,11 @@ export default function CreateRequestScreen() {
       show('الخدمة المطلوبة غير متوفرة', 'error');
       return;
     }
+    if (submitting) return;
 
     setSubmitting(true);
-    setSearchStatusText('جارٍ البحث عن أقرب فني وتثبيت الطلب...');
+    setSearchSeconds(45);
+    setSearchStatusText('جاري البحث عن فني قريب... 45ث');
 
     try {
       const customerLat = coords?.lat ?? profile.location_lat ?? 32.8872;
@@ -107,7 +110,7 @@ export default function CreateRequestScreen() {
       const orderAddress = address || profile.location_address || 'طرابلس، ليبيا';
       const orderDescription = description.trim() || `طلب خدمة: ${service.name}`;
 
-      // المسار المفضّل: RPC ذري
+      // إنشاء الطلب بحالة new — الفني يقبله يدوياً (لا تعيين تلقائي)
       const { data: rpcResult, error: rpcError } = await supabase.rpc('create_order', {
         p_service_id: service.id,
         p_customer_lat: customerLat,
@@ -117,37 +120,84 @@ export default function CreateRequestScreen() {
         p_max_distance_km: 35.0,
       });
 
-      if (!rpcError && rpcResult && (rpcResult as any).success && (rpcResult as any).order_id) {
-        show('تم إرسال الطلب للفنيين القريبين بنجاح!', 'success');
-        router.replace(`/order/${(rpcResult as any).order_id}` as any);
-        return;
-      }
-
       const rpcMsg = ((rpcResult as any)?.message || rpcError?.message || '') as string;
-      if (rpcMsg.includes('طلب نشط') || rpcMsg.includes('لا يتوفر فني')) {
+      if (rpcMsg.includes('طلب نشط')) {
+        show(rpcMsg || 'لديك طلب نشط بالفعل', 'error');
+        const { data: activeOrders } = await supabase
+          .from('orders')
+          .select('id')
+          .eq('customer_id', profile.id)
+          .not('status', 'in', '("completed","cancelled")')
+          .limit(1);
+        if (activeOrders?.[0]?.id) router.replace(`/order/${activeOrders[0].id}` as any);
         setSubmitting(false);
+        setSearchSeconds(0);
         setSearchStatusText('اطلب الآن');
-        if (rpcMsg.includes('طلب نشط')) {
-          show(rpcMsg, 'error');
-          const { data: activeOrders } = await supabase
-            .from('orders')
-            .select('id')
-            .eq('customer_id', profile.id)
-            .not('status', 'in', '("completed","cancelled")')
-            .limit(1);
-          if (activeOrders?.[0]?.id) router.replace(`/order/${activeOrders[0].id}` as any);
-        } else {
-          Alert.alert('اعتذار', 'لا يتوفر فني بالقرب منك حالياً، نأسف، يرجى المحاولة لاحقاً.');
-        }
         return;
       }
 
-      // لا يوجد fallback لتعيين الطلب من العميل؛ ذلك يتجاوز القفل الذري
-      // والتوزيع والإشعارات الخادمية وقد ينتج طلباً مقبولاً بلا Push.
-      throw new Error('خدمة توزيع الطلبات غير متاحة حالياً. حاول مرة أخرى بعد قليل.');
+      if (rpcError || !(rpcResult as any)?.success || !(rpcResult as any)?.order_id) {
+        throw new Error(rpcMsg || 'تعذر إنشاء الطلب. حاول مرة أخرى.');
+      }
+
+      const orderId = (rpcResult as any).order_id as string;
+
+      // عدّاد 45 ثانية: ننتظر قبول فني (موافقة يدوية) — بدون تعيين تلقائي
+      const deadline = Date.now() + 45_000;
+      let accepted = false;
+
+      while (Date.now() < deadline) {
+        const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        setSearchSeconds(left);
+        setSearchStatusText(`جاري البحث عن فني قريب... ${left}ث`);
+
+        const { data: row } = await supabase
+          .from('orders')
+          .select('id, status, technician_id')
+          .eq('id', orderId)
+          .maybeSingle();
+
+        if (row && row.technician_id && row.status !== 'new' && row.status !== 'cancelled') {
+          accepted = true;
+          break;
+        }
+        if (row?.status === 'cancelled') break;
+
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+
+      if (accepted) {
+        show('تم قبول الطلب من فني — جاري فتح التفاصيل', 'success');
+        router.replace(`/order/${orderId}` as any);
+        return;
+      }
+
+      // انتهى الوقت بدون قبول — إلغاء الطلب وإبلاغ الزبون
+      try {
+        await supabase.rpc('cancel_order', {
+          p_order_id: orderId,
+          p_reason: 'انتهى وقت البحث دون توفر فني يقبل الطلب',
+        });
+      } catch {
+        await supabase
+          .from('orders')
+          .update({ status: 'cancelled' } as any)
+          .eq('id', orderId)
+          .eq('status', 'new');
+      }
+
+      Alert.alert(
+        'لا يتوفر فنيون الآن',
+        'لم يتم العثور على فني متاح يقبل الطلب خلال 45 ثانية. حاول في المرة القادمة.',
+      );
+      show('حاول في المرة القادمة لعدم توفر فنيين حالياً', 'error');
+      setSubmitting(false);
+      setSearchSeconds(0);
+      setSearchStatusText('اطلب الآن');
     } catch (err: any) {
       show(err.message || 'حدث خطأ أثناء معالجة الطلب', 'error');
       setSubmitting(false);
+      setSearchSeconds(0);
       setSearchStatusText('اطلب الآن');
     }
   };

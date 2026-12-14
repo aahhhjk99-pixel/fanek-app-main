@@ -13,6 +13,7 @@ import {
   MinusCircle,
   Wallet,
   Settings,
+  Star,
   ShieldCheck,
   Store,
   Tag,
@@ -164,6 +165,7 @@ export default function AdminHome() {
         <ActionCard icon={<DollarSign color={colors.accent} size={28} />} title="المالية" hint={formatCurrency(stats.commission)} colors={colors} onPress={() => go('/admin/financials')} />
         <ActionCard icon={<Wallet color="#22C55E" size={28} />} title="طلبات الشحن" hint="مراجعة الشحن" colors={colors} onPress={() => go('/admin/recharges')} />
         <ActionCard icon={<MinusCircle color="#EF4444" size={28} />} title="الخصومات" hint="خصم من محافظ الفنيين" colors={colors} onPress={() => go('/admin/deductions')} />
+        <ActionCard icon={<Star color="#FBBF24" size={28} />} title="التقييمات" hint="تقييمات وملاحظات الفنيين" colors={colors} onPress={() => go('/admin/reviews')} />
         <ActionCard icon={<Settings color="#A8B2C5" size={28} />} title="الإعدادات" hint="الضمان والمعاينة" colors={colors} onPress={() => go('/admin/support-config')} />
       </View>
 

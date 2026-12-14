@@ -417,6 +417,9 @@ export default function TechnicianHome() {
             <Text style={[styles.walletLabel, { color: 'rgba(255,255,255,0.8)' }]}>رصيد المحفظة</Text>
             <Text style={[styles.walletBalance, { color: colors.walletCardText }]}>{formatCurrency(effectiveBalance)}</Text>
           </View>
+          <AppButton onPress={() => router.push('/my-reviews' as any)} variant="outline" accessibilityLabel="تقييماتي" style={{ marginBottom: 8 }}>
+            <Text style={{ color: colors.primary, fontFamily: 'Cairo-Bold' }}>⭐ تقييمات خدمتي</Text>
+          </AppButton>
           <AppButton onPress={handleOpenWallet} variant="outline" accessibilityLabel="فتح المحفظة">
             <ChevronLeft color={colors.walletCardText} size={20} />
           </AppButton>
