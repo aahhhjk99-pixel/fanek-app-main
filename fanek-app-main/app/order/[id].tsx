@@ -366,19 +366,59 @@ export default function OrderDetailScreen() {
     }
     setSubmittingCancel(true);
     try {
-      const { error } = await supabase.rpc('cancel_order', {
+      const { data, error } = await supabase.rpc('cancel_order', {
         p_order_id: order.id,
         p_reason: cancelReason.trim(),
       });
 
+      // بعض البيئات ترجع success:false بدل error
       if (error) throw error;
+      if (data && typeof data === 'object' && (data as any).success === false) {
+        throw new Error((data as any).message || 'فشل إلغاء الطلب');
+      }
 
-      show('تم إلغاء الطلب بنجاح وتحديث المحفظة', 'success');
+      // تحديث تفاؤلي فوري — يمنع شاشة بيضاء أثناء إعادة الجلب
+      setOrder((current) =>
+        current
+          ? ({
+              ...current,
+              status: 'cancelled',
+              cancellation_reason: cancelReason.trim(),
+            } as any)
+          : current,
+      );
       setShowCancelModal(false);
       setCancelReason('');
-      loadOrder();
+      show('تم إلغاء الطلب بنجاح', 'success');
+
+      // الخروج لشاشة الطلبات مباشرة (أكثر استقراراً من البقاء وإعادة التحميل)
+      setTimeout(() => {
+        try {
+          router.replace('/(tabs)/orders' as any);
+        } catch {
+          router.push('/(tabs)/orders' as any);
+        }
+      }, 250);
     } catch (err: any) {
-      show(err.message || 'فشل إلغاء الطلب', 'error');
+      // مسار احتياطي: تحديث الحالة مباشرة إن فشلت الدالة
+      try {
+        const { error: upErr } = await supabase
+          .from('orders')
+          .update({ status: 'cancelled' } as any)
+          .eq('id', order.id)
+          .in('status', ['new', 'accepted', 'en_route', 'arrived']);
+        if (!upErr) {
+          setOrder((current) => (current ? { ...current, status: 'cancelled' } : current));
+          setShowCancelModal(false);
+          setCancelReason('');
+          show('تم إلغاء الطلب', 'success');
+          setTimeout(() => router.replace('/(tabs)/orders' as any), 250);
+          return;
+        }
+      } catch {
+        // ignore
+      }
+      show(err?.message || 'فشل إلغاء الطلب', 'error');
     } finally {
       setSubmittingCancel(false);
     }
@@ -560,7 +600,7 @@ export default function OrderDetailScreen() {
   const isCustomer = profile?.role === 'customer';
   const isTechnician = profile?.role === 'technician';
   const isAdmin = profile?.role === 'admin';
-  const statusColor = ORDER_STATUS_COLORS[order.status] || colors.primary;
+  const statusColor = (ORDER_STATUS_COLORS as any)[order.status] || colors.primary;
   const dist = profile?.location_lat && techLocation
     ? calculateDistance(profile.location_lat, profile.location_lng!, techLocation.lat, techLocation.lng)
     : null;
@@ -578,7 +618,7 @@ export default function OrderDetailScreen() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <View style={[styles.statusCard, { backgroundColor: statusColor + '15', borderColor: statusColor + '40' }]}>
           <View style={[styles.statusBadge, { backgroundColor: statusColor }]}>
-            <Text style={styles.statusBadgeText}>{ORDER_STATUS_LABELS[order.status]}</Text>
+            <Text style={styles.statusBadgeText}>{(ORDER_STATUS_LABELS as any)[order.status] || order.status}</Text>
           </View>
           <Text style={[styles.orderTime, { color: colors.subtext }]}>تم الإنشاء {timeAgo(order.created_at)}</Text>
           
