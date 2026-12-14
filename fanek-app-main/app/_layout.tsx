@@ -78,8 +78,11 @@ export default function RootLayout() {
 
   useEffect(() => {
     const routeFromData = (data: Record<string, unknown> | undefined) => {
-      const orderId = data?.orderId ?? data?.order_id ?? data?.data?.orderId ?? data?.data?.order_id;
-      const notifType = String(data?.type || data?.data?.type || '').toLowerCase();
+      const nested = data?.data && typeof data.data === 'object'
+        ? data.data as Record<string, unknown>
+        : undefined;
+      const orderId = data?.orderId ?? data?.order_id ?? nested?.orderId ?? nested?.order_id;
+      const notifType = String(data?.type || nested?.type || '').toLowerCase();
       if (typeof orderId === 'string' && orderId) {
         router.push(`/order/${orderId}` as any);
         return;
@@ -90,7 +93,6 @@ export default function RootLayout() {
       }
       if (notifType.includes('review') || notifType.includes('rating')) {
         router.push('/my-reviews' as any);
-        return;
         return;
       }
       const screen = data?.screen;

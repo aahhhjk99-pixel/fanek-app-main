@@ -74,7 +74,7 @@ export default function AdminReviewsScreen() {
       if (role && role !== 'technician') return;
       const id = r.reviewed_id;
       const name = (r.reviewed as any)?.full_name || 'فني';
-      const cur = map.get(id) || { id, name, avg: 0, count: 0, reviews: [] };
+      const cur: TechAgg = map.get(id) || { id, name, avg: 0, count: 0, reviews: [] };
       cur.reviews.push(r);
       cur.count += 1;
       map.set(id, cur);
@@ -88,7 +88,7 @@ export default function AdminReviewsScreen() {
       rows.forEach((r) => {
         const id = r.reviewed_id;
         const name = (r.reviewed as any)?.full_name || id.slice(0, 8);
-        const cur = map.get(id) || { id, name, avg: 0, count: 0, reviews: [] };
+        const cur: TechAgg = map.get(id) || { id, name, avg: 0, count: 0, reviews: [] };
         cur.reviews.push(r);
         cur.count += 1;
         map.set(id, cur);

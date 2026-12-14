@@ -81,8 +81,10 @@ export default function AdminNotificationsScreen() {
       const rows = (recipients || []).map((r) => ({
         title: t,
         body: b,
+        target_type: targetType,
         recipient_id: r.id,
         type: 'admin',
+        data: { screen: 'notifications', source: 'admin_broadcast' },
         created_by: profile?.id || null,
       }));
 
@@ -95,6 +97,8 @@ export default function AdminNotificationsScreen() {
             title: t,
             body: b,
             target_type: targetType,
+            type: 'admin',
+            data: { screen: 'notifications', source: 'admin_broadcast' },
             created_by: profile?.id || null,
           });
           if (error) throw error;
@@ -104,6 +108,8 @@ export default function AdminNotificationsScreen() {
           title: t,
           body: b,
           target_type: targetType,
+          type: 'admin',
+          data: { screen: 'notifications', source: 'admin_broadcast' },
           created_by: profile?.id || null,
         });
       }
