@@ -59,13 +59,18 @@ export default function OrderDetailScreen() {
 
   const loadOrder = useCallback(async () => {
     if (!id) return;
-    const { data } = await supabase.from('orders').select(`
+    try {
+    const { data, error } = await supabase.from('orders').select(`
       *, service:services(*), customer:profiles!orders_customer_id_fkey(*),
       technician:profiles!orders_technician_id_fkey(*)
     `).eq('id', id).maybeSingle();
+    if (error) throw error;
     const orderData = data as Order | null;
-    setOrder(orderData);
-    setTechnician(orderData?.technician || null);
+    // لا نفرّغ الطلب الحالي إذا فشل الجلب — يمنع الشاشة البيضاء
+    if (orderData) {
+      setOrder(orderData);
+      setTechnician(orderData?.technician || null);
+    }
 
     if (orderData?.technician_id) {
       const { data: techData } = await supabase.from('profiles')
@@ -92,7 +97,11 @@ export default function OrderDetailScreen() {
       if (!submitted && profile.role === 'customer') setShowRatingModal(true);
     }
 
-    setLoading(false);
+    } catch (e) {
+      console.warn('loadOrder failed', e);
+    } finally {
+      setLoading(false);
+    }
   }, [id, profile?.id, profile?.role]);
 
   useEffect(() => { loadOrder(); }, [loadOrder]);
@@ -175,7 +184,7 @@ export default function OrderDetailScreen() {
   }, [id, loadOrder]);
 
   const updateStatus = async (status: OrderStatus) => {
-    if (!order) return;
+    if (!order || !profile) return;
 
     if (status === 'accepted') {
       const { data: techWallet } = await supabase
@@ -191,13 +200,53 @@ export default function OrderDetailScreen() {
       }
     }
 
+    // عند خطوات التتبع: حدّث موقع الفني الحالي قبل/مع تغيير الحالة
+    if (
+      profile.role === 'technician' &&
+      profile.id === order.technician_id &&
+      ['en_route', 'arrived', 'in_progress', 'work_done'].includes(status)
+    ) {
+      try {
+        const permission = await Location.requestForegroundPermissionsAsync();
+        if (permission.status === Location.PermissionStatus.GRANTED) {
+          const pos = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.High,
+          });
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          setTechLocation({ lat, lng });
+          await supabase.from('technician_locations').upsert({
+            technician_id: profile.id,
+            latitude: lat,
+            longitude: lng,
+            updated_at: new Date().toISOString(),
+          });
+          await supabase
+            .from('profiles')
+            .update({ location_lat: lat, location_lng: lng } as any)
+            .eq('id', profile.id);
+        } else {
+          show('فعّل صلاحية الموقع لتحديث مكانك على الخريطة', 'error');
+        }
+      } catch (locErr) {
+        console.warn('location update on status', locErr);
+      }
+    }
+
     const updates: { status: OrderStatus; completed_at?: string } = { status };
     if (status === 'completed') updates.completed_at = new Date().toISOString();
+
+    // تحديث تفاؤلي — يبقى الطلب على الشاشة بلا شاشة بيضاء
+    const previousStatus = order.status;
+    setOrder((current) => (current ? { ...current, status } : current));
+
     const { error } = await supabase.from('orders').update(updates).eq('id', order.id);
     if (error) {
+      setOrder((current) => (current ? { ...current, status: previousStatus } : current));
       show('فشل تحديث الحالة', 'error');
     } else {
       show('تم تحديث حالة الطلب', 'success');
+      // إعادة الجلب دون مسح الحالة الحالية
       loadOrder();
     }
   };
@@ -424,7 +473,7 @@ export default function OrderDetailScreen() {
   const isCustomer = profile?.role === 'customer';
   const isTechnician = profile?.role === 'technician';
   const isAdmin = profile?.role === 'admin';
-  const statusColor = ORDER_STATUS_COLORS[order.status];
+  const statusColor = ORDER_STATUS_COLORS[order.status] || colors.primary;
   const dist = profile?.location_lat && techLocation
     ? calculateDistance(profile.location_lat, profile.location_lng!, techLocation.lat, techLocation.lng)
     : null;

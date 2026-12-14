@@ -240,22 +240,24 @@ export default function CustomerHome() {
       {/* Header */}
         <View style={[styles.header, { backgroundColor: colors.headerBg, borderBottomColor: colors.border, paddingTop: insets.top + 10 }]}>
         <View style={styles.headerTop}>
-          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, flex: 1 }}>
-            <UserAvatar name={profile?.full_name} size={42} />
-            <View style={styles.headerUserText}>
-              <Text style={[styles.greeting, { color: colors.subtext }]}>مرحباً،</Text>
-              <Text style={[styles.userName, { color: colors.text }]}>{profile?.full_name || 'زبون'}</Text>
-            </View>
-          </View>
           <View style={styles.headerRight}>
+            <ThemeToggle compact />
             <NotificationBell />
             <View style={[styles.brandBadge, { backgroundColor: colors.primaryLight }]}>
-              <Star color={colors.primary} size={18} fill={colors.primary} />
+              <Star color={colors.primary} size={16} fill={colors.primary} />
               <Text style={[styles.brandText, { color: colors.primary }]}>
                 {BRAND_NAME} {BRAND_LOGO}
               </Text>
             </View>
-            <ThemeToggle compact />
+          </View>
+          <View style={styles.headerUserBlock}>
+            <UserAvatar name={profile?.full_name} size={40} />
+            <View style={[styles.headerUserText, { flex: 1 }]}>
+              <Text style={[styles.greeting, { color: colors.subtext }]}>مرحباً،</Text>
+              <Text style={[styles.userName, { color: colors.text }]} numberOfLines={1}>
+                {profile?.full_name || 'زبون'}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -579,12 +581,12 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingTop: 10, paddingBottom: 16, paddingHorizontal: 16, borderBottomWidth: 1 },
   headerTop: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  headerUserText: { alignItems: 'flex-end' },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerUserText: { alignItems: 'flex-end', flexShrink: 1, minWidth: 0 },
+  headerRight: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, flexShrink: 0 },
   brandBadge: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 6 },
   brandText: { fontFamily: 'Cairo-Bold', fontSize: 12 },
   greeting: { fontFamily: 'Cairo-Regular', fontSize: 13 },
-  userName: { fontFamily: 'Cairo-Bold', fontSize: 18 },
+  userName: { fontFamily: 'Cairo-Bold', fontSize: 16 },
   searchBox: { flexDirection: 'row-reverse', alignItems: 'center', borderRadius: 12, paddingVertical: 6, paddingHorizontal: 6 },
   searchInput: { flex: 1, fontFamily: 'Cairo-Regular', fontSize: 14, paddingVertical: 6 },
   scrollView: { flex: 1 },

@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, StyleSheet, Text } from 'react-native';
-import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps';
+import { View, StyleSheet, Text, Platform } from 'react-native';
+import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT } from 'react-native-maps';
 import { Car, Home } from 'lucide-react-native';
 
 interface LiveTrackingMapProps {
@@ -27,9 +27,9 @@ export default function LiveTrackingMap({
   return (
     <View style={styles.container}>
       <MapView
-        provider={PROVIDER_DEFAULT}
+        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
         style={styles.map}
-        mapType="hybrid" // يعرض خريطة الأقمار الصناعية الحقيقية مع أسماء الشوارع
+        mapType="standard"
         region={
           customerLocation
             ? {

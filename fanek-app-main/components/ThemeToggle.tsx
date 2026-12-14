@@ -10,13 +10,14 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   if (compact) {
     return (
       <AppButton
-        variant="secondary"
+        size="icon"
+        variant="ghost"
         onPress={toggle}
         haptic="none"
         style={[styles.compactBtn, { backgroundColor: colors.inputBg, borderColor: colors.border }]}
         accessibilityLabel={mode === 'light' ? 'تفعيل الوضع الداكن' : 'تفعيل الوضع الفاتح'}
       >
-        {mode === 'light' ? <Moon color={colors.text} size={18} /> : <Sun color={colors.text} size={18} />}
+        {mode === 'light' ? <Moon color={colors.text} size={22} /> : <Sun color={colors.accent} size={22} />}
       </AppButton>
     );
   }
@@ -43,12 +44,15 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
 
 const styles = StyleSheet.create({
   compactBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: Radii.pill,
+    width: 36,
+    height: 36,
+    minHeight: 36,
+    minWidth: 36,
+    borderRadius: 18,
     borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 0,
   },
   toggle: {
     flexDirection: 'row',
