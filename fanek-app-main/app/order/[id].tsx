@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import GoogleTrackingEmbed from '@/components/GoogleTrackingEmbed';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   View, Text, StyleSheet, ScrollView, Alert, Linking, TextInput, Modal, Platform,
@@ -59,6 +60,7 @@ export default function OrderDetailScreen() {
   const [respondingPriceMod, setRespondingPriceMod] = useState(false);
   const [acceptingNew, setAcceptingNew] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [showTrackingMap, setShowTrackingMap] = useState(false);
 
   const loadOrder = useCallback(async () => {
     if (!id) return;
@@ -122,87 +124,139 @@ export default function OrderDetailScreen() {
 
   useEffect(() => { loadOrder(); }, [loadOrder]);
 
+  // إظهار خريطة Google بعد استقرار الحالة (لا أثناء الضغط على زر الحالة)
+  useEffect(() => {
+    const tracking = !!order?.status && ['en_route', 'arrived', 'in_progress'].includes(order.status);
+    if (!tracking || statusUpdating) {
+      setShowTrackingMap(false);
+      return;
+    }
+    const t = setTimeout(() => setShowTrackingMap(true), 1200);
+    return () => clearTimeout(t);
+  }, [order?.status, statusUpdating]);
 
 
-  // تتبع موقع الفني — بدون كسر الواجهة عند تغيير الحالة
+
+
+  // تتبع موقع الفني بدقة عالية + مزامنة حية للزبون
   useEffect(() => {
     if (!order?.technician_id) return;
     const isActive = ['accepted', 'en_route', 'arrived', 'in_progress'].includes(order.status);
     if (!isActive) return;
 
     const techId = order.technician_id;
+    let cancelled = false;
 
     const pullLocation = async () => {
       try {
         const { data } = await supabase
           .from('technician_locations')
-          .select('latitude, longitude')
+          .select('latitude, longitude, updated_at')
           .eq('technician_id', techId)
           .maybeSingle();
-        if (data?.latitude != null && data?.longitude != null) {
+        if (!cancelled && data?.latitude != null && data?.longitude != null) {
           setTechLocation({ lat: Number(data.latitude), lng: Number(data.longitude) });
         }
       } catch {
-        // تجاهل
+        // ignore
       }
     };
 
-    // الزبون/الأدمن: قراءة فقط + polling خفيف
+    // الزبون/الأدمن: استماع + polling سريع
     if (profile?.role === 'customer' || profile?.role === 'admin') {
       void pullLocation();
+      const channel = supabase
+        .channel(`tech-loc-live-${techId}-${id}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'technician_locations',
+            filter: `technician_id=eq.${techId}`,
+          },
+          (payload) => {
+            const next = payload.new as { latitude?: number | null; longitude?: number | null };
+            if (next?.latitude != null && next?.longitude != null) {
+              setTechLocation({ lat: Number(next.latitude), lng: Number(next.longitude) });
+            }
+          },
+        )
+        .subscribe();
       const poll = setInterval(() => {
         void pullLocation();
-      }, 5000);
-      return () => clearInterval(poll);
-    }
-
-    // الفني: تحديث الموقع مرة عند دخول الحالة النشطة — بدون watch مستمر يسبب انهيار على الويب
-    if (profile?.role === 'technician' && profile.id === techId) {
-      let cancelled = false;
-      const publishOnce = async () => {
-        try {
-          if (Platform.OS === 'web') {
-            if (typeof navigator !== 'undefined' && navigator.geolocation) {
-              navigator.geolocation.getCurrentPosition(
-                (pos) => {
-                  if (cancelled) return;
-                  const lat = pos.coords.latitude;
-                  const lng = pos.coords.longitude;
-                  setTechLocation({ lat, lng });
-                  void supabase.from('technician_locations').upsert({
-                    technician_id: profile.id,
-                    latitude: lat,
-                    longitude: lng,
-                    updated_at: new Date().toISOString(),
-                  });
-                },
-                () => {},
-                { enableHighAccuracy: true, timeout: 10000 },
-              );
-            }
-            return;
-          }
-          const permission = await Location.requestForegroundPermissionsAsync();
-          if (cancelled || permission.status !== Location.PermissionStatus.GRANTED) return;
-          const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-          if (cancelled) return;
-          setTechLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-          await supabase.from('technician_locations').upsert({
-            technician_id: profile.id,
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            updated_at: new Date().toISOString(),
-          });
-        } catch (e) {
-          console.warn('location publish', e);
-        }
-      };
-      void publishOnce();
+      }, 3000);
       return () => {
         cancelled = true;
+        clearInterval(poll);
+        void supabase.removeChannel(channel);
       };
     }
-  }, [order?.technician_id, order?.status, profile?.id, profile?.role]);
+
+    // الفني: بث مستمر بدقة عالية
+    if (profile?.role === 'technician' && profile.id === techId) {
+      let watchSub: Location.LocationSubscription | null = null;
+      const publish = async (lat: number, lng: number) => {
+        if (cancelled) return;
+        setTechLocation({ lat, lng });
+        try {
+          await supabase.from('technician_locations').upsert({
+            technician_id: profile.id,
+            latitude: lat,
+            longitude: lng,
+            updated_at: new Date().toISOString(),
+          });
+        } catch {
+          // ignore
+        }
+      };
+
+      const start = async () => {
+        try {
+          if (Platform.OS === 'web') {
+            if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+            const watchId = navigator.geolocation.watchPosition(
+              (pos) => {
+                void publish(pos.coords.latitude, pos.coords.longitude);
+              },
+              () => {},
+              { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 },
+            );
+            return () => {
+              navigator.geolocation.clearWatch(watchId);
+            };
+          }
+
+          const permission = await Location.requestForegroundPermissionsAsync();
+          if (cancelled || permission.status !== Location.PermissionStatus.GRANTED) return;
+          watchSub = await Location.watchPositionAsync(
+            {
+              accuracy: Location.Accuracy.BestForNavigation,
+              timeInterval: 2000,
+              distanceInterval: 5,
+              mayShowUserSettingsDialog: true,
+            },
+            (pos) => {
+              void publish(pos.coords.latitude, pos.coords.longitude);
+            },
+          );
+        } catch (e) {
+          console.warn('high accuracy watch', e);
+        }
+      };
+
+      let stopWeb: (() => void) | undefined;
+      void start().then((stop) => {
+        if (typeof stop === 'function') stopWeb = stop;
+      });
+
+      return () => {
+        cancelled = true;
+        stopWeb?.();
+        watchSub?.remove();
+      };
+    }
+  }, [order?.technician_id, order?.status, profile?.id, profile?.role, id]);
 
   // الاشتراك اللحظي لحالة الطلب + polling حتى يتغيّر الوضع عند الزبون فوراً
   useEffect(() => {
@@ -351,7 +405,7 @@ export default function OrderDetailScreen() {
               const permission = await Location.requestForegroundPermissionsAsync();
               if (permission.status === Location.PermissionStatus.GRANTED) {
                 const pos = await Location.getCurrentPositionAsync({
-                  accuracy: Location.Accuracy.Balanced,
+                  accuracy: Location.Accuracy.BestForNavigation,
                 });
                 lat = pos.coords.latitude;
                 lng = pos.coords.longitude;
@@ -688,48 +742,37 @@ export default function OrderDetailScreen() {
 
         {/* خريطة تتبع الفني الحية بالأقمار الصناعية عندما يكون الطلب نشطاً ومقبولاً */}
         {['en_route', 'arrived', 'in_progress'].includes(order.status) && (
-          <View style={[styles.section, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>التتبع</Text>
-            <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Regular', fontSize: 13, textAlign: 'right', marginTop: 6, lineHeight: 20 }}>
-              {order.status === 'en_route'
-                ? (profile?.role === 'technician' ? 'أنت في الطريق إلى موقع الزبون' : 'الفني في الطريق إلى موقع الخدمة')
-                : order.status === 'arrived'
-                  ? (profile?.role === 'technician' ? 'وصلت إلى موقع الزبون' : 'الفني وصل إلى الموقع')
-                  : (profile?.role === 'technician' ? 'أنت في موقع العمل' : 'الفني في موقع الخدمة')}
-            </Text>
-            {techLocation && Number.isFinite(techLocation.lat) && Number.isFinite(techLocation.lng) ? (
-              <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Regular', fontSize: 12, textAlign: 'right', marginTop: 8 }}>
-                آخر موقع للفني: {Number(techLocation.lat).toFixed(5)}, {Number(techLocation.lng).toFixed(5)}
+          showTrackingMap ? (
+            <GoogleTrackingEmbed
+              viewerRole={profile?.role}
+              orderStatus={order.status}
+              technicianName={order.technician?.full_name || technician?.full_name}
+              technicianLocation={
+                techLocation && Number.isFinite(techLocation.lat) && Number.isFinite(techLocation.lng)
+                  ? techLocation
+                  : null
+              }
+              customerLocation={
+                order.location_lat != null && order.location_lng != null
+                  ? { lat: Number(order.location_lat), lng: Number(order.location_lng) }
+                  : null
+              }
+            />
+          ) : (
+            <View style={[styles.section, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>جاري تجهيز خريطة التتبع...</Text>
+              <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Regular', fontSize: 12, textAlign: 'right', marginTop: 6 }}>
+                تُعرض خرائط Google داخل التطبيق بعد لحظات دون التأثير على أزرار الحالة.
               </Text>
-            ) : (
-              <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Regular', fontSize: 12, textAlign: 'right', marginTop: 8 }}>
-                بانتظار تحديث موقع الفني...
-              </Text>
-            )}
-            {order.location_lat != null && order.location_lng != null ? (
               <AppButton
                 variant="primary"
                 style={{ marginTop: 12, backgroundColor: '#F97316' }}
-                onPress={() => {
-                  try {
-                    const lat = Number(order.location_lat);
-                    const lng = Number(order.location_lng);
-                    const url =
-                      techLocation && Number.isFinite(techLocation.lat) && Number.isFinite(techLocation.lng)
-                        ? `https://www.google.com/maps/dir/?api=1&origin=${techLocation.lat},${techLocation.lng}&destination=${lat},${lng}&travelmode=driving`
-                        : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
-                    void Linking.openURL(url);
-                  } catch (e) {
-                    console.warn('open maps', e);
-                  }
-                }}
+                onPress={() => setShowTrackingMap(true)}
               >
-                <Text style={{ color: '#fff', fontFamily: 'Cairo-Bold' }}>
-                  {profile?.role === 'technician' ? 'فتح موقع الزبون في خرائط Google' : 'فتح الموقع في خرائط Google'}
-                </Text>
+                <Text style={{ color: '#fff', fontFamily: 'Cairo-Bold' }}>عرض الخريطة الآن</Text>
               </AppButton>
-            ) : null}
-          </View>
+            </View>
+          )
         )}
 
         <View style={[styles.section, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
