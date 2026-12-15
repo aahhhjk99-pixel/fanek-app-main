@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useCallback, Component, type ReactNode } from 'react';
-import RideStyleMap from '@/components/RideStyleMap';
+import { useState, useEffect, useCallback } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   View, Text, StyleSheet, ScrollView, Alert, Linking, TextInput, Modal, Platform,
@@ -20,24 +19,6 @@ import { formatCurrency, formatDateTime, timeAgo, calculateDistance } from '@/li
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, ORDER_STATUS_FLOW, WARRANTY_TEXT } from '@/lib/constants';
 import { submitReview } from '@/lib/reviews';
 import type { Order, Invoice, Profile, OrderStatus } from '@/types/database';
-
-class MapErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
-  state = { hasError: false };
-  static getDerivedStateFromError() { return { hasError: true }; }
-  componentDidCatch(e: unknown) { console.warn('map boundary', e); }
-  render() {
-    if (this.state.hasError) {
-      return (
-        <View style={{ padding: 16, marginVertical: 12, borderRadius: 16, backgroundColor: '#0B1220' }}>
-          <Text style={{ color: '#94A3B8', textAlign: 'center', fontFamily: 'Cairo-Regular' }}>
-            تعذر عرض الخريطة — يمكنك فتح الموقع في Google Maps من زر التفاصيل
-          </Text>
-        </View>
-      );
-    }
-    return this.props.children;
-  }
-}
 
 export default function OrderDetailScreen() {
   const params = useLocalSearchParams<{ id: string | string[] }>();
@@ -78,7 +59,6 @@ export default function OrderDetailScreen() {
   const [respondingPriceMod, setRespondingPriceMod] = useState(false);
   const [acceptingNew, setAcceptingNew] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
-  const [mapReady, setMapReady] = useState(false);
 
   const loadOrder = useCallback(async () => {
     if (!id) return;
@@ -142,26 +122,7 @@ export default function OrderDetailScreen() {
 
   useEffect(() => { loadOrder(); }, [loadOrder]);
 
-  useEffect(() => {
-    const tracking = !!order?.status && ['en_route', 'arrived', 'in_progress'].includes(order.status);
-    if (!tracking || statusUpdating) {
-      setMapReady(false);
-      return;
-    }
-    const t = setTimeout(() => setMapReady(true), 600);
-    return () => clearTimeout(t);
-  }, [order?.status, statusUpdating]);
 
-  // أخّر إظهار الخريطة بعد تغيير الحالة حتى لا تنهار الشاشة
-  useEffect(() => {
-    const tracking = order?.status && ['en_route', 'arrived', 'in_progress'].includes(order.status);
-    if (!tracking || statusUpdating) {
-      setShowMap(false);
-      return;
-    }
-    const timer = setTimeout(() => setShowMap(true), 500);
-    return () => clearTimeout(timer);
-  }, [order?.status, statusUpdating]);
 
   // تتبع موقع الفني — بدون كسر الواجهة عند تغيير الحالة
   useEffect(() => {
@@ -726,24 +687,49 @@ export default function OrderDetailScreen() {
         </View>
 
         {/* خريطة تتبع الفني الحية بالأقمار الصناعية عندما يكون الطلب نشطاً ومقبولاً */}
-        {mapReady && ['en_route', 'arrived', 'in_progress'].includes(order.status) && (
-          <MapErrorBoundary>
-            <RideStyleMap
-              viewerRole={profile?.role || 'customer'}
-              orderStatus={order.status}
-              technicianName={order.technician?.full_name || technician?.full_name}
-              technicianLocation={
-                techLocation && Number.isFinite(techLocation.lat) && Number.isFinite(techLocation.lng)
-                  ? techLocation
-                  : null
-              }
-              customerLocation={
-                order.location_lat != null && order.location_lng != null
-                  ? { lat: Number(order.location_lat), lng: Number(order.location_lng) }
-                  : null
-              }
-            />
-          </MapErrorBoundary>
+        {['en_route', 'arrived', 'in_progress'].includes(order.status) && (
+          <View style={[styles.section, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>التتبع</Text>
+            <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Regular', fontSize: 13, textAlign: 'right', marginTop: 6, lineHeight: 20 }}>
+              {order.status === 'en_route'
+                ? (profile?.role === 'technician' ? 'أنت في الطريق إلى موقع الزبون' : 'الفني في الطريق إلى موقع الخدمة')
+                : order.status === 'arrived'
+                  ? (profile?.role === 'technician' ? 'وصلت إلى موقع الزبون' : 'الفني وصل إلى الموقع')
+                  : (profile?.role === 'technician' ? 'أنت في موقع العمل' : 'الفني في موقع الخدمة')}
+            </Text>
+            {techLocation && Number.isFinite(techLocation.lat) && Number.isFinite(techLocation.lng) ? (
+              <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Regular', fontSize: 12, textAlign: 'right', marginTop: 8 }}>
+                آخر موقع للفني: {Number(techLocation.lat).toFixed(5)}, {Number(techLocation.lng).toFixed(5)}
+              </Text>
+            ) : (
+              <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Regular', fontSize: 12, textAlign: 'right', marginTop: 8 }}>
+                بانتظار تحديث موقع الفني...
+              </Text>
+            )}
+            {order.location_lat != null && order.location_lng != null ? (
+              <AppButton
+                variant="primary"
+                style={{ marginTop: 12, backgroundColor: '#F97316' }}
+                onPress={() => {
+                  try {
+                    const lat = Number(order.location_lat);
+                    const lng = Number(order.location_lng);
+                    const url =
+                      techLocation && Number.isFinite(techLocation.lat) && Number.isFinite(techLocation.lng)
+                        ? `https://www.google.com/maps/dir/?api=1&origin=${techLocation.lat},${techLocation.lng}&destination=${lat},${lng}&travelmode=driving`
+                        : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+                    void Linking.openURL(url);
+                  } catch (e) {
+                    console.warn('open maps', e);
+                  }
+                }}
+              >
+                <Text style={{ color: '#fff', fontFamily: 'Cairo-Bold' }}>
+                  {profile?.role === 'technician' ? 'فتح موقع الزبون في خرائط Google' : 'فتح الموقع في خرائط Google'}
+                </Text>
+              </AppButton>
+            ) : null}
+          </View>
         )}
 
         <View style={[styles.section, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
