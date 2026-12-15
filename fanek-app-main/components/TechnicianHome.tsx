@@ -260,7 +260,7 @@ export default function TechnicianHome() {
       setActiveOrder(order);
       setTimeout(() => {
         try {
-          router.push(`/order/${order.id}` as any);
+          router.push({ pathname: '/order/[id]', params: { id: String(order.id) } } as any);
         } catch {
           router.replace(`/order/${order.id}` as any);
         }
@@ -274,7 +274,12 @@ export default function TechnicianHome() {
 
   const handleOpenWallet = () => router.push('/wallet' as any);
   const handleOpenActiveOrder = () => {
-    if (activeOrder) router.push(`/order/${activeOrder.id}` as any);
+    if (!activeOrder?.id) return;
+    try {
+      router.push({ pathname: '/order/[id]', params: { id: String(activeOrder.id) } } as any);
+    } catch {
+      router.push(`/order/${activeOrder.id}` as any);
+    }
   };
 
   // يعتمد على technician_status أولاً — يعمل حتى لو عمود technician_enabled غير منشور بعد
@@ -481,8 +486,8 @@ export default function TechnicianHome() {
                   <Text style={[styles.activeOrderService, { color: colors.text }]}>{activeOrder.service?.name}</Text>
                   <Text style={[styles.activeOrderCustomer, { color: colors.subtext }]}>{activeOrder.customer?.full_name}</Text>
                 </View>
-                <View style={[styles.statusBadge, { backgroundColor: ORDER_STATUS_COLORS[activeOrder.status] + '20' }]}>
-                  <Text style={[styles.statusTextBadge, { color: ORDER_STATUS_COLORS[activeOrder.status] }]}>
+                <View style={[styles.statusBadge, { backgroundColor: (ORDER_STATUS_COLORS as any)[activeOrder.status] + '20' || colors.primary + '20' }]}>
+                  <Text style={[styles.statusTextBadge, { color: (ORDER_STATUS_COLORS as any)[activeOrder.status] || colors.primary }]}>
                     {ORDER_STATUS_LABELS[activeOrder.status]}
                   </Text>
                 </View>
@@ -538,7 +543,7 @@ export default function TechnicianHome() {
                     </View>
                     <AppButton
                       style={[styles.acceptBtn, { backgroundColor: colors.primary }]}
-                      onPress={() => router.push(`/order/${order.id}` as any)}
+                      onPress={() => router.push({ pathname: '/order/[id]', params: { id: String(order.id) } } as any)}
                       variant="primary"
                       accessibilityLabel="عرض الطلب من الإشعار"
                     >

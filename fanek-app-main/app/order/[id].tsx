@@ -22,7 +22,8 @@ import LiveTrackingMap from '@/components/LiveTrackingMap';
 import type { Order, Invoice, Profile, OrderStatus } from '@/types/database';
 
 export default function OrderDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string | string[] }>();
+  const id = Array.isArray(params.id) ? params.id[0] : params.id;
   const { profile } = useAuth();
   const { colors } = useTheme();
   const { show } = useToast();
@@ -58,6 +59,7 @@ export default function OrderDetailScreen() {
   const [submittingInvoice, setSubmittingInvoice] = useState(false);
   const [respondingPriceMod, setRespondingPriceMod] = useState(false);
   const [acceptingNew, setAcceptingNew] = useState(false);
+  const [statusUpdating, setStatusUpdating] = useState(false);
 
   const loadOrder = useCallback(async () => {
     if (!id) return;
