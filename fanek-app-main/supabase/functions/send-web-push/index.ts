@@ -84,7 +84,11 @@ Deno.serve(async (req) => {
 
     for (const subscription of subscriptions || []) {
       try {
-        await webpush.sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, notification);
+        await webpush.sendNotification(
+          { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
+          notification,
+          { TTL: 86400, urgency: "high" },
+        );
         sent += 1;
       } catch (error) {
         const statusCode = (error as { statusCode?: number })?.statusCode;
