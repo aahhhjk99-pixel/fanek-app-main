@@ -68,7 +68,7 @@ export default function LiveTrackingMap({
             description="مكان تواجد طلب الصيانة"
           >
             <View style={styles.markerHouse}>
-              <Home size={18} color="#0D0D0D" />
+              <Home size={18} color="#D4AF37" />
             </View>
           </Marker>
         )}
@@ -84,7 +84,7 @@ export default function LiveTrackingMap({
             description="في الطريق إليك"
           >
             <View style={styles.markerCar}>
-              <Car size={18} color="#fff" />
+              <Car size={20} color="#D4AF37" />
             </View>
           </Marker>
         )}
@@ -114,19 +114,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   markerHouse: {
-    backgroundColor: '#D4AF37',
-    padding: 7,
-    borderRadius: 20,
+    backgroundColor: '#1E3A5F',
+    padding: 8,
+    borderRadius: 14,
     borderWidth: 2,
-    borderColor: '#fff',
+    borderColor: '#D4AF37',
     alignItems: 'center',
     justifyContent: 'center',
   },
   markerCar: {
-    backgroundColor: '#0D0D0D',
-    padding: 7,
-    borderRadius: 20,
-    borderWidth: 2,
+    backgroundColor: '#2563EB',
+    padding: 10,
+    borderRadius: 22,
+    borderWidth: 3,
     borderColor: '#D4AF37',
     alignItems: 'center',
     justifyContent: 'center',

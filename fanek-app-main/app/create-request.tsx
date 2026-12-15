@@ -55,6 +55,18 @@ export default function CreateRequestScreen() {
     fetchService();
   }, [serviceId]);
 
+  // جلب GPS على الويب عند فتح الصفحة (مهم لدقة موقع الطلب)
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      },
+      () => {},
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
+    );
+  }, []);
 
   const refreshGps = async () => {
     setLocating(true);
@@ -79,8 +91,20 @@ export default function CreateRequestScreen() {
           }
         } catch {}
         show('تم تحديث موقعك الحالي', 'success');
+      } else if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        await new Promise<void>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+              show('تم تحديث موقعك الحالي من الجهاز', 'success');
+              resolve();
+            },
+            (err) => reject(err),
+            { enableHighAccuracy: true, timeout: 15000 },
+          );
+        });
       } else {
-        show('على الويب استخدم العنوان النصي أو سجّل الموقع من الملف الشخصي', 'error');
+        show('تعذر قراءة الموقع من المتصفح. اكتب العنوان يدوياً بدقة.', 'error');
       }
     } catch (e: any) {
       show(e.message || 'تعذر الحصول على الموقع', 'error');
@@ -105,10 +129,48 @@ export default function CreateRequestScreen() {
     setSearchStatusText('جاري البحث عن فني قريب... 45ث');
 
     try {
-      const customerLat = coords?.lat ?? profile.location_lat ?? 32.8872;
-      const customerLng = coords?.lng ?? profile.location_lng ?? 13.1913;
-      const orderAddress = address || profile.location_address || 'طرابلس، ليبيا';
+      let customerLat = coords?.lat ?? profile.location_lat ?? null;
+      let customerLng = coords?.lng ?? profile.location_lng ?? null;
+
+      if ((customerLat == null || customerLng == null) && Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.geolocation) {
+        try {
+          const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true,
+              timeout: 12000,
+            });
+          });
+          customerLat = pos.coords.latitude;
+          customerLng = pos.coords.longitude;
+          setCoords({ lat: customerLat, lng: customerLng });
+        } catch {
+          // يُعالج بالتحقق أدناه
+        }
+      }
+
+      if (customerLat == null || customerLng == null) {
+        show('فعّل الموقع أو اضغط تحديث الموقع قبل إرسال الطلب حتى يصل الفني للمكان الصحيح', 'error');
+        setSubmitting(false);
+        setSearchSeconds(0);
+        setSearchStatusText('اطلب الآن');
+        return;
+      }
+
+      const orderAddress = (address || '').trim() || profile.location_address || 'موقع محدد على الخريطة';
       const orderDescription = description.trim() || `طلب خدمة: ${service.name}`;
+
+      try {
+        await supabase
+          .from('profiles')
+          .update({
+            location_lat: customerLat,
+            location_lng: customerLng,
+            location_address: orderAddress,
+          } as any)
+          .eq('id', profile.id);
+      } catch {
+        // غير حرج
+      }
 
       // إنشاء الطلب بحالة new — الفني يقبله يدوياً (لا تعيين تلقائي)
       const { data: rpcResult, error: rpcError } = await supabase.rpc('create_order', {

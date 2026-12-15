@@ -265,7 +265,7 @@ export default function OrderDetailScreen() {
   };
 
   const updateStatus = async (status: OrderStatus) => {
-    if (!order || !profile) return;
+    if (!order || !profile || statusUpdating) return;
 
     if (status === 'accepted') {
       const { data: techWallet } = await supabase
@@ -281,54 +281,59 @@ export default function OrderDetailScreen() {
       }
     }
 
-    // عند خطوات التتبع: حدّث موقع الفني الحالي قبل/مع تغيير الحالة
-    if (
-      profile.role === 'technician' &&
-      profile.id === order.technician_id &&
-      ['en_route', 'arrived', 'in_progress', 'work_done'].includes(status)
-    ) {
-      try {
-        const permission = await Location.requestForegroundPermissionsAsync();
-        if (permission.status === Location.PermissionStatus.GRANTED) {
-          const pos = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.High,
-          });
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          setTechLocation({ lat, lng });
-          await supabase.from('technician_locations').upsert({
-            technician_id: profile.id,
-            latitude: lat,
-            longitude: lng,
-            updated_at: new Date().toISOString(),
-          });
-          await supabase
-            .from('profiles')
-            .update({ location_lat: lat, location_lng: lng } as any)
-            .eq('id', profile.id);
-        } else {
-          show('فعّل صلاحية الموقع لتحديث مكانك على الخريطة', 'error');
-        }
-      } catch (locErr) {
-        console.warn('location update on status', locErr);
-      }
-    }
+    setStatusUpdating(true);
+    const previousSnapshot = order;
 
-    const updates: { status: OrderStatus; completed_at?: string } = { status };
-    if (status === 'completed') updates.completed_at = new Date().toISOString();
-
-    // تحديث تفاؤلي — يبقى الطلب على الشاشة بلا شاشة بيضاء
-    const previousStatus = order.status;
+    // تحديث تفاؤلي فوري — لا نفرّغ الطلب أبداً
     setOrder((current) => (current ? { ...current, status } : current));
 
-    const { error } = await supabase.from('orders').update(updates).eq('id', order.id);
-    if (error) {
-      setOrder((current) => (current ? { ...current, status: previousStatus } : current));
-      show('فشل تحديث الحالة', 'error');
-    } else {
-      show('تم تحديث حالة الطلب', 'success');
-      // إعادة الجلب دون مسح الحالة الحالية
-      loadOrder();
+    try {
+      // حدّث موقع الفني عند خطوات التتبع (لا يوقف العملية إن فشل)
+      if (
+        profile.role === 'technician' &&
+        profile.id === order.technician_id &&
+        ['en_route', 'arrived', 'in_progress', 'work_done'].includes(status)
+      ) {
+        try {
+          const permission = await Location.requestForegroundPermissionsAsync();
+          if (permission.status === Location.PermissionStatus.GRANTED) {
+            const pos = await Location.getCurrentPositionAsync({
+              accuracy: Location.Accuracy.Balanced,
+            });
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            setTechLocation({ lat, lng });
+            await supabase.from('technician_locations').upsert({
+              technician_id: profile.id,
+              latitude: lat,
+              longitude: lng,
+              updated_at: new Date().toISOString(),
+            });
+          }
+        } catch (locErr) {
+          console.warn('location update on status', locErr);
+        }
+      }
+
+      const updates: { status: OrderStatus; completed_at?: string } = { status };
+      if (status === 'completed') updates.completed_at = new Date().toISOString();
+
+      const { error } = await supabase.from('orders').update(updates).eq('id', order.id);
+      if (error) {
+        setOrder(previousSnapshot);
+        show('فشل تحديث الحالة', 'error');
+      } else {
+        show('تم تحديث حالة الطلب', 'success');
+        // إعادة جلب مؤجلة حتى لا تومض الشاشة
+        setTimeout(() => {
+          void loadOrder();
+        }, 600);
+      }
+    } catch (e: any) {
+      setOrder(previousSnapshot);
+      show(e?.message || 'فشل تحديث الحالة', 'error');
+    } finally {
+      setStatusUpdating(false);
     }
   };
 
@@ -746,7 +751,7 @@ export default function OrderDetailScreen() {
         {isTechnician && order.status === 'accepted' && (
           <AppButton
             style={[styles.statusActionBtn, { backgroundColor: colors.primary }]}
-            onPress={() => updateStatus('en_route')}
+            onPress={() => updateStatus('en_route')} disabled={statusUpdating}
           >
             <Navigation color="#fff" size={18} />
             <Text style={styles.statusActionBtnText}>أنا في الطريق</Text>
@@ -755,7 +760,7 @@ export default function OrderDetailScreen() {
         {isTechnician && order.status === 'en_route' && (
           <AppButton
             style={[styles.statusActionBtn, { backgroundColor: colors.primary }]}
-            onPress={() => updateStatus('arrived')}
+            onPress={() => updateStatus('arrived')} disabled={statusUpdating}
           >
             <MapPin color="#fff" size={18} />
             <Text style={styles.statusActionBtnText}>وصلت إلى الموقع</Text>
@@ -764,7 +769,7 @@ export default function OrderDetailScreen() {
         {isTechnician && order.status === 'arrived' && (
           <AppButton
             style={[styles.statusActionBtn, { backgroundColor: colors.primary }]}
-            onPress={() => updateStatus('in_progress')}
+            onPress={() => updateStatus('in_progress')} disabled={statusUpdating}
           >
             <Wrench color="#fff" size={18} />
             <Text style={styles.statusActionBtnText}>بدأت العمل</Text>
@@ -773,7 +778,7 @@ export default function OrderDetailScreen() {
         {isTechnician && order.status === 'in_progress' && (
           <AppButton
             style={[styles.statusActionBtn, { backgroundColor: colors.success }]}
-            onPress={() => updateStatus('work_done')}
+            onPress={() => updateStatus('work_done')} disabled={statusUpdating}
           >
             <CheckCircle color="#fff" size={18} />
             <Text style={styles.statusActionBtnText}>انتهى العمل</Text>
