@@ -39,6 +39,25 @@ export default function LiveTrackingMap({
     longitudeDelta: 0.012,
   };
 
+  const hasCustomer =
+    customerLocation &&
+    Number.isFinite(Number(customerLocation.lat)) &&
+    Number.isFinite(Number(customerLocation.lng));
+  const hasTech =
+    technicianLocation &&
+    Number.isFinite(Number(technicianLocation.lat)) &&
+    Number.isFinite(Number(technicianLocation.lng));
+
+  if (!hasCustomer && !hasTech) {
+    return (
+      <View style={[styles.container, { alignItems: 'center', justifyContent: 'center', padding: 16 }]}>
+        <Text style={{ color: '#94A3B8', fontFamily: 'Cairo-Regular', textAlign: 'center' }}>
+          بانتظار إحداثيات صحيحة للعرض على الخريطة
+        </Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <MapView

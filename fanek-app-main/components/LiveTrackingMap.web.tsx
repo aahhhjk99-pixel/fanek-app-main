@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { createElement, useEffect, useId, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 interface LiveTrackingMapProps {
@@ -201,19 +201,22 @@ export default function LiveTrackingMap({
       <Text style={styles.title}>تتبع الفني — سيارة فنيك</Text>
       <Text style={styles.status}>{statusLabel}</Text>
       <View style={styles.mapShell}>
-        <div id={mapDomId} style={{ width: '100%', height: '100%', borderRadius: 12 }} />
+        {createElement('div', {
+          id: mapDomId,
+          style: { width: '100%', height: '100%', borderRadius: 12 },
+        })}
       </View>
       <Text style={styles.hint}>
         🏠 موقع الخدمة من عنوان الطلب · 🚗 موقع الفني الحي من جهازه
       </Text>
-      {technicianLocation ? (
+      {technicianLocation && Number.isFinite(technicianLocation.lat) && Number.isFinite(technicianLocation.lng) ? (
         <Text style={styles.coordinate}>
-          الفني: {technicianLocation.lat.toFixed(5)}, {technicianLocation.lng.toFixed(5)}
+          الفني: {Number(technicianLocation.lat).toFixed(5)}, {Number(technicianLocation.lng).toFixed(5)}
         </Text>
       ) : null}
-      {customerLocation ? (
+      {customerLocation && Number.isFinite(customerLocation.lat) && Number.isFinite(customerLocation.lng) ? (
         <Text style={styles.coordinate}>
-          الخدمة: {customerLocation.lat.toFixed(5)}, {customerLocation.lng.toFixed(5)}
+          الخدمة: {Number(customerLocation.lat).toFixed(5)}, {Number(customerLocation.lng).toFixed(5)}
         </Text>
       ) : null}
     </View>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Component, type ReactNode } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   View, Text, StyleSheet, ScrollView, Alert, Linking, TextInput, Modal,
@@ -20,6 +20,28 @@ import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, ORDER_STATUS_FLOW, WARRANTY_T
 import { submitReview } from '@/lib/reviews';
 import LiveTrackingMap from '@/components/LiveTrackingMap';
 import type { Order, Invoice, Profile, OrderStatus } from '@/types/database';
+
+class MapErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.warn('LiveTrackingMap crashed', error);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={{ padding: 16, borderRadius: 12, marginVertical: 12, backgroundColor: '#1E293B' }}>
+          <Text style={{ color: '#94A3B8', textAlign: 'center', fontFamily: 'Cairo-Regular' }}>
+            تعذر عرض الخريطة حالياً — باقي تفاصيل الطلب تعمل بشكل طبيعي
+          </Text>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function OrderDetailScreen() {
   const params = useLocalSearchParams<{ id: string | string[] }>();
@@ -60,6 +82,7 @@ export default function OrderDetailScreen() {
   const [respondingPriceMod, setRespondingPriceMod] = useState(false);
   const [acceptingNew, setAcceptingNew] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [showMap, setShowMap] = useState(false);
 
   const loadOrder = useCallback(async () => {
     if (!id) return;
@@ -122,6 +145,17 @@ export default function OrderDetailScreen() {
   }, [id, profile?.id, profile?.role]);
 
   useEffect(() => { loadOrder(); }, [loadOrder]);
+
+  // أخّر إظهار الخريطة بعد تغيير الحالة حتى لا تنهار الشاشة
+  useEffect(() => {
+    const tracking = order?.status && ['en_route', 'arrived', 'in_progress'].includes(order.status);
+    if (!tracking || statusUpdating) {
+      setShowMap(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowMap(true), 500);
+    return () => clearTimeout(timer);
+  }, [order?.status, statusUpdating]);
 
   // تتبع موقع الفني: Realtime + polling (حتى لو قناة Realtime تأخرت)
   useEffect(() => {
@@ -314,19 +348,32 @@ export default function OrderDetailScreen() {
     setStatusUpdating(true);
     const previousSnapshot = order;
 
-    // تحديث تفاؤلي فوري — لا نفرّغ الطلب أبداً
+    // تحديث تفاؤلي فوري — الشاشة تبقى على الطلب
     setOrder((current) => (current ? { ...current, status } : current));
 
     try {
-      // حدّث موقع الفني عند خطوات التتبع (لا يوقف العملية إن فشل)
+      const updates: { status: OrderStatus; completed_at?: string } = { status };
+      if (status === 'completed') updates.completed_at = new Date().toISOString();
+
+      const { error } = await supabase.from('orders').update(updates).eq('id', order.id);
+      if (error) {
+        setOrder(previousSnapshot);
+        show('فشل تحديث الحالة', 'error');
+        return;
+      }
+
+      show('تم تحديث حالة الطلب', 'success');
+
+      // الموقع بعد نجاح التحديث فقط — وفي الخلفية حتى لا يؤثر على الواجهة
       if (
         profile.role === 'technician' &&
         profile.id === order.technician_id &&
         ['en_route', 'arrived', 'in_progress', 'work_done'].includes(status)
       ) {
-        try {
-          const permission = await Location.requestForegroundPermissionsAsync();
-          if (permission.status === Location.PermissionStatus.GRANTED) {
+        void (async () => {
+          try {
+            const permission = await Location.requestForegroundPermissionsAsync();
+            if (permission.status !== Location.PermissionStatus.GRANTED) return;
             const pos = await Location.getCurrentPositionAsync({
               accuracy: Location.Accuracy.Balanced,
             });
@@ -339,26 +386,15 @@ export default function OrderDetailScreen() {
               longitude: lng,
               updated_at: new Date().toISOString(),
             });
+          } catch (locErr) {
+            console.warn('location update on status', locErr);
           }
-        } catch (locErr) {
-          console.warn('location update on status', locErr);
-        }
+        })();
       }
 
-      const updates: { status: OrderStatus; completed_at?: string } = { status };
-      if (status === 'completed') updates.completed_at = new Date().toISOString();
-
-      const { error } = await supabase.from('orders').update(updates).eq('id', order.id);
-      if (error) {
-        setOrder(previousSnapshot);
-        show('فشل تحديث الحالة', 'error');
-      } else {
-        show('تم تحديث حالة الطلب', 'success');
-        // إعادة جلب مؤجلة حتى لا تومض الشاشة
-        setTimeout(() => {
-          void loadOrder();
-        }, 600);
-      }
+      setTimeout(() => {
+        void loadOrder();
+      }, 800);
     } catch (e: any) {
       setOrder(previousSnapshot);
       show(e?.message || 'فشل تحديث الحالة', 'error');
@@ -674,19 +710,27 @@ export default function OrderDetailScreen() {
         </View>
 
         {/* خريطة تتبع الفني الحية بالأقمار الصناعية عندما يكون الطلب نشطاً ومقبولاً */}
-        {['en_route', 'arrived', 'in_progress'].includes(order.status) && (
+        {showMap && ['en_route', 'arrived', 'in_progress'].includes(order.status) && (
           <>
           <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 8 }]}>الخريطة المباشرة داخل التطبيق</Text>
-          <LiveTrackingMap
-            customerLocation={
-              order.location_lat && order.location_lng
-                ? { lat: Number(order.location_lat), lng: Number(order.location_lng) }
-                : null
-            }
-            technicianLocation={techLocation}
-            technicianName={order.technician?.full_name}
-            orderStatus={order.status}
-          />
+          <MapErrorBoundary>
+            <LiveTrackingMap
+              customerLocation={
+                order.location_lat != null && order.location_lng != null
+                  ? { lat: Number(order.location_lat), lng: Number(order.location_lng) }
+                  : null
+              }
+              technicianLocation={
+                techLocation &&
+                Number.isFinite(techLocation.lat) &&
+                Number.isFinite(techLocation.lng)
+                  ? techLocation
+                  : null
+              }
+              technicianName={order.technician?.full_name}
+              orderStatus={order.status}
+            />
+          </MapErrorBoundary>
           </>
         )}
 
