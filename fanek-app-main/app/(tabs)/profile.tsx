@@ -10,7 +10,7 @@ import { AppButton } from '@/components/AppButton';
 import { UserAvatar } from '@/components/UserAvatar';
 import {
   User, Phone, MapPin, LogOut, ChevronLeft, Shield, Wallet,
-  FileText, Settings, Moon, Sun, Trash2, Bell,
+  FileText, Settings, Moon, Sun, Trash2, Bell, RotateCcw,
 } from 'lucide-react-native';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme-context';
@@ -18,7 +18,7 @@ import { supabase } from '@/lib/supabase';
 import { formatDate } from '@/lib/format';
 import { BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
 import { reportNativeScroll } from '@/lib/tab-bar-scroll';
-import { disableWebPush, enableWebPush, hasWebPushSubscription, isWebPushSupported } from '@/lib/webPush';
+import { disableWebPush, enableWebPush, hasWebPushSubscription, isWebPushSupported, refreshWebPush } from '@/lib/webPush';
 
 export default function ProfileScreen() {
   const { profile, signOut, refreshProfile, deleteAccount } = useAuth();
@@ -274,33 +274,52 @@ export default function ProfileScreen() {
         </AppButton>
 
         {Platform.OS === 'web' && isWebPushSupported() && (
-          <AppButton
-            style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
-            disabled={webPushBusy}
-            onPress={async () => {
-              setWebPushBusy(true);
-              try {
-                if (webPushOn) {
-                  const result = await disableWebPush(profile.id);
-                  if (!result.ok) show('تعذر إيقاف إشعارات المتصفح', 'error');
-                  else { setWebPushOn(false); show('تم إيقاف إشعارات المتصفح', 'success'); }
-                } else {
-                  const result = await enableWebPush(profile.id);
-                  if (!result.ok) {
-                    show(result.reason === 'denied' ? 'تم رفض إذن الإشعارات من المتصفح' : 'تعذر تفعيل إشعارات المتصفح', 'error');
-                  } else { setWebPushOn(true); show('تم تفعيل إشعارات المتصفح', 'success'); }
-                }
-              } finally { setWebPushBusy(false); }
-            }}
-          >
-            <Bell color={webPushOn ? colors.success : colors.primary} size={22} />
-            <Text style={[styles.menuText, { color: colors.text }]}>
-              {webPushBusy ? 'جاري التحديث...' : webPushOn ? 'إيقاف إشعارات المتصفح' : 'تفعيل إشعارات المتصفح'}
-            </Text>
-            <View style={[styles.toggleIndicator, { backgroundColor: webPushOn ? colors.success : colors.inputBg }]}>
-              <View style={[styles.toggleDot, { alignSelf: webPushOn ? 'flex-end' : 'flex-start', backgroundColor: colors.cardBg }]} />
-            </View>
-          </AppButton>
+          <>
+            <AppButton
+              style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+              disabled={webPushBusy}
+              onPress={async () => {
+                setWebPushBusy(true);
+                try {
+                  if (webPushOn) {
+                    const result = await disableWebPush(profile.id);
+                    if (!result.ok) show('تعذر إيقاف إشعارات المتصفح', 'error');
+                    else { setWebPushOn(false); show('تم إيقاف إشعارات المتصفح', 'success'); }
+                  } else {
+                    const result = await enableWebPush(profile.id);
+                    if (!result.ok) {
+                      show(result.reason === 'denied' ? 'تم رفض إذن الإشعارات من المتصفح' : 'تعذر تفعيل إشعارات المتصفح', 'error');
+                    } else { setWebPushOn(true); show('تم تفعيل إشعارات المتصفح', 'success'); }
+                  }
+                } finally { setWebPushBusy(false); }
+              }}
+            >
+              <Bell color={webPushOn ? colors.success : colors.primary} size={22} />
+              <Text style={[styles.menuText, { color: colors.text }]}>
+                {webPushBusy ? 'جاري التحديث...' : webPushOn ? 'إيقاف إشعارات المتصفح' : 'تفعيل إشعارات المتصفح'}
+              </Text>
+              <View style={[styles.toggleIndicator, { backgroundColor: webPushOn ? colors.success : colors.inputBg }]}>
+                <View style={[styles.toggleDot, { alignSelf: webPushOn ? 'flex-end' : 'flex-start', backgroundColor: colors.cardBg }]} />
+              </View>
+            </AppButton>
+            {webPushOn && (
+              <AppButton
+                style={[styles.menuItem, { backgroundColor: colors.cardBg, borderColor: colors.border }]}
+                disabled={webPushBusy}
+                onPress={async () => {
+                  setWebPushBusy(true);
+                  try {
+                    const result = await refreshWebPush(profile.id);
+                    if (!result.ok) show('تعذر إعادة إنشاء اشتراك إشعارات الهاتف', 'error');
+                    else show('تمت إعادة تفعيل إشعارات الهاتف على هذا الجهاز', 'success');
+                  } finally { setWebPushBusy(false); }
+                }}
+              >
+                <RotateCcw color={colors.primary} size={22} />
+                <Text style={[styles.menuText, { color: colors.text }]}>إعادة تفعيل إشعارات الهاتف</Text>
+              </AppButton>
+            )}
+          </>
         )}
 
         {profile.role === 'technician' && (

@@ -86,6 +86,19 @@ export async function enableWebPush(userId: string): Promise<{ ok: boolean; reas
   return { ok: true };
 }
 
+/** Replaces the browser subscription so a stale endpoint from another device cannot be reused. */
+export async function refreshWebPush(userId: string): Promise<{ ok: boolean; reason?: string }> {
+  if (!userId || !isWebPushSupported()) return { ok: false, reason: 'unsupported' };
+  const registration = await registerWebServiceWorker();
+  const current = await registration?.pushManager.getSubscription();
+  if (current) {
+    const endpoint = current.endpoint;
+    await supabase.from('web_push_subscriptions').delete().eq('user_id', userId).eq('endpoint', endpoint);
+    await current.unsubscribe().catch(() => false);
+  }
+  return enableWebPush(userId);
+}
+
 export async function disableWebPush(userId: string): Promise<{ ok: boolean; reason?: string }> {
   if (!userId || !isWebPushSupported()) return { ok: false, reason: 'unsupported' };
   const subscription = await getWebPushSubscription();
