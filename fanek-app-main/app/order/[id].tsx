@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import GoogleTrackingEmbed from '@/components/GoogleTrackingEmbed';
+import { normalizeCoord } from '@/lib/geo';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   View, Text, StyleSheet, ScrollView, Alert, Linking, TextInput, Modal, Platform,
@@ -91,8 +92,9 @@ export default function OrderDetailScreen() {
         }
         setTechnician(tech);
         setOrder((current) => current ? { ...current, technician: tech || undefined } : current);
-        if (tech?.location_lat && tech?.location_lng) {
-          setTechLocation({ lat: tech.location_lat, lng: tech.location_lng });
+        if (tech?.location_lat != null && tech?.location_lng != null) {
+          const n = normalizeCoord(Number(tech.location_lat), Number(tech.location_lng));
+          if (n) setTechLocation(n);
         }
       } catch (techErr) {
         console.warn('tech profile load', techErr);
@@ -155,7 +157,8 @@ export default function OrderDetailScreen() {
           .eq('technician_id', techId)
           .maybeSingle();
         if (!cancelled && data?.latitude != null && data?.longitude != null) {
-          setTechLocation({ lat: Number(data.latitude), lng: Number(data.longitude) });
+          const n = normalizeCoord(Number(data.latitude), Number(data.longitude));
+          if (n) setTechLocation(n);
         }
       } catch {
         // ignore
@@ -178,7 +181,8 @@ export default function OrderDetailScreen() {
           (payload) => {
             const next = payload.new as { latitude?: number | null; longitude?: number | null };
             if (next?.latitude != null && next?.longitude != null) {
-              setTechLocation({ lat: Number(next.latitude), lng: Number(next.longitude) });
+              const n = normalizeCoord(Number(next.latitude), Number(next.longitude));
+              if (n) setTechLocation(n);
             }
           },
         )
@@ -198,12 +202,14 @@ export default function OrderDetailScreen() {
       let watchSub: Location.LocationSubscription | null = null;
       const publish = async (lat: number, lng: number) => {
         if (cancelled) return;
-        setTechLocation({ lat, lng });
+        const n = normalizeCoord(lat, lng);
+        if (!n) return;
+        setTechLocation(n);
         try {
           await supabase.from('technician_locations').upsert({
             technician_id: profile.id,
-            latitude: lat,
-            longitude: lng,
+            latitude: n.lat,
+            longitude: n.lng,
             updated_at: new Date().toISOString(),
           });
         } catch {
@@ -412,11 +418,13 @@ export default function OrderDetailScreen() {
               }
             }
             if (lat == null || lng == null) return;
-            setTechLocation({ lat, lng });
+            const n = normalizeCoord(lat, lng);
+            if (!n) return;
+            setTechLocation(n);
             await supabase.from('technician_locations').upsert({
               technician_id: profile.id,
-              latitude: lat,
-              longitude: lng,
+              latitude: n.lat,
+              longitude: n.lng,
               updated_at: new Date().toISOString(),
             });
           } catch (locErr) {

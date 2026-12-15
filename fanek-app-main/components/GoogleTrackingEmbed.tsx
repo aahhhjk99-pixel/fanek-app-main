@@ -1,6 +1,7 @@
 import React, { createElement, useMemo } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { distanceMeters, normalizeCoord } from '@/lib/geo';
 
 type Coord = { lat: number; lng: number };
 
@@ -43,21 +44,36 @@ export default function GoogleTrackingEmbed({
   viewerRole,
 }: Props) {
   // تقريب بسيط لتقليل إعادة تحميل iframe مع كل متر
-  const roundedTech = useMemo(() => {
+  const tech = useMemo(() => {
     if (!technicianLocation) return null;
-    return {
-      lat: Math.round(technicianLocation.lat * 10000) / 10000,
-      lng: Math.round(technicianLocation.lng * 10000) / 10000,
-    };
+    return normalizeCoord(technicianLocation.lat, technicianLocation.lng);
   }, [technicianLocation?.lat, technicianLocation?.lng]);
 
-  const roundedCust = useMemo(() => {
+  const customer = useMemo(() => {
     if (!customerLocation) return null;
-    return {
-      lat: Math.round(customerLocation.lat * 10000) / 10000,
-      lng: Math.round(customerLocation.lng * 10000) / 10000,
-    };
+    return normalizeCoord(customerLocation.lat, customerLocation.lng);
   }, [customerLocation?.lat, customerLocation?.lng]);
+
+  const roundedTech = useMemo(() => {
+    if (!tech) return null;
+    return {
+      lat: Math.round(tech.lat * 20000) / 20000,
+      lng: Math.round(tech.lng * 20000) / 20000,
+    };
+  }, [tech?.lat, tech?.lng]);
+
+  const roundedCust = useMemo(() => {
+    if (!customer) return null;
+    return {
+      lat: Math.round(customer.lat * 20000) / 20000,
+      lng: Math.round(customer.lng * 20000) / 20000,
+    };
+  }, [customer?.lat, customer?.lng]);
+
+  const meters = useMemo(() => {
+    if (!tech || !customer) return null;
+    return Math.round(distanceMeters(tech, customer));
+  }, [tech?.lat, tech?.lng, customer?.lat, customer?.lng]);
 
   const embedUrl = useMemo(
     () => buildEmbedUrl(roundedTech, roundedCust),
@@ -65,13 +81,13 @@ export default function GoogleTrackingEmbed({
   );
 
   const openExternal = () => {
-    if (technicianLocation && customerLocation) {
+    if (tech && customer) {
       void Linking.openURL(
-        `https://www.google.com/maps/dir/?api=1&origin=${technicianLocation.lat},${technicianLocation.lng}&destination=${customerLocation.lat},${customerLocation.lng}&travelmode=driving`,
+        `https://www.google.com/maps/dir/?api=1&origin=${tech.lat},${tech.lng}&destination=${customer.lat},${customer.lng}&travelmode=driving`,
       );
       return;
     }
-    const c = customerLocation || technicianLocation;
+    const c = customer || tech;
     if (c) void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`);
   };
 
@@ -118,16 +134,22 @@ export default function GoogleTrackingEmbed({
       <View style={styles.sheet}>
         <View style={styles.handle} />
         <Text style={styles.sheetTitle}>خرائط Google — تتبع حي</Text>
-        {technicianLocation ? (
+        {tech ? (
           <Text style={styles.meta}>
-            الفني: {technicianLocation.lat.toFixed(5)}, {technicianLocation.lng.toFixed(5)}
+            🚗 الفني: {tech.lat.toFixed(5)}, {tech.lng.toFixed(5)}
           </Text>
         ) : (
           <Text style={styles.meta}>بانتظار بث موقع الفني بدقة عالية...</Text>
         )}
-        {customerLocation ? (
+        {customer ? (
           <Text style={styles.meta}>
-            موقع الخدمة: {customerLocation.lat.toFixed(5)}, {customerLocation.lng.toFixed(5)}
+            📍 موقع الزبون: {customer.lat.toFixed(5)}, {customer.lng.toFixed(5)}
+          </Text>
+        ) : null}
+        {meters != null ? (
+          <Text style={styles.meta}>
+            المسافة التقريبية: {meters < 1000 ? `${meters} م` : `${(meters / 1000).toFixed(2)} كم`}
+            {meters < 80 ? ' · أنتما في نفس المنطقة تقريباً' : ''}
           </Text>
         ) : null}
 

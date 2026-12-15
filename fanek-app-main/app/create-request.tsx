@@ -13,6 +13,7 @@ import { getServiceIcon } from '@/components/ServiceIcon';
 import { CURRENCY, PROMO_CUSTOMER_DISCOUNT, BRAND_NAME, BRAND_LOGO } from '@/lib/constants';
 import type { Service } from '@/types/database';
 import * as Location from 'expo-location';
+import { normalizeCoord } from '@/lib/geo';
 
 export default function CreateRequestScreen() {
   const { serviceId } = useLocalSearchParams<{ serviceId: string }>();
@@ -155,6 +156,18 @@ export default function CreateRequestScreen() {
         setSearchStatusText('اطلب الآن');
         return;
       }
+
+      const normalized = normalizeCoord(Number(customerLat), Number(customerLng));
+      if (!normalized) {
+        show('تعذر قراءة إحداثيات صحيحة. فعّل GPS ثم حدّث الموقع.', 'error');
+        setSubmitting(false);
+        setSearchSeconds(0);
+        setSearchStatusText('اطلب الآن');
+        return;
+      }
+      customerLat = normalized.lat;
+      customerLng = normalized.lng;
+      setCoords({ lat: customerLat, lng: customerLng });
 
       const orderAddress = (address || '').trim() || profile.location_address || 'موقع محدد على الخريطة';
       const orderDescription = description.trim() || `طلب خدمة: ${service.name}`;
