@@ -75,21 +75,34 @@ export default function OrderDetailScreen() {
     }
 
     if (orderData?.technician_id) {
-      const { data: techData } = await supabase.from('profiles')
-        .select('*').eq('id', orderData.technician_id).maybeSingle();
-      const { data: publicTechData } = await supabase.from('technician_public_profiles')
-        .select('*').eq('id', orderData.technician_id).maybeSingle();
-      const tech = (publicTechData || techData) as Profile | null;
-      setTechnician(tech);
-      setOrder((current) => current ? { ...current, technician: tech || undefined } : current);
-      if (tech?.location_lat && tech?.location_lng) {
-        setTechLocation({ lat: tech.location_lat, lng: tech.location_lng });
+      try {
+        const { data: techData } = await supabase.from('profiles')
+          .select('*').eq('id', orderData.technician_id).maybeSingle();
+        let tech = techData as Profile | null;
+        try {
+          const { data: publicTechData } = await supabase.from('technician_public_profiles')
+            .select('*').eq('id', orderData.technician_id).maybeSingle();
+          if (publicTechData) tech = publicTechData as Profile;
+        } catch {
+          // اختياري
+        }
+        setTechnician(tech);
+        setOrder((current) => current ? { ...current, technician: tech || undefined } : current);
+        if (tech?.location_lat && tech?.location_lng) {
+          setTechLocation({ lat: tech.location_lat, lng: tech.location_lng });
+        }
+      } catch (techErr) {
+        console.warn('tech profile load', techErr);
       }
     }
 
-    const { data: invData } = await supabase.from('invoices')
-      .select('*').eq('order_id', id).maybeSingle();
-    setInvoice(invData as Invoice | null);
+    try {
+      const { data: invData } = await supabase.from('invoices')
+        .select('*').eq('order_id', id).maybeSingle();
+      setInvoice(invData as Invoice | null);
+    } catch {
+      // اختياري
+    }
 
     if (profile?.id && orderData?.status === 'completed') {
       const { data: review } = await supabase.from('reviews')
@@ -247,8 +260,19 @@ export default function OrderDetailScreen() {
   }, [id, loadOrder, profile?.role]);
 
   const handleAcceptNewOrder = async () => {
-    if (!order || !profile || profile.role !== 'technician') return;
+    if (!order || !profile || profile.role !== 'technician' || acceptingNew) return;
     setAcceptingNew(true);
+    const previous = order;
+    // تفاؤلي: يبقى الطلب ظاهراً بحالة accepted بدون شاشة بيضاء
+    setOrder((current) =>
+      current
+        ? {
+            ...current,
+            status: 'accepted' as any,
+            technician_id: profile.id,
+          }
+        : current,
+    );
     try {
       const { data, error } = await supabase.rpc('accept_order', { p_order_id: order.id });
       if (error) throw error;
@@ -256,8 +280,12 @@ export default function OrderDetailScreen() {
         throw new Error((data as any).message || 'تعذر قبول الطلب');
       }
       show('تم قبول الطلب', 'success');
-      await loadOrder();
+      // إعادة جلب مؤجلة — تمنع وميض/شاشة بيضاء
+      setTimeout(() => {
+        void loadOrder();
+      }, 700);
     } catch (e: any) {
+      setOrder(previous);
       show(e?.message || 'تعذر قبول الطلب', 'error');
     } finally {
       setAcceptingNew(false);
@@ -644,7 +672,7 @@ export default function OrderDetailScreen() {
         </View>
 
         {/* خريطة تتبع الفني الحية بالأقمار الصناعية عندما يكون الطلب نشطاً ومقبولاً */}
-        {['accepted', 'en_route', 'arrived', 'in_progress'].includes(order.status) && (
+        {['en_route', 'arrived', 'in_progress'].includes(order.status) && (
           <>
           <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 8 }]}>الخريطة المباشرة داخل التطبيق</Text>
           <LiveTrackingMap

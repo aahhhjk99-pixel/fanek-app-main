@@ -255,7 +255,16 @@ export default function TechnicianHome() {
 
       await refreshProfile();
       await loadData();
-      router.push(`/order/${order.id}` as any);
+      // حدّث القائمة محلياً ثم افتح التفاصيل بعد لحظة
+      setAvailableOrders((prev) => prev.filter((o) => o.id !== order.id));
+      setActiveOrder(order);
+      setTimeout(() => {
+        try {
+          router.push(`/order/${order.id}` as any);
+        } catch {
+          router.replace(`/order/${order.id}` as any);
+        }
+      }, 350);
     } catch {
       Alert.alert('تعذر قبول الطلب', 'حدث خطأ أثناء قبول الطلب. حدّث القائمة وحاول مرة أخرى.');
     } finally {
