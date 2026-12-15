@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { router } from 'expo-router';
 import {
-  View, Text, StyleSheet, ScrollView, RefreshControl, Alert, Image, Platform,
+  View, Text, StyleSheet, ScrollView, RefreshControl, Alert, Image, Platform, Linking,
 } from 'react-native';
 import {
   MapPin, Star, ChevronLeft, Clock, AlertCircle, CheckCircle, Wrench, ShieldCheck, Tag,
@@ -493,6 +493,42 @@ export default function TechnicianHome() {
                 </View>
               </View>
             </AppButton>
+            {activeOrder.location_lat != null && activeOrder.location_lng != null ? (
+              <AppButton
+                style={{
+                  backgroundColor: '#EA580C',
+                  borderRadius: 14,
+                  paddingVertical: 12,
+                  marginBottom: 16,
+                  flexDirection: 'row-reverse',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                }}
+                onPress={() => {
+                  try {
+                    const destLat = Number(activeOrder.location_lat);
+                    const destLng = Number(activeOrder.location_lng);
+                    const origin =
+                      profile?.location_lat != null && profile?.location_lng != null
+                        ? `${profile.location_lat},${profile.location_lng}`
+                        : null;
+                    const url = origin
+                      ? `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destLat},${destLng}&travelmode=driving`
+                      : `https://www.google.com/maps/search/?api=1&query=${destLat},${destLng}`;
+                    void Linking.openURL(url);
+                  } catch (e) {
+                    console.warn('open google maps home', e);
+                  }
+                }}
+                accessibilityLabel="فتح موقع الزبون في خرائط Google"
+              >
+                <MapPin color="#fff" size={18} />
+                <Text style={{ color: '#fff', fontFamily: 'Cairo-Bold', fontSize: 14 }}>
+                  فتح موقع الزبون في خرائط Google
+                </Text>
+              </AppButton>
+            ) : null}
           </>
         )}
 

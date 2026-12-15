@@ -851,6 +851,38 @@ export default function OrderDetailScreen() {
           </View>
         )}
 
+        {/* زر Google Maps للفني — لا يغيّر المزامنة ولا مسار الحالة */}
+        {isTechnician &&
+          order.location_lat != null &&
+          order.location_lng != null &&
+          ['accepted', 'en_route', 'arrived', 'in_progress'].includes(order.status) && (
+          <AppButton
+            style={[styles.statusActionBtn, { backgroundColor: '#EA580C', marginBottom: 10 }]}
+            onPress={() => {
+              try {
+                const destLat = Number(order.location_lat);
+                const destLng = Number(order.location_lng);
+                const origin =
+                  techLocation && Number.isFinite(techLocation.lat) && Number.isFinite(techLocation.lng)
+                    ? `${techLocation.lat},${techLocation.lng}`
+                    : profile?.location_lat != null && profile?.location_lng != null
+                      ? `${profile.location_lat},${profile.location_lng}`
+                      : null;
+                const url = origin
+                  ? `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destLat},${destLng}&travelmode=driving`
+                  : `https://www.google.com/maps/search/?api=1&query=${destLat},${destLng}`;
+                void Linking.openURL(url);
+              } catch (e) {
+                console.warn('open google maps', e);
+              }
+            }}
+            accessibilityLabel="فتح موقع الزبون في خرائط Google"
+          >
+            <Navigation color="#fff" size={18} />
+            <Text style={styles.statusActionBtnText}>فتح موقع الزبون في خرائط Google</Text>
+          </AppButton>
+        )}
+
         {/* ===== أزرار تقدم الحالة للفني ===== */}
         {isTechnician && order.status === 'new' && !order.technician_id && (
           <AppButton
