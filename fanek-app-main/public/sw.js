@@ -106,9 +106,21 @@ self.addEventListener('push', (event) => {
     data: { ...notificationData, notificationId },
     actions: [{ action: 'open', title: 'فتح الإشعار' }],
   };
+  const fallbackOptions = {
+    body: options.body,
+    icon: options.icon,
+    badge: options.badge,
+    dir: options.dir,
+    lang: options.lang,
+    tag: options.tag,
+    renotify: true,
+    data: options.data,
+  };
   event.waitUntil(
     Promise.all([
-      self.registration.showNotification(title, options),
+      self.registration.showNotification(title, options).catch(() =>
+        self.registration.showNotification(title, fallbackOptions)
+      ),
       self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
         clients.forEach((client) => {
           try {

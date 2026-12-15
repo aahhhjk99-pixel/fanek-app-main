@@ -38,7 +38,7 @@ export async function registerWebServiceWorker(): Promise<ServiceWorkerRegistrat
       updateViaCache: 'none',
     });
     await registration.update().catch(() => undefined);
-    return registration;
+    return await navigator.serviceWorker.ready;
   } catch (error) {
     console.warn('PWA: تعذر تسجيل Service Worker', error);
     return null;
@@ -63,7 +63,7 @@ export async function enableWebPush(userId: string): Promise<{ ok: boolean; reas
   if (!registration) return { ok: false, reason: 'service_worker' };
 
   const applicationServerKey = urlBase64ToUint8Array(WEB_PUSH_VAPID_PUBLIC_KEY);
-  const subscription = await registration.pushManager.subscribe({
+  const subscription = await registration.pushManager.getSubscription() || await registration.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: applicationServerKey.buffer as ArrayBuffer,
   });

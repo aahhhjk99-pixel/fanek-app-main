@@ -96,6 +96,9 @@ Deno.serve(async (req) => {
     if (staleIds.length) {
       await admin.from("web_push_subscriptions").delete().in("id", staleIds);
     }
+    if (sent === 0) {
+      return json({ ok: false, sent: 0, removed: staleIds.length, errors: errors.length, reason: "no_delivery" }, 502);
+    }
     const { error: markError } = await admin.from("notifications")
       .update({ web_push_sent_at: new Date().toISOString() })
       .eq("id", record.id).is("web_push_sent_at", null);
