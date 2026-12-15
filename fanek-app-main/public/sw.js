@@ -1,5 +1,5 @@
 /* FANEK PWA Service Worker — offline shell + web push */
-const CACHE_VERSION = 'fanek-pwa-v8';
+const CACHE_VERSION = 'fanek-pwa-v9';
 const APP_SHELL = [
   './',
   './index.html',
@@ -88,39 +88,33 @@ self.addEventListener('push', (event) => {
   }
   if (!payload || typeof payload !== 'object') payload = {};
   const scopeUrl = new URL(self.registration.scope);
-  const title = payload.title || 'إشعار جديد من فنيك';
+  const nestedNotification = payload.notification && typeof payload.notification === 'object'
+    ? payload.notification
+    : {};
+  const title = String(payload.title || nestedNotification.title || 'إشعار جديد من فنيك');
   const notificationId = payload.notificationId || `fanek-${Date.now()}`;
   const notificationData = payload.data && typeof payload.data === 'object' ? payload.data : {};
   const options = {
-    body: payload.body || 'لديك إشعار جديد',
+    body: String(payload.body || nestedNotification.body || 'لديك إشعار جديد'),
     icon: new URL('icons/icon-192.png', scopeUrl).href,
     badge: new URL('icons/favicon.png', scopeUrl).href,
     dir: 'rtl',
     lang: 'ar',
     tag: notificationId,
     renotify: true,
-    silent: false,
-    vibrate: [200, 100, 200],
-    requireInteraction: true,
-    timestamp: Date.now(),
     data: { ...notificationData, notificationId },
-    actions: [{ action: 'open', title: 'فتح الإشعار' }],
   };
-  const fallbackOptions = {
-    body: options.body,
-    icon: options.icon,
-    badge: options.badge,
-    dir: options.dir,
-    lang: options.lang,
-    tag: options.tag,
-    renotify: true,
-    data: options.data,
-  };
+  const displayNotification = self.registration.showNotification(title, options).catch(() =>
+    self.registration.showNotification(title, {
+      body: options.body,
+      icon: options.icon,
+      badge: options.badge,
+      data: options.data,
+    })
+  );
   event.waitUntil(
     Promise.all([
-      self.registration.showNotification(title, options).catch(() =>
-        self.registration.showNotification(title, fallbackOptions)
-      ),
+      displayNotification,
       self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
         clients.forEach((client) => {
           try {
