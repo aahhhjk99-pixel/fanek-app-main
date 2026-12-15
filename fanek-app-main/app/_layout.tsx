@@ -18,7 +18,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import { supabase } from '@/lib/supabase';
 import { registerForPushNotificationsAsync } from '@/lib/notifications';
-import { registerWebServiceWorker, enableWebPush, isWebPushSupported } from '@/lib/webPush';
+import { registerWebServiceWorker, enableWebPush, refreshWebPush, isWebPushSupported } from '@/lib/webPush';
 import { InstallPWA } from '@/components/InstallPWA';
 
 // تفعيل اتجاه اللغة العربية
@@ -137,7 +137,7 @@ export default function RootLayout() {
           // لا نطلب الإذن تلقائياً خارج تفاعل المستخدم، لكن نعيد مزامنة
           // الاشتراك الموجود حتى يستمر الإشعار بعد إغلاق المتصفح.
           if (isWebPushSupported() && Notification.permission === 'granted') {
-            await enableWebPush(data.user.id);
+            await refreshWebPush(data.user.id);
           }
         } else if (data?.user?.id) {
           await registerForPushNotificationsAsync(data.user.id);
@@ -161,7 +161,7 @@ export default function RootLayout() {
         const authListener = supabase.auth.onAuthStateChange((_event, session) => {
           if (session?.user?.id && Platform.OS === 'web') {
             if (isWebPushSupported() && Notification.permission === 'granted') {
-              enableWebPush(session.user.id).catch(() => {});
+              refreshWebPush(session.user.id).catch(() => {});
             }
           } else if (session?.user?.id) {
             registerForPushNotificationsAsync(session.user.id).catch(() => {});
