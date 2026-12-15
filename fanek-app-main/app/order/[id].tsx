@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback, Component, type ReactNode } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
-  View, Text, StyleSheet, ScrollView, Alert, Linking, TextInput, Modal,
+  View, Text, StyleSheet, ScrollView, Alert, Linking, TextInput, Modal, Platform,
 } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import * as Location from 'expo-location';
@@ -18,30 +18,7 @@ import { useToast } from '@/lib/toast';
 import { formatCurrency, formatDateTime, timeAgo, calculateDistance } from '@/lib/format';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, ORDER_STATUS_FLOW, WARRANTY_TEXT } from '@/lib/constants';
 import { submitReview } from '@/lib/reviews';
-import LiveTrackingMap from '@/components/LiveTrackingMap';
 import type { Order, Invoice, Profile, OrderStatus } from '@/types/database';
-
-class MapErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
-  state = { hasError: false };
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-  componentDidCatch(error: unknown) {
-    console.warn('LiveTrackingMap crashed', error);
-  }
-  render() {
-    if (this.state.hasError) {
-      return (
-        <View style={{ padding: 16, borderRadius: 12, marginVertical: 12, backgroundColor: '#1E293B' }}>
-          <Text style={{ color: '#94A3B8', textAlign: 'center', fontFamily: 'Cairo-Regular' }}>
-            تعذر عرض الخريطة حالياً — باقي تفاصيل الطلب تعمل بشكل طبيعي
-          </Text>
-        </View>
-      );
-    }
-    return this.props.children;
-  }
-}
 
 export default function OrderDetailScreen() {
   const params = useLocalSearchParams<{ id: string | string[] }>();
@@ -82,7 +59,6 @@ export default function OrderDetailScreen() {
   const [respondingPriceMod, setRespondingPriceMod] = useState(false);
   const [acceptingNew, setAcceptingNew] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
-  const [showMap, setShowMap] = useState(false);
 
   const loadOrder = useCallback(async () => {
     if (!id) return;
@@ -157,7 +133,7 @@ export default function OrderDetailScreen() {
     return () => clearTimeout(timer);
   }, [order?.status, statusUpdating]);
 
-  // تتبع موقع الفني: Realtime + polling (حتى لو قناة Realtime تأخرت)
+  // تتبع موقع الفني — بدون كسر الواجهة عند تغيير الحالة
   useEffect(() => {
     if (!order?.technician_id) return;
     const isActive = ['accepted', 'en_route', 'arrived', 'in_progress'].includes(order.status);
@@ -166,84 +142,76 @@ export default function OrderDetailScreen() {
     const techId = order.technician_id;
 
     const pullLocation = async () => {
-      const { data } = await supabase
-        .from('technician_locations')
-        .select('latitude, longitude, updated_at')
-        .eq('technician_id', techId)
-        .maybeSingle();
-      if (data?.latitude != null && data?.longitude != null) {
-        setTechLocation({ lat: Number(data.latitude), lng: Number(data.longitude) });
+      try {
+        const { data } = await supabase
+          .from('technician_locations')
+          .select('latitude, longitude')
+          .eq('technician_id', techId)
+          .maybeSingle();
+        if (data?.latitude != null && data?.longitude != null) {
+          setTechLocation({ lat: Number(data.latitude), lng: Number(data.longitude) });
+        }
+      } catch {
+        // تجاهل
       }
     };
 
+    // الزبون/الأدمن: قراءة فقط + polling خفيف
     if (profile?.role === 'customer' || profile?.role === 'admin') {
       void pullLocation();
-
-      const channel = supabase
-        .channel(`technician-location-${techId}-${id}`)
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'technician_locations',
-            filter: `technician_id=eq.${techId}`,
-          },
-          (payload) => {
-            const next = payload.new as { latitude?: number | null; longitude?: number | null };
-            if (next?.latitude != null && next?.longitude != null) {
-              setTechLocation({ lat: Number(next.latitude), lng: Number(next.longitude) });
-            }
-          },
-        )
-        .subscribe();
-
-      // احتياطي كل 4 ثوانٍ — الزبون يشوف الحركة بدون تحديث يدوي
       const poll = setInterval(() => {
         void pullLocation();
-      }, 4000);
-
-      return () => {
-        clearInterval(poll);
-        void supabase.removeChannel(channel);
-      };
+      }, 5000);
+      return () => clearInterval(poll);
     }
 
-    if (profile?.role !== 'technician' || profile.id !== techId) return;
-
-    let cancelled = false;
-    let subscription: Location.LocationSubscription | null = null;
-    const startWatching = async () => {
-      try {
-        const permission = await Location.requestForegroundPermissionsAsync();
-        if (cancelled || permission.status !== Location.PermissionStatus.GRANTED) return;
-        subscription = await Location.watchPositionAsync(
-          {
-            accuracy: Location.Accuracy.Balanced,
-            timeInterval: 2500,
-            distanceInterval: 4,
-          },
-          async ({ coords }) => {
-            if (cancelled) return;
-            setTechLocation({ lat: coords.latitude, lng: coords.longitude });
-            await supabase.from('technician_locations').upsert({
-              technician_id: profile.id,
-              latitude: coords.latitude,
-              longitude: coords.longitude,
-              updated_at: new Date().toISOString(),
-            });
-          },
-        );
-      } catch (error) {
-        console.warn('Location error', error);
-      }
-    };
-    startWatching();
-    return () => {
-      cancelled = true;
-      subscription?.remove();
-    };
-  }, [order?.technician_id, order?.status, profile?.id, profile?.role, id]);
+    // الفني: تحديث الموقع مرة عند دخول الحالة النشطة — بدون watch مستمر يسبب انهيار على الويب
+    if (profile?.role === 'technician' && profile.id === techId) {
+      let cancelled = false;
+      const publishOnce = async () => {
+        try {
+          if (Platform.OS === 'web') {
+            if (typeof navigator !== 'undefined' && navigator.geolocation) {
+              navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                  if (cancelled) return;
+                  const lat = pos.coords.latitude;
+                  const lng = pos.coords.longitude;
+                  setTechLocation({ lat, lng });
+                  void supabase.from('technician_locations').upsert({
+                    technician_id: profile.id,
+                    latitude: lat,
+                    longitude: lng,
+                    updated_at: new Date().toISOString(),
+                  });
+                },
+                () => {},
+                { enableHighAccuracy: true, timeout: 10000 },
+              );
+            }
+            return;
+          }
+          const permission = await Location.requestForegroundPermissionsAsync();
+          if (cancelled || permission.status !== Location.PermissionStatus.GRANTED) return;
+          const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+          if (cancelled) return;
+          setTechLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+          await supabase.from('technician_locations').upsert({
+            technician_id: profile.id,
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            updated_at: new Date().toISOString(),
+          });
+        } catch (e) {
+          console.warn('location publish', e);
+        }
+      };
+      void publishOnce();
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [order?.technician_id, order?.status, profile?.id, profile?.role]);
 
   // الاشتراك اللحظي لحالة الطلب + polling حتى يتغيّر الوضع عند الزبون فوراً
   useEffect(() => {
@@ -364,7 +332,7 @@ export default function OrderDetailScreen() {
 
       show('تم تحديث حالة الطلب', 'success');
 
-      // الموقع بعد نجاح التحديث فقط — وفي الخلفية حتى لا يؤثر على الواجهة
+      // تحديث الموقع في الخلفية فقط (آمن للويب)
       if (
         profile.role === 'technician' &&
         profile.id === order.technician_id &&
@@ -372,13 +340,33 @@ export default function OrderDetailScreen() {
       ) {
         void (async () => {
           try {
-            const permission = await Location.requestForegroundPermissionsAsync();
-            if (permission.status !== Location.PermissionStatus.GRANTED) return;
-            const pos = await Location.getCurrentPositionAsync({
-              accuracy: Location.Accuracy.Balanced,
-            });
-            const lat = pos.coords.latitude;
-            const lng = pos.coords.longitude;
+            let lat: number | null = null;
+            let lng: number | null = null;
+            if (Platform.OS === 'web') {
+              if (typeof navigator !== 'undefined' && navigator.geolocation) {
+                await new Promise<void>((resolve) => {
+                  navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                      lat = pos.coords.latitude;
+                      lng = pos.coords.longitude;
+                      resolve();
+                    },
+                    () => resolve(),
+                    { enableHighAccuracy: true, timeout: 8000 },
+                  );
+                });
+              }
+            } else {
+              const permission = await Location.requestForegroundPermissionsAsync();
+              if (permission.status === Location.PermissionStatus.GRANTED) {
+                const pos = await Location.getCurrentPositionAsync({
+                  accuracy: Location.Accuracy.Balanced,
+                });
+                lat = pos.coords.latitude;
+                lng = pos.coords.longitude;
+              }
+            }
+            if (lat == null || lng == null) return;
             setTechLocation({ lat, lng });
             await supabase.from('technician_locations').upsert({
               technician_id: profile.id,
@@ -392,9 +380,7 @@ export default function OrderDetailScreen() {
         })();
       }
 
-      setTimeout(() => {
-        void loadOrder();
-      }, 800);
+      // لا نعيد تحميل الصفحة بالكامل هنا — التحديث التفاؤلي كافٍ ويمنع الشاشة البيضاء
     } catch (e: any) {
       setOrder(previousSnapshot);
       show(e?.message || 'فشل تحديث الحالة', 'error');
@@ -710,28 +696,43 @@ export default function OrderDetailScreen() {
         </View>
 
         {/* خريطة تتبع الفني الحية بالأقمار الصناعية عندما يكون الطلب نشطاً ومقبولاً */}
-        {showMap && ['en_route', 'arrived', 'in_progress'].includes(order.status) && (
-          <>
-          <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 8 }]}>الخريطة المباشرة داخل التطبيق</Text>
-          <MapErrorBoundary>
-            <LiveTrackingMap
-              customerLocation={
-                order.location_lat != null && order.location_lng != null
-                  ? { lat: Number(order.location_lat), lng: Number(order.location_lng) }
-                  : null
-              }
-              technicianLocation={
-                techLocation &&
-                Number.isFinite(techLocation.lat) &&
-                Number.isFinite(techLocation.lng)
-                  ? techLocation
-                  : null
-              }
-              technicianName={order.technician?.full_name}
-              orderStatus={order.status}
-            />
-          </MapErrorBoundary>
-          </>
+        {['en_route', 'arrived', 'in_progress'].includes(order.status) && (
+          <View style={[styles.section, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>التتبع المباشر</Text>
+            <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Regular', fontSize: 13, textAlign: 'right', marginTop: 6, lineHeight: 20 }}>
+              {order.status === 'en_route'
+                ? 'الفني في الطريق إلى موقع الخدمة'
+                : order.status === 'arrived'
+                  ? 'الفني وصل إلى الموقع'
+                  : 'الفني يعمل في موقع الخدمة'}
+            </Text>
+            {techLocation && Number.isFinite(techLocation.lat) && Number.isFinite(techLocation.lng) ? (
+              <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Regular', fontSize: 12, textAlign: 'right', marginTop: 8 }}>
+                موقع الفني: {Number(techLocation.lat).toFixed(5)}, {Number(techLocation.lng).toFixed(5)}
+              </Text>
+            ) : (
+              <Text style={{ color: colors.subtext, fontFamily: 'Cairo-Regular', fontSize: 12, textAlign: 'right', marginTop: 8 }}>
+                بانتظار بث موقع الفني...
+              </Text>
+            )}
+            {order.location_lat != null && order.location_lng != null ? (
+              <AppButton
+                variant="outline"
+                style={{ marginTop: 12 }}
+                onPress={() => {
+                  const lat = Number(order.location_lat);
+                  const lng = Number(order.location_lng);
+                  const url =
+                    techLocation && Number.isFinite(techLocation.lat)
+                      ? `https://www.google.com/maps/dir/?api=1&origin=${techLocation.lat},${techLocation.lng}&destination=${lat},${lng}`
+                      : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+                  Linking.openURL(url).catch(() => {});
+                }}
+              >
+                <Text style={{ color: colors.primary, fontFamily: 'Cairo-Bold' }}>فتح الموقع في الخرائط</Text>
+              </AppButton>
+            ) : null}
+          </View>
         )}
 
         <View style={[styles.section, { backgroundColor: colors.cardBg, borderColor: colors.border }]}>
